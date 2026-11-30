@@ -36,6 +36,13 @@ autenticado são os próximos degraus, em chamados próprios.
 3. Currículo (PDF ou foto): ela confere o que é, encaminha à Fran (para a vaga que a pessoa disse, ou ao
    banco de currículos) e diz que a equipe vai analisar, sem prometer retorno nem prazo. A foto vai **sem
    pré-triagem**: a Fran olha.
+   **Boleto em PDF** (#1952), com a chave `boletos.receber` ligada: o PDF de quem é de fora **não passa
+   por ela**. O sistema responde *"Recebi o arquivo, estou conferindo"*, leva o arquivo ao ERP (antivírus
+   e leitura por conta, sem IA) e, sendo boleto, confirma com o valor e o vencimento; o boleto vai à caixa
+   **Boletos recebidos** do ERP (manual `C:\AxiaGestao\docs\manuais\boletos-recebidos.md`). Não sendo
+   boleto (uma nota, um currículo fora da conversa da vaga), ou se o ERP não responder em 10 minutos, a
+   mensagem volta para ela como antes. Com a chave ligada ela também diz, a quem quer mandar boleto, que
+   pode mandar o PDF ali. Até 5 PDFs por número por dia e 10 MB cada. Chave desligada: tudo como antes.
 4. **Áudio** (etapa B, D10, 16/11/2026), com a chave `audio.de_fora` ligada: a pessoa fala, e nada chega
    na hora; o áudio é transcrito **aqui no servidor** (o som não sai da máquina, em português ou espanhol)
    e a OlivIA responde ao que a pessoa falou, alguns segundos depois. Se não deu para ouvir (áudio ruim,

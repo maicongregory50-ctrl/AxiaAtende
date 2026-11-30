@@ -427,6 +427,45 @@ def chamado_arquivo(cfg, token: str, demanda_id: int, numero: str, caminho: str,
         raise ErpIndisponivel("o ERP não respondeu ao arquivo") from None
 
 
+def boleto_recebido(cfg, token: str, numero: str, caminho: str, nome: str) -> dict:
+    """#1952: o PDF que quem e de fora mandou vai a POST /boletos-recebidos/whatsapp (multipart, atividade
+    BREC.WPP). O ERP aplica o antivirus e a conferencia de conteudo, le POR CODIGO e devolve o veredito:
+    {id, veredito: boleto|nao_lido|descartado, valor, vencimento, duplicado}. Recusa: `ArquivoRecusado`;
+    antivirus fora: `SemAntivirus`; ERP fora: `ErpIndisponivel`."""
+    import uuid as _uuid
+    from pathlib import Path as _Path
+    dados = _Path(caminho).read_bytes()
+    limite = _uuid.uuid4().hex
+    nome_limpo = "".join(c for c in (nome or "boleto.pdf") if c.isprintable() and c not in '"\\')[:200] or "boleto.pdf"
+    crlf = "\r\n"
+    corpo = b"".join([
+        ("--" + limite + crlf + 'Content-Disposition: form-data; name="numero"' + crlf + crlf + numero + crlf).encode(),
+        ("--" + limite + crlf + 'Content-Disposition: form-data; name="arquivo"; filename="' + nome_limpo + '"' + crlf
+         + "Content-Type: application/pdf" + crlf + crlf).encode("utf-8"),
+        dados, (crlf + "--" + limite + "--" + crlf).encode()])
+    pedido = urllib.request.Request(cfg.erp_url.rstrip("/") + "/boletos-recebidos/whatsapp", data=corpo, method="POST")
+    pedido.add_header("Accept", "application/json")
+    pedido.add_header("Content-Type", "multipart/form-data; boundary=" + limite)
+    pedido.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(pedido, timeout=150) as r:   # noqa: S310 -- URL da config; o antivirus leva ate 60 s
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        try:
+            d = json.loads(e.read().decode("utf-8"))
+        except Exception:  # noqa: BLE001
+            d = None
+        if isinstance(d, dict) and d.get("motivo"):
+            if d["motivo"] == "antivirus_indisponivel":
+                raise SemAntivirus(str(d.get("texto") or "")) from None
+            raise ArquivoRecusado(str(d["motivo"]), str(d.get("texto") or "")[:300]) from None
+        if e.code in (400, 403, 404, 422):
+            raise ErpRecusou("o ERP recusou o boleto (%d)" % e.code) from None
+        raise ErpIndisponivel("o ERP respondeu %d ao boleto" % e.code) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ErpIndisponivel("o ERP não respondeu ao boleto") from None
+
+
 def chamado_validar(cfg, token: str, demanda_id: int, numero: str, resultado: str, motivo: str | None) -> None:
     _whatsapp(cfg.erp_url.rstrip("/") + "/demandas/whatsapp/%d/validar" % int(demanda_id),
               {"numero": numero, "resultado": resultado, "motivo": motivo}, token)

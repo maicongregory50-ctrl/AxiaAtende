@@ -29,7 +29,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from . import agenda, audio, clientes_do_dia, internos, logos, pendencias, roteador, vaga
+from . import agenda, audio, boletos, clientes_do_dia, internos, logos, pendencias, roteador, vaga
 from .envio import com_nove, primeiro_nome
 from .saida import MAX_BOTOES, Opcao, Saida
 
@@ -831,6 +831,12 @@ def tratar(con, saida: Saida, ia, e: Entrada, agora: datetime, envio=None, campo
         if campo.texto_de_interno(con, saida, e, agora):
             return
     elif not pular_pendencias and not ofereceu and pendencias.oferecer(con, saida, ia, e, agora):
+        return
+    # #1952: o BOLETO em PDF de quem e de fora, com a chave `boletos.receber` ligada: vai ao ERP (antivirus,
+    # conteudo, leitura por codigo) e a pessoa ouve "Recebi o arquivo, estou conferindo". ANTES do portao do
+    # cliente e da OlivIA (o fornecedor que tambem e cliente da carteira nao cai no menu dele), e DEPOIS de
+    # tudo o que e da casa e da vaga. Chave desligada, interno ou nao-PDF: False, e o caminho de hoje.
+    if boletos.tratar(con, saida, e, agora):
         return
     # #1189: o CLIENTE da carteira que escreve vai ao representante e ao menu dele, nunca ao fluxo
     # geral. Depois do canal de campo e dos clientes do dia (que sao da equipe) e antes de tudo o que

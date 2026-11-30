@@ -21,7 +21,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from . import agenda, auditoria_erp, clientes_erp, pendencias_erp, config, eventos_erp, logistica_erp, migracoes, retomadas_erp, seguranca, termo_erp
+from . import agenda, auditoria_erp, boletos, clientes_erp, pendencias_erp, config, eventos_erp, logistica_erp, migracoes, retomadas_erp, seguranca, termo_erp
 from .banco import conexao
 
 COOKIE = "axiaatende_sessao"
@@ -140,6 +140,9 @@ def criar_app(cfg: config.Config | None = None) -> FastAPI:
                 a = pendencias_erp.volta_aprovacoes(cfg)   # #1276: o aviso de aprovação, chave propria
                 if "erro" in a:
                     print("aprovacoes: %s" % a["erro"], flush=True)
+                b = boletos.levar(cfg, datetime.now(timezone.utc))   # #1952: o boleto ao ERP
+                if b.get("erro"):
+                    print("boletos: %s" % b["erro"], flush=True)
             except Exception as falha:  # noqa: BLE001 -- a volta nunca derruba as telas
                 print("pendencias: %s: %s" % (type(falha).__name__, falha), flush=True)
             if parar.wait(pendencias_erp.INTERVALO_SEGUNDOS):

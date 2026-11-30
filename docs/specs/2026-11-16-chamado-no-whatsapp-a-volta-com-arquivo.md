@@ -222,6 +222,11 @@ da pasta de anexos; a política de IA; os manuais; a medição.
 chamado sem pergunta aberta; vídeo e áudio como anexo; arquivos acima de 10 MB; abrir chamado novo pelo
 WhatsApp; a foto sem deslizar de quem usa o canal de campo (continua material de campo).
 
+*Nota de 30/11/2026 (#1952, decisão do dono em 27/11): o "arquivo de quem é de fora" deixou de estar
+fora para um caso só, o boleto em PDF: ele é guardado no ERP depois do antivírus e da conferência de
+conteúdo, e lido por código, sem modelo (spec `C:\AxiaGestao\docs\specs\2026-11-27-boleto-recebido-pelo-whatsapp.md`).
+A "leitura automática do arquivo por IA" continua fora.*
+
 ## Impacto em produção
 
 Três projetos. **AxiaAtende:** `axiaatende-recepcionista` e `axiaatende-backend`, uma migração (o estado

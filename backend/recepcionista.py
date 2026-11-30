@@ -107,6 +107,8 @@ def processar_pendentes(cfg: config.Config, saida, ia=None, envio=None, agora: d
     from pathlib import Path
     from . import arquivo_volta   # #1528: o transito do arquivo devolvido a um chamado
     arquivo_volta.PASTA = Path(cfg.envios_pasta) / "chamados_volta"
+    from . import boletos   # #1952: o transito do boleto que quem e de fora mandou
+    boletos.PASTA = Path(cfg.envios_pasta) / "boletos_transito"
     if olivia is None and cfg.olivia_fala:   # #1520: a voz da OlivIA, so com OLIVIA_FALA=true
         from .olivia import Olivia
         olivia = Olivia()
@@ -188,6 +190,12 @@ def rotina_do_minuto(cfg: config.Config, saida, envio=None, agora: datetime | No
             pendencias.mandar(con, saida, momento)
     except Exception as falha:  # noqa: BLE001
         print("pendencias: %s: %s" % (type(falha).__name__, falha), flush=True)
+    try:   # #1952: o boleto -- a confirmacao, a recusa e a volta a corrente; roda com a chave desligada
+        from . import boletos
+        with conexao(cfg) as con:
+            boletos.mandar(con, saida, momento)
+    except Exception as falha:  # noqa: BLE001
+        print("boletos: %s: %s" % (type(falha).__name__, falha), flush=True)
     try:   # #970: os avisos do canal de campo, so dentro da janela de 24 h; nunca seguram o resto
         from .campo import Campo
         with conexao(cfg) as con:

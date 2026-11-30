@@ -619,6 +619,18 @@ def regras_da_qualificacao(estados: list[str]) -> str:
         "exceção à regra 26, e só quando a ferramenta disser que a ficha saiu.\n" % (uf, uf))
 
 
+REGRA_DO_BOLETO = (
+    "7b. Boleto de fornecedor pode ser mandado AQUI, em PDF: quando a pessoa disser que quer mandar um boleto, "
+    "diga que pode mandar o PDF nesta conversa. Só PDF: foto e link não servem para boleto. O boleto em PDF que "
+    "ela já mandou foi recebido pelo sistema e já teve resposta: não peça de novo nem ofereça o Financeiro para "
+    "ele.\n")
+
+
+def _recebe_boleto(con) -> bool:
+    from . import boletos
+    return boletos.ligado(con)
+
+
 def _regras_da_qualificacao(con) -> str:
     return regras_da_qualificacao(_estados_do_piloto(con)) if qualifica(con) and _folhas_do_piloto(con) else ""
 
@@ -669,6 +681,9 @@ def instrucao(con) -> str:
         "Quem JÁ é fornecedor ou prestador de serviço e escreve para cobrar, mandar nota, boleto ou "
         "comprovante, ou saber de um pagamento, vai direto ao Financeiro (a opção de pagamentos), não a "
         "Fornecedores. Fornecedores é para quem quer oferecer produto ou serviço.\n"
+        # #1952 (D7): com `boletos.receber` ligada, o boleto em PDF de fornecedor e recebido AQUI e vai ao ERP
+        # (lido por codigo, sem modelo). Desligada, a regra nao aparece e nada muda.
+        + (REGRA_DO_BOLETO if _recebe_boleto(con) else "") +
         # Dono, 26/11/2026, lendo a conversa da oficina (25/11 14:48): uma mensagem pronta de sistema com a
         # ordem de servico em dois links; ela ofereceu o Financeiro cinco vezes em vinte segundos e a ordem
         # nao chegou a ninguem. Dono: "pergunta se quer falar com alguem e informa que links nao sao tratados

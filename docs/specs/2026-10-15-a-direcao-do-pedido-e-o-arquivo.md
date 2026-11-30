@@ -177,6 +177,11 @@ menu inteiro, e o teto de 2 do #1028 continua valendo por destino. Só o **texto
   Quando chegar, é chamado próprio, e aí se saberá o que a pessoa queria.
 - **`unsupported`** — fica na linha genérica, pelo motivo da seção *O universo medido*.
 - **Mandar o arquivo a alguém** (o caminho que o dono recusou): nenhum PDF é encaminhado.
+  *Nota de 30/11/2026 (#1952, decisão do dono em 27/11): continua valendo que nenhum PDF é encaminhado a
+  uma pessoa pelo WhatsApp. O que mudou: o boleto em PDF de quem é de fora passa a ser guardado no ERP
+  depois do antivírus e da conferência de conteúdo, lido por código, sem modelo (spec
+  `C:\AxiaGestao\docs\specs\2026-11-27-boleto-recebido-pelo-whatsapp.md`), só com a chave
+  `boletos.receber` ligada.*
 - **Mexer no modelo, no `enum` ou no esquema de saída da IA.**
 
 ## Impacto em produção
