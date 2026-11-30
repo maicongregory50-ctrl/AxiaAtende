@@ -1106,10 +1106,64 @@ def _oferta_sem_toque(con, conversa, chave: str, pessoa) -> bool:
                     (conversa["id"], FERRAMENTA + " oferecer_opcao_do_menu:%")).fetchone()
     if not u or u["resumo"] != "%s oferecer_opcao_do_menu: %s" % (FERRAMENTA, chave):
         return False
+    # 30/11/2026 (conversa 390): o "Sim" chegou enquanto o modelo respondia ao segundo audio, e os mesmos botoes
+    # sairam de novo no mesmo segundo. O toque que ainda esta NA FILA nao libera a oferta: ele vai ser atendido.
     return con.execute("""SELECT 1 FROM atendimento.eventos_meta
                            WHERE tipo = 'mensagem' AND corpo->'msg'->>'type' IN ('interactive', 'button')
-                             AND (bsuid = %s OR corpo->'msg'->>'from' = %s) AND recebido_em > %s LIMIT 1""",
+                             AND (bsuid = %s OR corpo->'msg'->>'from' = %s) AND recebido_em > %s
+                             AND processado_em IS NOT NULL LIMIT 1""",
                        (pessoa.bsuid, pessoa.wa_id or "", u["enviada_em"])).fetchone() is None
+
+
+def _tem_toque_na_fila(con, e) -> bool:
+    """A pessoa tocou num botao e o toque ainda nao foi processado: a mensagem dela que veio antes cede a vez
+    (o toque entrega o contato; responder a ela agora seria a segunda mensagem para o mesmo gesto)."""
+    return con.execute("""SELECT 1 FROM atendimento.eventos_meta
+                           WHERE tipo = 'mensagem' AND processado_em IS NULL AND chave_meta <> ALL(%s)
+                             AND corpo->'msg'->>'type' IN ('interactive', 'button')
+                             AND (bsuid = %s OR corpo->'msg'->>'from' = %s) LIMIT 1""",
+                       (_chaves_da_atual(e.wamid), e.pessoa.bsuid, e.pessoa.wa_id or "")).fetchone() is not None
+
+
+def _contato_ja_entregue(con, pessoa, chave: str, agora: datetime):
+    """Ha quantos minutos esta pessoa recebeu o contato desta opcao (ou de uma folha dela), nas ultimas 24 h;
+    None se nao recebeu. 30/11/2026 (conversas 390 e 391): o cartao do Fretes saiu as 09:27 e de novo as 09:56,
+    para quem so perguntou "ele demora para responder?"."""
+    from .envio import com_nove
+    numeros = list({x for x in (pessoa.wa_id, pessoa.bsuid, pessoa.para, com_nove(pessoa.wa_id or "")) if x})
+    r = con.execute("""SELECT max(enviada_em) AS em FROM atendimento.enviadas
+                        WHERE para = ANY(%s) AND enviada_em > %s AND (resumo = %s OR resumo LIKE %s)""",
+                    (numeros, agora - HISTORICO, "link: %s" % chave, "link: %s.%%" % chave)).fetchone()
+    if r is None or r["em"] is None:
+        return None
+    return max(int((agora - r["em"]).total_seconds() // 60), 0)
+
+
+_PEDIU_O_CONTATO = re.compile(r"contato|numero|telefone|whats|de novo|novamente|outra vez|nao recebi|nao chegou")
+
+
+#: Frases de resposta automatica de outro sistema (sem acento, minusculas). Com uma delas, a SEGUNDA mensagem
+#: identica ja fica sem resposta; sem ela, a quarta.
+RESPOSTA_AUTOMATICA = ("nao consegui entender", "nao entendi sua mensagem", "em breve voce sera atendido",
+                       "agradece seu contato", "agradecemos seu contato", "mensagem automatica",
+                       "atendimento automatico", "nosso horario de atendimento")
+REPETIDA_DE = 15   # caracteres: "Sim" e "Ok" repetidos sao gente
+
+
+def _repetida_de_maquina(con, e, agora: datetime) -> bool:
+    """30/11/2026 (conversa 388): um sistema mandou tres vezes "Desculpe, não consegui entender!", em resposta
+    as nossas respostas, e cada uma custou uma chamada ao modelo. A mensagem identica que volta e maquina."""
+    t = (e.texto or "").strip()
+    if len(t) < REPETIDA_DE or not _e_texto_digitado(e):
+        return False
+    antes = con.execute("""SELECT count(*) AS n FROM atendimento.eventos_meta
+                            WHERE tipo = 'mensagem' AND chave_meta <> ALL(%s) AND recebido_em > %s
+                              AND (bsuid = %s OR corpo->'msg'->>'from' = %s)
+                              AND btrim(corpo->'msg'->'text'->>'body') = %s""",
+                        (_chaves_da_atual(e.wamid), agora - HISTORICO, e.pessoa.bsuid, e.pessoa.wa_id or "",
+                         t)).fetchone()["n"]
+    automatica = any(f in _sem_acento(t) for f in RESPOSTA_AUTOMATICA)
+    return antes >= (1 if automatica else 3)
 
 
 # ── o atendimento ───────────────────────────────────────────────────────────
@@ -1161,6 +1215,12 @@ def atender(con, saida, ia, e, agora: datetime, envio=None, de_vaga: bool = Fals
     if (carteira is None and not de_vaga and aberta is None and not _parada_dela(con, e.pessoa, agora)
             and _propaganda_de_quem_ja_tem_o_contato(con, e)):
         print("olivia: propaganda de quem ja tem o contato de Fornecedores (%s): silencio" % e.wamid, flush=True)
+        return True
+    if carteira is None and not de_vaga and _repetida_de_maquina(con, e, agora):
+        print("olivia: mensagem identica repetida, de maquina (%s): silencio" % e.wamid, flush=True)
+        return True
+    if _tem_toque_na_fila(con, e):
+        print("olivia: %s cede a vez ao toque que a mesma pessoa ja deu" % e.wamid, flush=True)
         return True
     _esperar_a_rajada(con, e, agora)
     if _tem_mais_nova(con, e):
@@ -1408,6 +1468,14 @@ def _oferecer(con, saida, estado, chave: str, agora: datetime) -> str:
         return ("Os botões de \"%s\" JÁ estão na tela da pessoa, sem toque: não foram mandados de novo. Não "
                 "repita a oferta. Se você ainda não respondeu nesta vez, diga em UMA frase curta que é só tocar "
                 "em Sim nos botões acima, ou responda ao que ela disse, se mudou de assunto." % no["rotulo"])
+    ha = _contato_ja_entregue(con, p, chave, agora)
+    if ha is not None and not _PEDIU_O_CONTATO.search(_sem_acento(estado["e"].texto or "")):
+        # quem PEDE o contato de novo ("me manda o numero de novo", "nao recebi") recebe; quem so pergunta, nao
+        estado["acabou"] = estado.get("acabou") or estado["falou"]
+        return ("A pessoa JÁ recebeu o contato de \"%s\" há %d min: os botões não foram mandados de novo. Não "
+                "ofereça esse setor outra vez. Se você ainda não respondeu nesta vez, responda ao que ela "
+                "perguntou; se ela quer saber quando vão responder, diga o horário de atendimento da base e que "
+                "o contato já está com ela, sem prometer prazo." % (no["rotulo"], ha))
     if motor._filhos(con, no["id"]):
         # um no com opcoes: a pergunta dele com os botoes, e a conversa passa a estar nele
         w = motor.perguntar(con, saida, p, no)

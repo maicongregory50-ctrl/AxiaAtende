@@ -178,3 +178,68 @@ def test_a_primeira_propaganda_e_a_mensagem_curta_de_quem_ja_tem_o_contato_segue
     chegar(ligada, texto("p2", "boa tarde, queria falar de um pagamento", numero=DE_FORA))
     rodar(ligada, s, ia)
     assert len(ia.chamadas) == 2                      # mensagem curta: pode ser gente
+
+
+# ── 30/11/2026: a maquina que repete, o toque na fila e o contato ja entregue ─
+
+def toque_do_sim(wamid, chave, numero=DE_FORA):
+    return {"from": numero, "id": wamid, "timestamp": "1760040000", "type": "interactive",
+            "interactive": {"type": "button_reply", "button_reply": {"id": "ia:sim:%s" % chave, "title": "Sim"}}}
+
+
+def test_resposta_automatica_identica_fica_sem_resposta_na_segunda(ligada):
+    s, ia = SaidaFalsa(), IAFalsa()
+    ia.conversa = [{"texto": "Olá! Em que posso ajudar?"}]
+    chegar(ligada, texto("m1", "Desculpe, não consegui entender!", numero=DE_FORA))
+    rodar(ligada, s, ia)
+    assert len(ia.chamadas) == 1 and len(s.enviadas) == 1
+    ia.conversa = [{"texto": "Não devia sair."}]
+    chegar(ligada, texto("m2", "Desculpe, não consegui entender!", numero=DE_FORA))
+    rodar(ligada, s, ia)
+    assert len(ia.chamadas) == 1 and len(s.enviadas) == 1 and pendentes(ligada) == 0
+
+
+def test_sim_repetido_nao_e_maquina():
+    class P:
+        bsuid, wa_id = "x", "y"
+
+    class E:
+        texto, toque, documento, midia, wamid, pessoa = "Sim", None, None, None, "w", P()
+    assert O._repetida_de_maquina(None, E(), AGORA) is False   # curta: nem consulta o banco
+
+
+def test_o_contato_ja_entregue_nao_sai_de_novo_para_quem_so_pergunta(ligada):
+    s, ia = SaidaFalsa(), IAFalsa()
+    oferta = ("oferecer_opcao_do_menu", {"chave": "fretes"})
+    ia.conversa = [{"texto": "Frete é com o setor de Fretes.", "ferramentas": [oferta]}]
+    chegar(ligada, texto("c1", "queria falar de um frete", numero=DE_FORA))
+    rodar(ligada, s, ia)
+    chegar(ligada, toque_do_sim("c2", "fretes"))
+    rodar(ligada, s, ia)
+    assert [t for t, *_ in s.enviadas].count("contato") == 1
+    ia.conversa = [{"texto": "O atendimento é de segunda a sexta. O contato já está com você.",
+                    "ferramentas": [oferta]}, {"texto": "Não devia sair."}]
+    chegar(ligada, texto("c3", "Ele demora para responder?", numero=DE_FORA))
+    rodar(ligada, s, ia)
+    tipos = [t for t, *_ in s.enviadas]
+    assert tipos.count("botoes") == 1 and tipos.count("contato") == 1
+    assert s.ultima[2].startswith("O atendimento é de segunda a sexta")
+    # quem pede o contato de novo recebe os botoes
+    ia.conversa = [{"texto": "Claro.", "ferramentas": [oferta]}]
+    chegar(ligada, texto("c4", "me manda o contato de novo por favor", numero=DE_FORA))
+    rodar(ligada, s, ia)
+    assert [t for t, *_ in s.enviadas].count("botoes") == 2
+
+
+def test_o_toque_na_fila_faz_a_mensagem_anterior_ceder_a_vez(ligada):
+    s, ia = SaidaFalsa(), IAFalsa()
+    oferta = ("oferecer_opcao_do_menu", {"chave": "fretes"})
+    ia.conversa = [{"texto": "Frete é com o setor de Fretes.", "ferramentas": [oferta]}]
+    chegar(ligada, texto("t1", "queria falar de um frete", numero=DE_FORA))
+    rodar(ligada, s, ia)
+    ia.conversa = [{"ferramentas": [oferta]}, {"texto": "Não devia sair."}]
+    chegar(ligada, texto("t2", "eu moro em Cunha Porã e já desceria com esse frete", numero=DE_FORA),
+           toque_do_sim("t3", "fretes"))
+    rodar(ligada, s, ia)
+    tipos = [t for t, *_ in s.enviadas]
+    assert tipos.count("botoes") == 1 and tipos.count("contato") == 1 and len(ia.chamadas) == 1
