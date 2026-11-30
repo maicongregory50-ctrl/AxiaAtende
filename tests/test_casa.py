@@ -268,3 +268,10 @@ def test_duvida_do_roteador_vai_a_ela_no_lugar_dos_botoes(ligada, monkeypatch):
     assert textos(s) == ["É sobre a foto do silo ou sobre a logo da Agro X?"]
     assert not [x for x in s.enviadas if x[0] in ("botoes", "lista")]
     assert "1. Foto do silo" in ia.chamadas[0]["extra"] and "levar_ao_assunto" in ia.chamadas[0]["ferramentas"]
+
+
+def test_instrucao_da_casa_nao_manda_se_apresentar(cfg):
+    # dono, 30/11/2026, na prova: "OlivIA da Renascer para um atendimento interno, ficou estranho"
+    with conexao(cfg) as con:
+        texto = casa.instrucao(con)
+    assert "NÃO se apresente" in texto and "Apresente-se" not in texto
