@@ -67,11 +67,11 @@ def test_propor_so_cria_o_que_falta_e_nunca_edita(cfg, tmp_path):
                                                  "aviso_plano_sem_registro",
                                                  "aviso_sem_atendimento", "boletim_quero_saber_mais", "curriculo_para_fran",
                                                  "epoca_de_plantio", "informativo_ao_comprador", "informativo_curto",
-                                                 "informativo_renascer", "olivia_resumo",
+                                                 "informativo_renascer", "material_personalizado", "material_personalizado_arte_unica", "olivia_resumo",
                                                  "pecas_da_revenda", "reabrir_avisos", "termo_reprovacao_lote",
                                                  "vaga_visita"]
     criados = [p for p in pedidos if p.method == "POST" and p.url.path.endswith("/message_templates")]
-    assert len(criados) == 23   # #1754: + boletim_quero_saber_mais; #1542: + termo_reprovacao_lote; #1525: + vaga_visita; #1528: + arquivo_sem_antivirus, arquivo_ameaca; #1182: + abertura_do_canal; #1188: + reabrir_avisos; 043 a 045: + informativos; #350: + auditoria; #1337: + integracao; #1434: + painel; #1520: + olivia_resumo
+    assert len(criados) == 25   # #1620: + material_personalizado, material_personalizado_arte_unica; #1754: + boletim_quero_saber_mais; #1542: + termo_reprovacao_lote; #1525: + vaga_visita; #1528: + arquivo_sem_antivirus, arquivo_ameaca; #1182: + abertura_do_canal; #1188: + reabrir_avisos; 043 a 045: + informativos; #350: + auditoria; #1337: + integracao; #1434: + painel; #1520: + olivia_resumo
     import json
     reabrir = next(json.loads(p.content) for p in criados if json.loads(p.content)["name"] == "reabrir_avisos")
     assert reabrir["category"] == "UTILITY"

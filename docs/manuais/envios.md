@@ -18,6 +18,9 @@ abertura do canal, usa o mesmo convite do material, mas vai a outra lista):
   mensagens que a Meta não cobra dentro da janela. A janela conta da última mensagem dele; quem não
   escreveu nas últimas 24 h recebe o convite de sempre. Vale só para o material, não para a
   comunicação direta.
+  **À revenda autorizada, o material personalizado** (desde 30/11/2026, #1620, com a chave ligada):
+  em vez do convite, a **primeira arte já inteira** na mensagem e o botão **"Receber as demais"**. Ver a
+  seção 4d.
 - **Comunicação direta** — uma arte com o texto e o botão "Falar com meu atendimento": um toque e
   o cliente já está no WhatsApp do responsável dele, e o toque fica anotado. **Só vai a quem já
   aceitou.**
@@ -74,6 +77,8 @@ Você, no computador, nos dias seguintes a um envio aprovado.
 | **"recusou antes" / "já recebeu esta peça"** | não recebe de novo |
 | **"fora: teto do mês (já recebeu duas)"** (#1163) | o **comprador** já recebeu duas mensagens nossas neste mês. Conta **um por envio recebido** (o convite do material ou a mensagem da direta, de qualquer envio); as imagens depois do "Quero receber" são parte do mesmo envio e não contam de novo. Ele não recebe esta, e volta a receber no mês seguinte. O mês é o do calendário, em Brasília, e a conta é feita na hora em que o lote sai. O técnico e o contato sem papel não entram no teto |
 | **Imagens "3 de 3"** | todas as imagens chegaram a quem quis |
+| **"material enviado"** e **Imagens "1 de N"** (#1620) | o material personalizado: a primeira arte chegou na mensagem paga e a revenda ainda não reagiu. **Não é falha.** Quando ela tocar ou escrever, vira "N de N" |
+| **"Receber as demais"** na resposta (#1620) | a revenda tocou o botão do material personalizado: as outras artes saíram e o aceite ficou gravado |
 | **"sem convite (janela aberta)"** (#1267) | ele já tinha aceitado e escreveu nas últimas 24 h: o material foi direto, sem o convite pago. A resposta fica em branco porque ninguém tocou; se ele escrever depois, aparece "escreveu" |
 | **"—"** | ainda não aconteceu (não é zero) |
 | **Nota do número: verde / amarela / vermelha** | a nota de qualidade que a Meta dá ao número da empresa. Só sai lote com verde |
@@ -231,6 +236,68 @@ A tabela **Chamados no WhatsApp · últimos 30 dias** mostra o que o chamado man
 equipe respondeu: → saiu, ← voltou. "esperando" ainda não saiu (a pessoa não escreveu, ou a junção de
 minutos); "esperando o Ver" espera o toque na reabertura; "no chamado" já entrou no ERP; "erro" diz o
 motivo. O passo a passo de quem recebe está em [chamado-no-whatsapp.md](chamado-no-whatsapp.md).
+
+## 4d. O material personalizado da revenda (desde 30/11/2026, #1620)
+
+**Para que serve.** A revenda autorizada recebe o material com a marca dela **sem precisar aceitar
+convite**: a primeira arte chega pronta na mensagem, e as outras num toque. Decisão do dono: o material
+com a marca da revenda é apoio que ela espera, não marketing que fazemos com ela.
+
+**Quem usa e quando.** O dono, quando aprova no AxiaMarketing uma peça ou um pacote com versão da
+revenda. A revenda, quando a mensagem chega. O representante, que é citado na mensagem e recebe o
+resumo do lote, como sempre.
+
+**O caminho comum.**
+1. O dono aprova o material no AxiaMarketing, como hoje.
+2. Na janela do envio (dias úteis, 9h30 às 17h), a revenda recebe **uma** mensagem paga com a
+   **primeira arte inteira** e o texto: *"Olá, Fulano! O seu material personalizado chegou, preparado
+   com o apoio de Djeison. Veja como ficou a primeira arte. Toque em "Receber as demais" e mandamos as
+   outras aqui na conversa."* — o nome é o do representante da revenda no ERP.
+3. Ela toca **Receber as demais**, ou escreve qualquer coisa, e as outras artes chegam em seguida, de
+   graça. Se não reagir, as demais saem na próxima vez que ela escrever ao número da empresa, **até 30
+   dias** depois do envio.
+4. Material de **uma arte só**: vai o mesmo texto, sem o convite ao toque e sem botão
+   (`material_personalizado_arte_unica`). Nada fica pendente.
+5. Nesta tela, a linha mostra **"material enviado"** e quantas artes saíram do total.
+
+**A janela aberta continua** (#1267): a revenda que já aceitou e escreveu nas últimas 24 h recebe tudo
+de graça, sem a mensagem paga, como antes.
+
+**O que significa cada sinal.**
+- **1 de N** na coluna das imagens, sem resposta: a primeira arte chegou e a revenda ainda não reagiu.
+  Não é falha.
+- **N de N**: tudo entregue.
+- **sem convite (janela aberta)**: a janela já estava aberta e tudo saiu de graça.
+- **não entregue**, com o erro 131049: a Meta barrou a mensagem pelo limite de marketing daquela
+  pessoa. Nada foi cobrado e nada sai de novo sozinho.
+- **enviado** com a resposta "Quero receber": a chave estava **desligada** na hora do envio, e foi o
+  convite antigo (`pecas_da_revenda`).
+
+**A chave.** `material.personalizado`, nos ajustes do atendimento, **nasceu desligada**. Desligada, o
+material da revenda sai pelo convite de sempre. Liga e desliga **sem reiniciar** (janela elevada):
+
+```powershell
+cd C:\AxiaAtende
+$env:AXIAATENDE_AMBIENTE = 'producao'; $env:AXIAATENDE_PROCESSO = 'recepcionista'
+C:\AxiaAtende\.venv\Scripts\python.exe C:\AxiaAtende\scripts\material.py ver
+C:\AxiaAtende\.venv\Scripts\python.exe C:\AxiaAtende\scripts\material.py ligar
+C:\AxiaAtende\.venv\Scripts\python.exe C:\AxiaAtende\scripts\material.py desligar
+```
+
+`ligar` **recusa** enquanto o modelo `material_personalizado` não estiver **aprovado na Meta**, e
+recusa também quando não consegue perguntar à Meta (diz por quê). A decisão é na hora de mandar: o
+envio que já estava na fila quando a chave ligou sai pelo modelo novo.
+
+**Pré-requisito.** Os dois modelos (`material_personalizado` e `material_personalizado_arte_unica`)
+propostos à Meta pelo dono, como Marketing, e aprovados. O AxiaMarketing precisa pedir o modelo novo
+para a revenda (#1621).
+
+**O que NÃO faz.**
+- Não manda todas as artes de uma vez sem a revenda reagir: só a primeira.
+- Não tem botão para a revenda parar de receber: isso é a tela **Parceiras** (tirar a autorização) ou a
+  marca "não enviar", com o dono.
+- Não reenvia sozinho o que a Meta barrou.
+- Não vale para o envio em massa a clientes e compradores, que continua em **arte única**.
 
 ## 4b. Quando o cliente que recebeu um envio escreve (#1189)
 

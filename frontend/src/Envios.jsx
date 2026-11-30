@@ -45,6 +45,8 @@ const CLASSE_CHAMADO = {
 // coluna, tudo na tela: a lista do envio ja vem inteira.
 function situacaoDe(l) {
   if (l.situacao === 'sem_responsavel' && l.responsavel) return ['resp_sem_whatsapp', 'responsável sem WhatsApp', 'a']
+  // #1620: o material personalizado nao e convite -- a primeira arte ja foi na mensagem paga
+  if (l.situacao === 'convidado' && l.personalizado) return ['material_personalizado', 'material enviado', '']
   const [rot, cls] = SITUACAO[l.situacao] || [l.situacao, '']
   return [l.situacao, rot, cls]
 }
@@ -58,7 +60,7 @@ const COLUNAS = [
   ['entregue', 'Entregue', (l) => l.entregue_em || ''],
   ['lido', 'Lido', (l) => l.lido_em || ''],
   ['resposta', 'Resposta', (l) => (l.resposta ? RESPOSTA[l.resposta] || l.resposta : '')],
-  ['imagens', 'Imagens', (l) => (l.resposta === 'quero' ? Number(l.imagens) || 0 : -1)],
+  ['imagens', 'Imagens', (l) => (l.resposta === 'quero' || l.personalizado ? Number(l.imagens) || 0 : -1)],
 ]
 
 export default function Envios() {
@@ -185,7 +187,7 @@ export default function Envios() {
                   <td>{quando(l.convite_em)}</td>
                   <td className={l.entregue_em ? 'ok' : ''}>{hora(l.entregue_em)}</td>
                   <td className={l.lido_em ? 'ok' : ''}>{hora(l.lido_em)}</td>
-                  <td>{l.resposta === 'quero' && <span className="selo v">Quero receber · {hora(l.resposta_em)}</span>}
+                  <td>{l.resposta === 'quero' && <span className="selo v">{l.personalizado ? 'Receber as demais' : 'Quero receber'} · {hora(l.resposta_em)}</span>}
                     {l.resposta === 'nao_quero' && <span className="selo r">Não quero · {hora(l.resposta_em)}
                       {l.aviso_recusa_em ? ' · responsável avisado' : ''}</span>}
                     {l.resposta === 'falar' && <span className="selo v">tocou em falar · {hora(l.resposta_em)}</span>}
@@ -194,11 +196,12 @@ export default function Envios() {
                         ? <> interesse: {l.culturas.join(', ')}</>
                         : <span className="leve" title="Entrou na conversa e não indicou cultura: não é falta de interesse"> sem indicação</span>}
                       {l.resposta_texto && <> “{l.resposta_texto}”</>}</>}
-                    {l.resposta === 'texto' && <><span className="selo v">escreveu · {hora(l.resposta_em)}</span> “{l.resposta_texto}”</>}
+                    {l.resposta === 'texto' && <><span className="selo v">escreveu · {hora(l.resposta_em)}</span>{l.resposta_texto && <> “{l.resposta_texto}”</>}</>}
                     {!l.resposta && (l.sem_convite
                       ? <span className="selo v" title="Já tinha aceitado e escreveu nas últimas 24 h: foi sem o convite pago">sem convite (janela aberta)</span>
                       : <span className="leve">—</span>)}</td>
-                  <td>{l.resposta === 'quero' || l.sem_convite ? l.imagens : <span className="leve">—</span>}</td>
+                  {/* #1620: o material personalizado mostra as artes SEMPRE ("1 de 3" = a primeira chegou na mensagem paga) */}
+                  <td>{l.resposta === 'quero' || l.sem_convite || l.personalizado ? l.imagens : <span className="leve">—</span>}</td>
                 </tr>
               ))}
             </tbody>

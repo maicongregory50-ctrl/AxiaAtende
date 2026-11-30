@@ -411,6 +411,8 @@ def rotas(cfg, usuario) -> APIRouter:
                            "responsavel": d["responsavel_nome"], "sugestao": d["sugestao_vendedor"],
                            "situacao": d["situacao"], "lote": d["lote"],
                            "sem_convite": bool(d.get("sem_convite")),   # #1267: saiu na janela aberta
+                           # #1620: saiu pelo modelo do material personalizado (a 1a arte na mensagem paga)
+                           "personalizado": bool(d.get("personalizado")),
                            "convite_em": d["convite_em"].isoformat() if d["convite_em"] else None,
                            "entregue_em": d["entregue_em"].isoformat() if d["entregue_em"] else None,
                            "lido_em": d["lido_em"].isoformat() if d["lido_em"] else None,

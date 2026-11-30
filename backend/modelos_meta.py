@@ -41,6 +41,8 @@ BOTAO_VER = "Ver"
 BOTAO_CIENTE = "Recebi e estou ciente"
 #: #1754: o boletim com "Quero saber mais" (`envio:<id>:saber`) e a recusa de sempre, as duas resposta rapida.
 BOTAO_SABER = "Quero saber mais"
+#: #1620: o material personalizado -- UMA resposta rapida, com a carga do "Quero receber" (`envio:<id>:quero`).
+BOTAO_RECEBER = "Receber as demais"
 #: O endereco publico do recepcionista (Funnel 443). O botao da direta termina em {{1}} = o codigo.
 ENDERECO_FALAR = "https://serverrenascer.taild57672.ts.net/falar/"
 LIMITE_BOTAO = 25
@@ -61,6 +63,7 @@ EXEMPLOS = {
     # #1542: o termo de reprovacao de lote (produtor e numeros de mentira)
     "produtor": "João Exemplo", "numero_termo": "0001/2026", "lotes": "A000000-01",
     "valor": "2.970,00", "vencimento": "02/12/2026",
+    "quem_atende": "Djeison",   # #1620: o representante da revenda (nome_de_quem_atende)
 }
 EXEMPLOS_AVISO = {
     "aviso_recusa": ["Agro Exemplo", "5475 · Chapecó", "https://wa.me/5549999999999"],
@@ -147,6 +150,9 @@ def componentes(m: dict, cabecalho: str | None = None, documento: str | None = N
         # #1754 (D2): "Quero saber mais" e "Nao quero receber", na ordem do envio (envio._mensagem)
         saida.append({"type": "BUTTONS", "buttons": [{"type": "QUICK_REPLY", "text": t}
                                                      for t in (BOTAO_SABER, BOTOES_CONVITE[1])]})
+    elif m["botao"] == "receber_demais":
+        # #1620: o material personalizado -- a primeira arte no cabecalho, as demais num toque (envio._mensagem)
+        saida.append({"type": "BUTTONS", "buttons": [{"type": "QUICK_REPLY", "text": BOTAO_RECEBER}]})
     elif m["botao"] == "ver":
         saida.append({"type": "BUTTONS", "buttons": [{"type": "QUICK_REPLY", "text": BOTAO_VER}]})
     elif m["botao"] == "ciente":

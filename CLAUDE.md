@@ -21,7 +21,9 @@ chamadas pagas pela API da Anthropic, e o custo dela, com o da Meta e o do Gemin
    de quem recebeu o link.
 2. **O envio à carteira.** O AxiaMarketing pede, o dono aprova lá, e daqui sai um **convite pago** por
    cliente. Quem toca "Quero receber" recebe as imagens na janela de 24h, sem custo; quem toca "Não
-   quero receber" sai da lista e o responsável dele é avisado.
+   quero receber" sai da lista e o responsável dele é avisado. À revenda autorizada vai o **material
+   personalizado** (#1620, chave `material.personalizado`): a primeira arte inteira na mensagem paga e
+   as demais num toque em "Receber as demais" ou em qualquer resposta, sem convite.
 
 Três telas, no computador: **Recepção**, **Envios** e **Destinos**. Mais a tela **Custos** (#1223), que só
 aparece para quem está em `AXIAATENDE_CUSTOS_LOGINS` no XML do serviço das telas.

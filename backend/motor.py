@@ -697,6 +697,10 @@ def tratar(con, saida: Saida, ia, e: Entrada, agora: datetime, envio=None, campo
     antes de qualquer conversa de atendimento abrir. `olivia` (#1520): a voz da OlivIA para quem e de
     fora, so com a chave `OLIVIA_FALA` ligada; None = o menu de sempre."""
     p = e.pessoa
+    # #1620: quem recebeu o material personalizado e manda QUALQUER coisa (texto, toque, foto, audio) abriu a
+    # janela: as artes pendentes ficam anotadas para sair no minuto. Antes de decidir o caminho, e nao manda nada.
+    if envio is not None and p.wa_id and not pular_pendencias and hasattr(envio, "reabrir_material"):
+        envio.reabrir_material(con, p.wa_id, agora)
     # #1542: "Recebi e estou ciente" do termo de reprovacao. Nao abre menu nem OlivIA.
     if e.toque and e.toque.startswith("termo:ciente:"):
         from . import termo_erp

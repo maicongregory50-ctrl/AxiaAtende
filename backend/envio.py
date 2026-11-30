@@ -9,6 +9,10 @@ DOIS TIPOS DE ENVIO:
 - `material` -- um servico que agrega ao produto (as pecas da revenda com a logo dela; cada
   cliente pode ter as SUAS imagens). Vai por CONVITE (modelo de uso `convite`: capa, "Quero
   receber" / "Nao quero receber"); o toque abre a janela de 24h e as imagens seguem sem custo.
+  #1620: a revenda autorizada recebe o MATERIAL PERSONALIZADO (uso `personalizado`): a primeira arte
+  inteira no cabecalho da mensagem paga e um botao, "Receber as demais"; as demais saem no toque, em
+  qualquer resposta ou na mensagem seguinte (ate 30 dias). Chave `material.personalizado`, desligada:
+  o pedido do modelo novo sai pelo convite de hoje.
 - `direta` -- campanha de arte unica ("chegou a epoca do seu Trigo Mourisco"). Uma mensagem paga
   (modelo de uso `direta`) com a imagem, o texto e o botao de link "Falar com meu atendimento". A
   Meta recusa link direto para o WhatsApp em modelo, entao o botao abre o NOSSO endereco
@@ -122,7 +126,33 @@ def com_nove(numero: str) -> str:
     if len(n) == 12 and n.startswith("55") and n[4] in "6789":
         return n[:4] + "9" + n[4:]
     return n
-USO_DO_TIPO = {"material": "convite", "direta": "direta"}
+#: os usos de modelo que cada tipo aceita. #1620: o material aceita tambem o PERSONALIZADO (a primeira arte
+#: inteira no cabecalho, as demais num toque) e o de arte unica; os dois saem pela chave `material.personalizado`.
+USO_DO_TIPO = {"material": ("convite", "personalizado", "personalizado_unico"), "direta": ("direta",)}
+#: #1620: o convite de hoje, que vai no lugar do modelo personalizado enquanto a chave esta desligada
+CONVITE_DA_REVENDA = "pecas_da_revenda"
+PERSONALIZADO = "material_personalizado"
+PERSONALIZADO_UNICO = "material_personalizado_arte_unica"
+
+
+def material_personalizado(con) -> bool:
+    """#1620: a chave `material.personalizado`. Ausente ou qualquer coisa que nao `true`: desligada."""
+    r = con.execute("SELECT valor FROM atendimento.ajustes WHERE chave = 'material.personalizado'").fetchone()
+    return r is not None and r["valor"] is True
+
+
+def _mesma_arte(a, b) -> bool:
+    """A capa e a primeira arte sao a MESMA imagem? O pedido copia cada uma para um arquivo proprio
+    (`capa.jpg`, `01.jpg`), entao o caminho nunca bate: compara-se o conteudo."""
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    try:
+        with open(a, "rb") as fa, open(b, "rb") as fb:
+            return hashlib.sha256(fa.read()).digest() == hashlib.sha256(fb.read()).digest()
+    except OSError:
+        return False
 
 
 class PedidoInvalido(ValueError):
@@ -191,7 +221,7 @@ def receber_pedido(con, pedido: dict) -> int:
     if tipo not in USO_DO_TIPO:
         raise PedidoInvalido("tipo de envio desconhecido: %s" % tipo)
     m = modelo(con, pedido["modelo"])
-    if not m or m["uso"] != USO_DO_TIPO[tipo]:
+    if not m or m["uso"] not in USO_DO_TIPO[tipo]:
         raise PedidoInvalido("o modelo %r não existe ou não serve para envio %s" % (pedido["modelo"], tipo))
     envio = con.execute(
         """INSERT INTO atendimento.envios (pedido_ref, tipo, campanha, peca, assunto, modelo, capa, imagens,
@@ -436,7 +466,7 @@ class Envio:
                     continue
                 # #1267: o material a quem ja aceitou e esta com a janela aberta vai sem o convite pago
                 if not (e["tipo"] == "material" and self._na_janela(con, saida, e, d, lote, agora)):
-                    self._mandar_um(con, saida, e, m, d, lote, agora)
+                    self._mandar_um(con, saida, e, self.modelo_da_vez(con, e, m, d), d, lote, agora)
                 saiu.append(d)
                 mandados += 1
             self._resumo_ao_representante(con, e, saiu)
@@ -453,10 +483,25 @@ class Envio:
                                WHERE whatsapp = %s AND convite_em >= %s AND convite_em < %s""",
                            (numero, ini, fim)).fetchone()["n"]
 
+    @staticmethod
+    def modelo_da_vez(con, e, m, d):
+        """#1620: o modelo que sai AGORA para esta linha. O envio de modelo personalizado, com a chave
+        `material.personalizado` desligada, sai pelo convite de hoje (`pecas_da_revenda`), sem mudar a linha
+        do envio; ligada, pelo `material_personalizado`, ou pelo de arte unica quando a linha tem uma arte so.
+        A decisao e na hora de mandar: o envio ja na fila quando a chave liga sai pelo modelo novo."""
+        if not m or not str(m["uso"]).startswith("personalizado"):
+            return m
+        if not material_personalizado(con):
+            return modelo(con, CONVITE_DA_REVENDA) or modelo_do_uso(con, "convite")
+        imagens = d["imagens"] if d["imagens"] is not None else e["imagens"]
+        return modelo(con, PERSONALIZADO_UNICO if len(imagens or []) <= 1 else PERSONALIZADO) or m
+
     def _mensagem(self, e, m, d, para_nome, numero_resp):
         imagens = d["imagens"] if d["imagens"] is not None else e["imagens"]
         fontes = {"primeiro_nome": primeiro_nome(para_nome), "nome": para_nome, "assunto": e["assunto"],
-                  "peca": e["peca"], "n_imagens": len(imagens), "responsavel": d["responsavel_nome"]}
+                  "peca": e["peca"], "n_imagens": len(imagens), "responsavel": d["responsavel_nome"],
+                  # #1620: quem atende a revenda, como a linha do representante o diz ("Dj Agro Company")
+                  "quem_atende": nome_de_quem_atende(d["responsavel_nome"])}
         # o informativo ao comprador (043): "Nao quero mais receber" leva a mesma carga do "Nao quero" do
         # convite (a recusa), e o link e o da direta. O informativo (044): as duas sao resposta rapida,
         # e o "falar" volta a `tratar_toque` (sem link, a foto abre)
@@ -465,6 +510,8 @@ class Envio:
                   else ["envio:%d:nao_quero" % e["id"], "envio:%d:falar" % e["id"]] if m["botao"] == "parar_e_chamar"
                   # #1754 (D2): "Quero saber mais" e "Nao quero receber", na ordem do modelo (modelos_meta)
                   else ["envio:%d:saber" % e["id"], "envio:%d:nao_quero" % e["id"]] if m["botao"] == "saber_e_parar"
+                  # #1620: "Receber as demais" leva a carga do "Quero receber": o toque solta as demais e grava aceite
+                  else ["envio:%d:quero" % e["id"]] if m["botao"] == "receber_demais"
                   else None)
         url = (codigo_falar(self._segredo, d["id"], copia=para_nome == d["responsavel_nome"])
                if m["botao"] in ("falar_responsavel", "parar_e_falar") else None)
@@ -500,12 +547,18 @@ class Envio:
 
     def _mandar_um(self, con, saida, e, m, d, lote, agora):
         corpo, capa, botoes, url, n = self._mensagem(e, m, d, d["nome"], d["responsavel_whatsapp"])
+        # #1620: o modelo personalizado ja leva a PRIMEIRA arte no cabecalho -- ela conta como enviada e nao se
+        # repete. So se a capa e mesmo a primeira arte: se nao for, nada e pulado (todas saem depois).
+        personalizado = str(m["uso"]).startswith("personalizado")
+        imagens = d["imagens"] if d["imagens"] is not None else e["imagens"]
+        ja_foi = 1 if personalizado and imagens and _mesma_arte(capa, imagens[0]) else 0
         try:
             w = saida.modelo(d["whatsapp"], m["nome"], m["idioma"], corpo, imagem=capa, botoes=botoes, url=url)
             con.execute("""UPDATE atendimento.envio_destinatarios
                               SET situacao = 'convidado', lote = %s, convite_wamid = %s, convite_em = %s,
-                                  imagens_total = %s
-                            WHERE id = %s""", (lote, w, agora, n if e["tipo"] == "material" else 0, d["id"]))
+                                  imagens_total = %s, imagens_enviadas = %s, personalizado = %s
+                            WHERE id = %s""", (lote, w, agora, n if e["tipo"] == "material" else 0, ja_foi,
+                                               personalizado, d["id"]))
             con.execute("""INSERT INTO atendimento.enviadas (wamid, para, tipo, resumo)
                            VALUES (%s, %s, 'modelo', %s)""", (w, d["whatsapp"], "%s %s" % (e["tipo"], e["peca"])))
         except Exception as falha:  # noqa: BLE001 -- o proximo da fila segue
@@ -677,10 +730,30 @@ class Envio:
                 return
 
     def mandar_imagens_pendentes(self, con, saida, agora):
+        # #1620: o material personalizado solta as demais com QUALQUER reacao dentro da janela (o toque,
+        # o texto, ou a mensagem seguinte que `reabrir_material` anota), qualquer que seja a resposta
         for d in con.execute("""SELECT id FROM atendimento.envio_destinatarios
-                                 WHERE (resposta = 'quero' OR sem_convite) AND imagens_enviadas < imagens_total
+                                 WHERE (resposta = 'quero' OR sem_convite OR personalizado)
+                                   AND imagens_enviadas < imagens_total
                                    AND resposta_em > %s""", (agora - JANELA,)).fetchall():
             self._mandar_imagens(con, saida, d["id"], agora)
+
+    def reabrir_material(self, con, numero: str, agora: datetime) -> int:
+        """#1620: a pessoa que recebeu o material personalizado escreveu (texto, toque, foto, audio): a janela
+        dela abriu agora. Nas linhas DELA com artes pendentes, mandadas ha menos de 30 dias (`PORTAO_DIAS`) e
+        com a janela anotada fechada (ou nunca aberta), grava `resposta_em = agora`; e `resposta = 'texto'`
+        quando estava nula e o envio ja passou das 24 h (dentro delas, `tratar_texto_de_convidado` ainda grava
+        o texto). NAO MANDA NADA: quem manda e `mandar_imagens_pendentes`, no minuto. Devolve as linhas abertas."""
+        if not numero:
+            return 0
+        r = con.execute(
+            """UPDATE atendimento.envio_destinatarios
+                  SET resposta_em = %s,
+                      resposta = CASE WHEN resposta IS NULL AND convite_em <= %s THEN 'texto' ELSE resposta END
+                WHERE whatsapp = %s AND personalizado AND imagens_enviadas < imagens_total
+                  AND convite_em > %s AND (resposta_em IS NULL OR resposta_em <= %s)""",
+            (agora, agora - JANELA, com_nove(numero), agora - timedelta(days=self.PORTAO_DIAS), agora - JANELA))
+        return r.rowcount
 
     def mandar_avisos(self, con, saida, agora):
         if self._porteiro:
