@@ -510,7 +510,16 @@ REGRA_DO_FORNECEDOR_FILTRADO = (
     "resposta (a despedida já agradece: não agradeça duas vezes). Não prometa retorno com prazo, não peça "
     "catálogo, tabela nem e-mail. Se ela insistir em falar com alguém, repita em uma frase que não há "
     "demanda aberta e que a oferta ficou registrada. Isto NÃO vale para quem JÁ é fornecedor (regra acima) "
-    "nem para quem quer COMPRAR.\n")
+    "nem para quem quer COMPRAR.\n"
+    # 30/11/2026: no mesmo dia a transportadora que prospectava (conversa 395) ouviu "sem demanda", como o dono
+    # pediu; e dois transportadores (390, 392) vinham RESPONDER a um frete que a casa anunciou. O segundo caso
+    # e demanda NOSSA: nao pode cair no filtro.
+    "FRETE, a diferença que importa: a transportadora que se APRESENTA ou pergunta como é a nossa logística "
+    "está oferecendo serviço, e recebe a resposta acima. Já o transportador ou motorista que fala de uma "
+    "CARGA NOSSA (viu o nosso frete numa plataforma, cita a rota ou a carga, está cotando ou negociando um "
+    "frete para a Renascer, ou diz com quem daqui está falando) está respondendo a uma demanda que a "
+    "Renascer abriu: esse vai ao setor de Fretes pelo botão, como na regra 7. Na dúvida entre os dois, "
+    "pergunte em UMA frase se ele fala de um frete nosso já anunciado ou se quer apresentar a empresa.\n")
 
 
 MODO_DITO = {"ficha_ou_curriculo": "aceita currículo OU a ficha de contato (cinco perguntas) de quem não tem currículo",

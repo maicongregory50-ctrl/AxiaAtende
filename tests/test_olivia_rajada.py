@@ -260,6 +260,8 @@ def test_o_filtro_do_fornecedor_tira_as_opcoes_e_poe_a_regra(ligada):
         i = O.instrucao(con)
         assert "QUEM QUER VENDER À RENASCER" in i and "não temos demanda aberta" in i
         assert "Fornecedores é para quem quer oferecer" not in i
+        # 30/11/2026: quem responde a um frete NOSSO nao cai no filtro, e o botao de Fretes continua na lista
+        assert "CARGA NOSSA" in i and "esse vai ao setor de Fretes" in i and "fretes" in chaves
 
 
 def test_com_o_filtro_a_oferta_de_fornecedor_nao_recebe_botao_nem_contato(ligada):
