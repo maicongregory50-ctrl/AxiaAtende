@@ -36,7 +36,10 @@ MAX_BYTES = 10 * 1024 * 1024      # D8
 TETO_NUMERO_DIA = 5               # D8: por numero, por dia
 TETO_DIA = 50                     # D8: no total, por dia
 SEM_VEREDITO = timedelta(minutes=10)   # D7: depois disso a mensagem segue para a OlivIA
-PASTA: Path | None = None         # <envios_pasta>\boletos_transito; o recepcionista a poe ao subir
+# <campo_pasta>\boletos_transito, posta pelo recepcionista ao subir. NAO em `envios`: la o LocalService (a conta do
+# recepcionista) so le (#971), e o download dava 'Acesso negado' -- visto no #1528 em 17/11. As telas (LocalSystem)
+# leem e apagam a copia.
+PASTA: Path | None = None
 
 CONFERINDO = "Recebi o arquivo, estou conferindo."
 CONFIRMADO = "Recebi o boleto%s. Obrigado!"

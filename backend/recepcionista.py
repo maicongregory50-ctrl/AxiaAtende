@@ -108,7 +108,8 @@ def processar_pendentes(cfg: config.Config, saida, ia=None, envio=None, agora: d
     from . import arquivo_volta   # #1528: o transito do arquivo devolvido a um chamado
     arquivo_volta.PASTA = Path(cfg.envios_pasta) / "chamados_volta"
     from . import boletos   # #1952: o transito do boleto que quem e de fora mandou
-    boletos.PASTA = Path(cfg.envios_pasta) / "boletos_transito"
+    # na pasta de CAMPO, onde o LocalService escreve (#971 fechou `envios` so para leitura)
+    boletos.PASTA = Path(cfg.campo_pasta) / "boletos_transito"
     if olivia is None and cfg.olivia_fala:   # #1520: a voz da OlivIA, so com OLIVIA_FALA=true
         from .olivia import Olivia
         olivia = Olivia()
