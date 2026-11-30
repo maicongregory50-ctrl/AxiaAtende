@@ -479,7 +479,37 @@ def _opcoes_do_menu(con) -> list[dict]:
     opcoes = motor.folhas_e_menus(con)
     if conduz_vaga(con):
         opcoes = [o for o in opcoes if o.get("acao") != "vaga"]
+    if filtra_fornecedor(con):
+        # dono, 30/11/2026: a oferta de quem quer vender nao segue adiante. O que nao e oferecido nao pode ser
+        # chamado: o menu de Fornecedores e a folha "Ainda nao sou" saem da lista dela ("Ja sou" fica)
+        opcoes = [o for o in opcoes if o.get("chave") not in FORNECEDOR_QUE_OFERECE]
     return opcoes
+
+
+AJUSTE_FILTRA_FORNECEDOR = "olivia.filtra_fornecedor"
+FORNECEDOR_QUE_OFERECE = ("fornecedores", "fornecedores.ainda")
+
+
+def filtra_fornecedor(con) -> bool:
+    """A chave do filtro de quem quer VENDER a Renascer (ajuste no banco; ausente = ligada). Sem restart."""
+    return motor._ajuste(con, AJUSTE_FILTRA_FORNECEDOR, True) is not False
+
+
+# Dono, 30/11/2026, depois de ler os 20 contatos de fornecedor de 13/10 a 27/11 (embalagem, pecas, frete,
+# manutencao, uniforme): "a gente tem uma cadeia de fornecedor que ja esta estabelecida, e a nossa necessidade e
+# muito pontual"; "filtrar e dizer: nao tenho nenhuma demanda aberta para embalagem agora, agradecemos o
+# contato, vamos arquivar a sua oferta, e existindo demanda a gente retorna, para nem mandar para frente".
+REGRA_DO_FORNECEDOR_FILTRADO = (
+    "QUEM QUER VENDER À RENASCER (oferece produto, serviço, frete, peças, embalagem, representação de uma "
+    "marca, pede o setor de compras ou manda apresentação comercial): a Renascer já tem a sua cadeia de "
+    "fornecedores e hoje não tem demanda aberta. NÃO passe o contato de ninguém e NÃO ofereça opção do menu. "
+    "Se a pessoa ainda não disse o que oferece, pergunte em UMA frase. Depois diga, com as suas palavras e "
+    "nomeando o que ela ofereceu: \"No momento não temos demanda aberta para <o que ela ofereceu>. A sua "
+    "oferta fica registrada aqui e, havendo demanda, a nossa equipe retorna.\", e use encerrar na MESMA "
+    "resposta (a despedida já agradece: não agradeça duas vezes). Não prometa retorno com prazo, não peça "
+    "catálogo, tabela nem e-mail. Se ela insistir em falar com alguém, repita em uma frase que não há "
+    "demanda aberta e que a oferta ficou registrada. Isto NÃO vale para quem JÁ é fornecedor (regra acima) "
+    "nem para quem quer COMPRAR.\n")
 
 
 MODO_DITO = {"ficha_ou_curriculo": "aceita currículo OU a ficha de contato (cinco perguntas) de quem não tem currículo",
@@ -680,7 +710,9 @@ def instrucao(con) -> str:
         # e a pessoa teve de achar o Financeiro pelo menu. "So faltou mandar logo ao financeiro".
         "Quem JÁ é fornecedor ou prestador de serviço e escreve para cobrar, mandar nota, boleto ou "
         "comprovante, ou saber de um pagamento, vai direto ao Financeiro (a opção de pagamentos), não a "
-        "Fornecedores. Fornecedores é para quem quer oferecer produto ou serviço.\n"
+        "Fornecedores. "
+        + (REGRA_DO_FORNECEDOR_FILTRADO if filtra_fornecedor(con)
+           else "Fornecedores é para quem quer oferecer produto ou serviço.\n")
         # #1952 (D7): com `boletos.receber` ligada, o boleto em PDF de fornecedor e recebido AQUI e vai ao ERP
         # (lido por codigo, sem modelo). Desligada, a regra nao aparece e nada muda.
         + (REGRA_DO_BOLETO if _recebe_boleto(con) else "") +

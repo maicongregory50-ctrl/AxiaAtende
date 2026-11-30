@@ -62,12 +62,27 @@ def main() -> int:
     acao = (sys.argv[1:] or ["mostrar"])[0]
     if acao not in ("mostrar", "ligar-vaga", "desligar-vaga", "ligar-venda", "desligar-venda",
                     "ligar-qualifica", "desligar-qualifica", "ligar-carteira", "desligar-carteira", "linha",
-                    "espera-rajada"):
+                    "espera-rajada", "filtro-fornecedor"):
         print("uso: olivia.py mostrar|ligar-vaga|desligar-vaga|ligar-venda|desligar-venda|"
               "ligar-qualifica|desligar-qualifica|ligar-carteira|desligar-carteira|linha [\"A;B;C\"]|"
-              "espera-rajada [segundos]")
+              "espera-rajada [segundos]|filtro-fornecedor [ligar|desligar]")
         return 2
     cfg = config.carregar()
+    if acao == "filtro-fornecedor":
+        # dono, 30/11/2026: quem quer VENDER a Renascer ouve que nao ha demanda aberta e a oferta nao segue
+        # adiante. O ajuste nao tem migracao: ausente = ligado. Desligado, volta o botao de Fornecedores. Sem restart.
+        with conexao(cfg) as con:
+            if len(sys.argv) > 2:
+                if sys.argv[2] not in ("ligar", "desligar"):
+                    print("RECUSADO: ligar ou desligar")
+                    return 1
+                con.execute("""INSERT INTO atendimento.ajustes (chave, valor) VALUES (%s, %s::jsonb)
+                               ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor, atualizado_em = now()""",
+                            (olivia.AJUSTE_FILTRA_FORNECEDOR, "true" if sys.argv[2] == "ligar" else "false"))
+            print("%s: %s" % (olivia.AJUSTE_FILTRA_FORNECEDOR,
+                              "ligado (a oferta de fornecedor nao segue adiante)" if olivia.filtra_fornecedor(con)
+                              else "desligado (o botao de Fornecedores, como antes)"))
+        return 0
     if acao == "linha":
         return linha(cfg, sys.argv[2] if len(sys.argv) > 2 else None)
     if acao == "espera-rajada":

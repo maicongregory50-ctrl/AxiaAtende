@@ -243,3 +243,37 @@ def test_o_toque_na_fila_faz_a_mensagem_anterior_ceder_a_vez(ligada):
     rodar(ligada, s, ia)
     tipos = [t for t, *_ in s.enviadas]
     assert tipos.count("botoes") == 1 and tipos.count("contato") == 1 and len(ia.chamadas) == 1
+
+
+# ── dono, 30/11/2026: a oferta de quem quer vender nao segue adiante ────────
+
+def test_o_filtro_do_fornecedor_tira_as_opcoes_e_poe_a_regra(ligada):
+    with conexao(ligada) as con:
+        assert O.filtra_fornecedor(con) is False                       # o conftest desliga
+        chaves = {o["chave"] for o in O._opcoes_do_menu(con)}
+        assert {"fornecedores", "fornecedores.ainda"} <= chaves
+        assert "Fornecedores é para quem quer oferecer" in O.instrucao(con)
+        con.execute("DELETE FROM atendimento.ajustes WHERE chave = %s", (O.AJUSTE_FILTRA_FORNECEDOR,))
+        assert O.filtra_fornecedor(con) is True                        # ausente = ligado
+        chaves = {o["chave"] for o in O._opcoes_do_menu(con)}
+        assert not chaves & {"fornecedores", "fornecedores.ainda"} and "fornecedores.ja" in chaves
+        i = O.instrucao(con)
+        assert "QUEM QUER VENDER À RENASCER" in i and "não temos demanda aberta" in i
+        assert "Fornecedores é para quem quer oferecer" not in i
+
+
+def test_com_o_filtro_a_oferta_de_fornecedor_nao_recebe_botao_nem_contato(ligada):
+    with conexao(ligada) as con:
+        con.execute("DELETE FROM atendimento.ajustes WHERE chave = %s", (O.AJUSTE_FILTRA_FORNECEDOR,))
+    s, ia = SaidaFalsa(), IAFalsa()
+    ia.conversa = [{"ferramentas": [("oferecer_opcao_do_menu", {"chave": "fornecedores.ainda"})]},
+                   {"texto": "No momento não temos demanda aberta para embalagens. A sua oferta fica registrada "
+                             "aqui e, havendo demanda, a nossa equipe retorna.", "ferramentas": [("encerrar", {})]}]
+    chegar(ligada, texto("f1", "Trabalhamos com Big Bag e sacaria de ráfia, queria falar com compras",
+                         numero=DE_FORA))
+    rodar(ligada, s, ia)
+    tipos = [t for t, *_ in s.enviadas]
+    assert "botoes" not in tipos and "contato" not in tipos
+    assert "não existe" in ia.chamadas[1]["mensagens"][-1]["content"][0]["content"]
+    assert s.enviadas[0][2].startswith("No momento não temos demanda aberta para embalagens")
+    assert ler(ligada, "SELECT situacao FROM atendimento.conversas")[0]["situacao"] == "encerrada"

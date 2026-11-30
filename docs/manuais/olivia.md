@@ -213,6 +213,18 @@ autenticado são os próximos degraus, em chamados próprios.
 - **Não responde à propaganda de quem já recebeu o contato de Fornecedores** (26/11/2026): a mensagem longa
   e pronta (300 caracteres ou mais) de um número que já teve esse contato fica sem resposta. A primeira
   vez é respondida como sempre, e a mensagem curta desse número também.
+- **Não passa adiante a oferta de quem quer vender à Renascer** (dono, 30/11/2026): embalagem, peças,
+  frete, manutenção, representação. Ela diz que não há demanda aberta para aquilo, que a oferta fica
+  registrada e que a equipe retorna se houver demanda, e encerra. Não manda o botão nem o contato de
+  Fornecedores. A conversa fica na Recepção, encerrada, com o que a pessoa ofereceu. Quem **já é
+  fornecedor** (nota, boleto, pagamento) continua indo ao Financeiro. Desligar, sem restart:
+  `scripts\olivia.py filtro-fornecedor desligar` (volta o botão de Fornecedores); `ligar` religa.
+  **O menu por botão não mudou:** quem chega a *Fornecedores › Ainda não sou* tocando no menu ainda
+  recebe o contato.
+- **Não responde à mesma mensagem repetida por um sistema** (30/11/2026): a resposta automática de outro
+  robô ("não consegui entender", "em breve você será atendido") fica sem resposta a partir da segunda vez.
+- **Não manda de novo o contato que a pessoa já recebeu nas últimas 24 horas**, a não ser que ela peça
+  o contato outra vez.
 - **Não lê o catálogo do ERP** nem números de produto (dose, janela, massa): esses ficam fora da base até
   o #857 reconciliar a base técnica.
 

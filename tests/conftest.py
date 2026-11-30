@@ -22,4 +22,7 @@ def cfg(tmp_path):
     # esperariam). Quem testa a espera apaga este ajuste e fica com o padrao do codigo (test_olivia_rajada.py).
     with conexao(c) as con:
         con.execute("INSERT INTO atendimento.ajustes (chave, valor) VALUES ('olivia.espera_rajada_s', '0'::jsonb)")
+        # dono, 30/11/2026: o filtro de quem quer vender a Renascer nasce ligado (ajuste ausente). Os testes de
+        # antes oferecem o botao de Fornecedores, entao aqui ele fica desligado; quem o testa apaga este ajuste.
+        con.execute("INSERT INTO atendimento.ajustes (chave, valor) VALUES ('olivia.filtra_fornecedor', 'false'::jsonb)")
     return c
