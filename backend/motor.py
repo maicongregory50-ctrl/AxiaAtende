@@ -370,13 +370,50 @@ def _tocar(con, conversa, no, agora):
                     WHERE id = %s""", (no["id"], no["rotulo"], agora, conversa["id"]))
 
 
-def escolher(con, saida: Saida, pessoa: Pessoa, conversa, no, agora: datetime) -> None:
-    """A pessoa escolheu `no` (tocando, ou confirmando o que a IA propos)."""
+FORNECEDOR_QUE_OFERECE = "fornecedores.ainda"
+SEM_DEMANDA = ("No momento não temos demanda aberta para novos fornecedores. A sua mensagem fica registrada "
+               "aqui e, havendo demanda, a nossa equipe retorna. Obrigado pelo contato.")
+
+
+def filtra_fornecedor(con) -> bool:
+    """O mesmo ajuste que a OlivIA le (`olivia.filtra_fornecedor`; ausente = ligado). Sem restart."""
+    return _ajuste(con, "olivia.filtra_fornecedor", True) is not False
+
+
+def _apresentar_antes_do_cartao(con, saida: Saida, pessoa: Pessoa, conversa, no) -> None:
+    """Dono, 18/11/2026: "nao simplesmente jogar o cartao na tela". O #1660 garantiu a frase no caminho em que
+    a OlivIA passa o contato; em 24/11 (conversa 375) o cartao do consultor saiu sozinho, pelo toque nos botoes
+    do Comercial. Na conversa que ela conduz, a folha do Comercial tocada no menu ganha a mesma apresentacao --
+    a nao ser que ela ja tenha apresentado quem atende nesta conversa."""
+    if not no["chave"].startswith("comercial.") or conversa.get("conduzida_por") != "olivia" or not no["destino_id"]:
+        return
+    if con.execute("""SELECT 1 FROM atendimento.enviadas WHERE conversa_id = %s AND resumo LIKE 'olivia: fala%%'
+                         AND resumo ILIKE '%%quem atende%%' LIMIT 1""", (conversa["id"],)).fetchone():
+        return
+    d = con.execute("SELECT nome FROM atendimento.destinos WHERE id = %s", (no["destino_id"],)).fetchone()
+    if not d or not (d["nome"] or "").strip():
+        return
+    texto = "Na sua região quem atende é o nosso consultor %s. Segue o contato dele." % primeiro_nome(d["nome"])
+    w = saida.texto(pessoa.para, texto)
+    _registrar(con, conversa["id"], pessoa.para, "texto", "olivia: fala: %s" % texto, w)
+
+
+def escolher(con, saida: Saida, pessoa: Pessoa, conversa, no, agora: datetime, apresentada: bool = False) -> None:
+    """A pessoa escolheu `no` (tocando, ou confirmando o que a IA propos). `apresentada`: quem chama ja disse
+    quem atende (a OlivIA, em `passar_contato` e no cartao do lead), e a frase nao sai de novo aqui."""
     _tocar(con, conversa, no, agora)
     if no["acao"] == "menu":
         w = perguntar(con, saida, pessoa, no)
         _registrar(con, conversa["id"], pessoa.para, "botoes", no["pergunta"], w)
+    elif no["acao"] == "destino" and no["chave"] == FORNECEDOR_QUE_OFERECE and filtra_fornecedor(con):
+        # dono, 30/11/2026: quem quer VENDER a Renascer nao recebe contato -- nem pela OlivIA (que nao oferece
+        # mais esta opcao) nem tocando no menu. A linha fixa, e a conversa encerra.
+        w = saida.texto(pessoa.para, SEM_DEMANDA)
+        con.execute("UPDATE atendimento.conversas SET situacao = 'encerrada' WHERE id = %s", (conversa["id"],))
+        _registrar(con, conversa["id"], pessoa.para, "texto", "diz: %s (sem demanda)" % no["chave"], w)
     elif no["acao"] == "destino":
+        if not apresentada:
+            _apresentar_antes_do_cartao(con, saida, pessoa, conversa, no)
         w = mandar_link(con, saida, pessoa, no, agora)
         con.execute("""UPDATE atendimento.conversas
                           SET situacao = 'com_link', destino_id = %s, link_em = %s, pergunta_em = %s

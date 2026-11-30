@@ -1075,12 +1075,15 @@ def _esperar_a_rajada(con, e, agora: datetime) -> None:
 
 def _tem_mais_nova(con, e) -> bool:
     """A pessoa ja mandou OUTRO texto depois deste, ainda na fila: este cede a vez, e a resposta ao mais novo
-    le os dois (`historico` junta as mensagens seguidas dela num turno so)."""
+    le os dois (`historico` junta as mensagens seguidas dela num turno so). E tambem quando ela mandou um
+    ARQUIVO depois deste texto (30/11/2026): o arquivo nao espera a rajada, entao ja foi respondido, lendo este
+    texto no historico -- responder ao texto agora seria a segunda resposta ("segue o curriculo" e o PDF)."""
     if not _e_texto_digitado(e):
         return False
     return con.execute("""SELECT 1 FROM atendimento.eventos_meta n
-                           WHERE n.tipo = 'mensagem' AND n.processado_em IS NULL AND n.chave_meta <> ALL(%s)
-                             AND n.corpo->'msg'->>'type' = 'text'
+                           WHERE n.tipo = 'mensagem' AND n.chave_meta <> ALL(%s)
+                             AND ((n.corpo->'msg'->>'type' = 'text' AND n.processado_em IS NULL)
+                                  OR n.corpo->'msg'->>'type' IN ('document', 'image'))
                              AND (n.bsuid = %s OR n.corpo->'msg'->>'from' = %s)
                              AND n.id > (SELECT coalesce(max(a.id), 0) FROM atendimento.eventos_meta a
                                           WHERE a.chave_meta = ANY(%s))
@@ -1410,7 +1413,7 @@ def _cartao_pendente(con, saida, estado, agora: datetime) -> None:
     c = estado["conversa"]
     if not estado.get("falou_depois_do_lead"):
         _apresentar(con, saida, estado, no["destino_id"])
-    motor.escolher(con, saida, estado["e"].pessoa, c, no, agora)
+    motor.escolher(con, saida, estado["e"].pessoa, c, no, agora, apresentada=True)
     estado["conversa"] = con.execute("SELECT * FROM atendimento.conversas WHERE id = %s", (c["id"],)).fetchone()
     if _mandou(con, c["id"], "link: %s" % no["chave"]):
         estado["falou"] = True
@@ -1604,7 +1607,7 @@ def _executar(con, saida, ia, estado, nome: str, entrada: dict, agora: datetime)
         if not estado.get("texto_da_vez"):
             # #1660 (D7, toda a venda): o cartao nunca sai sem apresentacao (19/11, 09:30, conversa de Cacequi)
             _apresentar(con, saida, estado, no["destino_id"])
-        motor.escolher(con, saida, e.pessoa, c, no, agora)
+        motor.escolher(con, saida, e.pessoa, c, no, agora, apresentada=True)
         estado["conversa"] = con.execute("SELECT * FROM atendimento.conversas WHERE id = %s", (c["id"],)).fetchone()
         if not _mandou(con, c["id"], "link: %s" % chave):
             return "O contato não pôde ser mandado agora. Ofereça os botões do Comercial (oferecer_opcao_do_menu)."

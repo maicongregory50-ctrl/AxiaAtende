@@ -221,8 +221,14 @@ autenticado são os próximos degraus, em chamados próprios.
   Fornecedores. A conversa fica na Recepção, encerrada, com o que a pessoa ofereceu. Quem **já é
   fornecedor** (nota, boleto, pagamento) continua indo ao Financeiro. Desligar, sem restart:
   `scripts\olivia.py filtro-fornecedor desligar` (volta o botão de Fornecedores); `ligar` religa.
-  **O menu por botão não mudou:** quem chega a *Fornecedores › Ainda não sou* tocando no menu ainda
-  recebe o contato.
+  **O menu por botão segue a mesma regra:** quem toca em *Fornecedores › Ainda não sou* recebe a linha
+  "No momento não temos demanda aberta para novos fornecedores…", e a conversa encerra, sem contato.
+- **Não manda o cartão do consultor sozinho:** quando a pessoa chega ao consultor tocando nos botões do
+  Comercial, numa conversa que ela conduz, a frase "Na sua região quem atende é o nosso consultor Fulano"
+  sai antes do cartão, se ela ainda não o tinha apresentado.
+- **Não responde duas vezes a "segue o arquivo" e ao arquivo:** o texto que veio logo antes de um PDF ou
+  de uma foto não ganha resposta própria; a resposta ao arquivo já o leu. Dois arquivos seguidos ainda
+  ganham uma resposta cada (o currículo em duas fotos precisa das duas).
 - **Não responde à mesma mensagem repetida por um sistema** (30/11/2026): a resposta automática de outro
   robô ("não consegui entender", "em breve você será atendido") fica sem resposta a partir da segunda vez.
 - **Não manda de novo o contato que a pessoa já recebeu nas últimas 24 horas**, a não ser que ela peça

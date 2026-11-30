@@ -277,3 +277,49 @@ def test_com_o_filtro_a_oferta_de_fornecedor_nao_recebe_botao_nem_contato(ligada
     assert "não existe" in ia.chamadas[1]["mensagens"][-1]["content"][0]["content"]
     assert s.enviadas[0][2].startswith("No momento não temos demanda aberta para embalagens")
     assert ler(ligada, "SELECT situacao FROM atendimento.conversas")[0]["situacao"] == "encerrada"
+
+
+# ── as pontas do #1520 (30/11/2026) ─────────────────────────────────────────
+
+def pdf_de(wamid, numero=DE_FORA):
+    return {"from": numero, "id": wamid, "timestamp": "1760040000", "type": "document",
+            "document": {"id": "mid-" + wamid, "mime_type": "application/pdf", "filename": "curriculo.pdf"}}
+
+
+def test_o_texto_cede_a_vez_ao_arquivo_que_veio_depois(ligada):
+    s, ia = SaidaFalsa(), IAFalsa()
+    ia.conversa = [{"texto": "Recebi o arquivo. É para qual vaga?"}, {"texto": "Não devia sair."}]
+    chegar(ligada, texto("a1", "segue o meu currículo", numero=DE_FORA), pdf_de("a2"))
+    rodar(ligada, s, ia)
+    assert len(ia.chamadas) == 1 and len(falas(ligada)) == 1 and pendentes(ligada) == 0
+    assert "segue o meu currículo" in str(ia.chamadas[0]["mensagens"])
+
+
+def test_tocar_em_fornecedores_ainda_nao_sou_diz_que_nao_ha_demanda(ligada):
+    from backend import motor as M
+    with conexao(ligada) as con:
+        con.execute("DELETE FROM atendimento.ajustes WHERE chave = %s", (O.AJUSTE_FILTRA_FORNECEDOR,))
+    s, ia = SaidaFalsa(), IAFalsa()
+    ia.conversa = [{"ferramentas": [("oferecer_opcao_do_menu", {"chave": "raiz"})]}]
+    chegar(ligada, texto("n1", "quero ver as opções", numero=DE_FORA))
+    rodar(ligada, s, ia)
+    chegar(ligada, {"from": DE_FORA, "id": "n2", "timestamp": "1760040000", "type": "interactive",
+                    "interactive": {"type": "button_reply", "button_reply": {"id": "ia:sim:fornecedores.ainda",
+                                                                             "title": "Sim"}}})
+    rodar(ligada, s, ia)
+    tipos = [t for t, *_ in s.enviadas]
+    assert "contato" not in tipos and s.ultima[2] == M.SEM_DEMANDA
+    assert ler(ligada, "SELECT situacao FROM atendimento.conversas ORDER BY id DESC LIMIT 1")[0]["situacao"] == "encerrada"
+
+
+def test_o_cartao_do_comercial_pelo_botao_ganha_a_apresentacao(ligada):
+    s, ia = SaidaFalsa(), IAFalsa()
+    ia.conversa = [{"texto": "O Comercial confirma.", "ferramentas": [("oferecer_opcao_do_menu", {"chave": "comercial.corretor"})]}]
+    chegar(ligada, texto("k1", "sou corretor e quero falar com o comercial", numero=DE_FORA))
+    rodar(ligada, s, ia)
+    chegar(ligada, toque_do_sim("k2", "comercial.corretor"))
+    rodar(ligada, s, ia)
+    textos = [c for t, _, c, _ in s.enviadas if t == "texto"]
+    assert any(c.startswith("Na sua região quem atende é o nosso consultor") for c in textos)
+    tipos = [t for t, *_ in s.enviadas]
+    assert tipos.index("contato") == len(tipos) - 1 and tipos.count("contato") == 1
