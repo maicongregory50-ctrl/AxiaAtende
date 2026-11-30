@@ -668,8 +668,10 @@ def _regras_da_qualificacao(con) -> str:
 
 def instrucao(con) -> str:
     """A instrucao de sistema (vai em cache): quem ela e, as regras, a base, o menu e as vagas."""
-    menu = "\n".join("- %s: %s%s" % (o["chave"], " › ".join(o["caminho"]) or o["rotulo"],
-                                     (" (%s)" % o["descricao"]) if o.get("descricao") else "")
+    quem = quem_atende_os_setores(con)
+    menu = "\n".join("- %s: %s%s%s" % (o["chave"], " › ".join(o["caminho"]) or o["rotulo"],
+                                       (" (%s)" % o["descricao"]) if o.get("descricao") else "",
+                                       (" [quem atende: %s]" % quem[o["chave"]]) if o["chave"] in quem else "")
                      for o in _opcoes_do_menu(con))
     return (
         "Você é a OlivIA, a atendente virtual do WhatsApp da Sementes Renascer. Quem escreve agora é alguém "
@@ -735,8 +737,33 @@ def instrucao(con) -> str:
         "BASE DA EMPRESA (o que você pode afirmar; cada linha traz a fonte entre colchetes, que você NÃO "
         "repete para a pessoa):\n<base>\n" + (base() or "(vazia: afirme só o que o menu e as vagas dizem)")
         + "\n</base>\n\nOPÇÕES DO MENU (chave: caminho (descrição)); use a chave em oferecer_opcao_do_menu, "
-        "ou \"raiz\" para o menu inteiro:\n" + (menu or "- (vazio)") + "\n\nVAGAS ABERTAS:\n" + _vagas(con)
+        "ou \"raiz\" para o menu inteiro:\n" + (menu or "- (vazio)")
+        + ("\n\n" + REGRA_DE_QUEM_ATENDE if quem else "") + "\n\nVAGAS ABERTAS:\n" + _vagas(con)
     )
+
+
+# Dono, 30/11/2026, lendo a conversa da Claudia (10:11): a transportadora disse "estou negociando com um tal de
+# Benedito" e ouviu "nao tenho como consultar negociacoes nem contatos da empresa". Dono: "a OlivIA nao precisa
+# saber sobre as negociacoes, mas ela sabe quem negocia". So o PRIMEIRO NOME, o mesmo do cartao que o botao
+# entrega (tela Destinos); o numero continua saindo so pelo botao.
+REGRA_DE_QUEM_ATENDE = (
+    "QUEM ATENDE (o primeiro nome, entre colchetes na lista acima). Se a pessoa disser que já fala, negocia "
+    "ou combinou algo com alguém da Renascer e o nome for o de quem atende aquele setor, CONFIRME em uma frase "
+    "(\"Sim, quem cuida de fretes aqui é o Benedito.\") e ofereça o botão do setor, para ela conferir se é o "
+    "mesmo contato. Se o nome NÃO for o de quem atende aquele setor, não confirme e não negue a pessoa: diga "
+    "quem atende o setor e ofereça o botão. Você continua sem saber de negociação, valor ou combinado: isso é "
+    "com quem atende. Nunca escreva número, e não diga o nome de quem atende sem a pessoa ter perguntado ou "
+    "citado alguém.")
+
+
+def quem_atende_os_setores(con) -> dict:
+    """{chave da folha: primeiro nome de quem atende}, das folhas com destino fora do Comercial (ali quem
+    apresenta e `passar_contato`), da carteira e da casa. Vem do mesmo cadastro que o botao usa."""
+    return {r["chave"]: motor.primeiro_nome(r["nome"]) for r in con.execute(
+        """SELECT m.chave, d.nome FROM atendimento.menu m JOIN atendimento.destinos d ON d.id = m.destino_id
+            WHERE m.ativo AND d.ativo AND m.acao = 'destino' AND btrim(coalesce(d.nome, '')) <> ''
+              AND m.chave NOT LIKE 'comercial.%%' AND m.chave NOT LIKE 'carteira.%%'
+              AND m.chave NOT LIKE 'interna.%%'""").fetchall()}
 
 
 FERRAMENTAS_NOMES = ("ver_vagas", "ler_arquivo_recebido", "oferecer_opcao_do_menu", "encaminhar_curriculo", "encerrar")

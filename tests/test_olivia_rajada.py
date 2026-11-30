@@ -323,3 +323,17 @@ def test_o_cartao_do_comercial_pelo_botao_ganha_a_apresentacao(ligada):
     assert any(c.startswith("Na sua região quem atende é o nosso consultor") for c in textos)
     tipos = [t for t, *_ in s.enviadas]
     assert tipos.index("contato") == len(tipos) - 1 and tipos.count("contato") == 1
+
+
+# ── dono, 30/11/2026 (Claudia): ela sabe quem negocia, nao a negociacao ─────
+
+def test_a_instrucao_diz_o_primeiro_nome_de_quem_atende_cada_setor(ligada):
+    with conexao(ligada) as con:
+        quem = O.quem_atende_os_setores(con)
+        fretes = con.execute("""SELECT d.nome FROM atendimento.menu m JOIN atendimento.destinos d
+                                  ON d.id = m.destino_id WHERE m.chave = 'fretes'""").fetchone()["nome"]
+        i = O.instrucao(con)
+    assert quem["fretes"] == fretes.split(" ")[0].title()
+    assert not [c for c in quem if c.startswith(("comercial.", "carteira.", "interna."))]
+    assert "[quem atende: %s]" % quem["fretes"] in i and "QUEM ATENDE (o primeiro nome" in i
+    assert "Nunca escreva número" in i and "sem saber de negociação" in i

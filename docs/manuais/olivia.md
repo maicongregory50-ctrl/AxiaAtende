@@ -233,6 +233,12 @@ autenticado são os próximos degraus, em chamados próprios.
   robô ("não consegui entender", "em breve você será atendido") fica sem resposta a partir da segunda vez.
 - **Não manda de novo o contato que a pessoa já recebeu nas últimas 24 horas**, a não ser que ela peça
   o contato outra vez.
+- **Sabe quem atende cada setor, e não a negociação** (30/11/2026): ela conhece o primeiro nome de quem
+  atende Fretes, Financeiro, Qualidade e Fornecedores, o mesmo da tela **Destinos**. Se a pessoa disser
+  "estou negociando com o Benedito", ela confirma que é ele quem cuida de fretes e oferece o botão, para a
+  pessoa conferir se é o mesmo contato. Se o nome não for o de quem atende, ela não confirma nem nega:
+  diz quem atende e oferece o botão. Não sabe valor, combinado nem andamento, e não escreve número.
+  Trocar o destino na tela Destinos troca o nome que ela diz, sem reiniciar.
 - **Não lê o catálogo do ERP** nem números de produto (dose, janela, massa): esses ficam fora da base até
   o #857 reconciliar a base técnica.
 
