@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from backend import config  # noqa: E402
 from backend.banco import conexao  # noqa: E402
 from backend.envio import (CELULAR, DIAS_DA_JANELA, FUSO, JANELA_FIM, JANELA_INICIO,  # noqa: E402
-                           so_digitos)
+                           USO_DO_TIPO, so_digitos)
 
 
 def listar(con, busca: str):
@@ -85,11 +85,16 @@ def main():
         imagens = m["imagens"] if m["imagens"] is not None else e["imagens"]
         # #1754: o modelo, a versao maior, as culturas e o responsavel da prova do boletim
         modelo = args.modelo or e["modelo"]
-        if args.modelo and not con.execute("SELECT 1 FROM atendimento.modelos WHERE nome = %s AND ativo AND uso = %s",
-                                           (args.modelo, e["tipo"])).fetchone():
+        # #1620: o uso aceito e o de USO_DO_TIPO (o material aceita convite e personalizado); antes era
+        # `uso = tipo`, que so servia a direta, e recusava a prova do material personalizado
+        um = con.execute("SELECT uso FROM atendimento.modelos WHERE nome = %s AND ativo", (modelo,)).fetchone()
+        if args.modelo and (not um or um["uso"] not in USO_DO_TIPO.get(e["tipo"], ())):
             sys.exit("o modelo %r nao existe ou nao serve para envio %s" % (args.modelo, e["tipo"]))
+        personalizado = bool(um) and str(um["uso"]).startswith("personalizado")
         if args.imagem:
             imagens = list(args.imagem)
+        if personalizado and imagens:
+            capa = imagens[0]   # #1620: o cabecalho leva a PRIMEIRA arte, como o pedido do #1621 manda
         culturas = [c.strip() for c in args.culturas.split(",") if c.strip()]
         resp_nome, resp_whats = m["responsavel_nome"], m["responsavel_whatsapp"]
         if args.responsavel:
@@ -125,9 +130,9 @@ def main():
                    (envio_id, erp_codigo, nome, whatsapp, posicao, responsavel_nome, responsavel_whatsapp,
                     situacao, capa, imagens, aceite_cadastro, papel, responsavel_canal)
                VALUES (%s, 0, %s, %s, 1, %s, %s, 'aguardando', %s, %s::jsonb, true, %s, 'dono')""",
-            (novo, args.nome, numero, resp_nome, resp_whats, m["capa"],
+            (novo, args.nome, numero, resp_nome, resp_whats, capa if personalizado else m["capa"],
              json.dumps(imagens) if args.imagem else (json.dumps(m["imagens"]) if m["imagens"] is not None else None),
-             "comprador" if args.modelo else None))
+             "comprador" if args.modelo and not personalizado else None))
         print("\ngravado: envio %s (%s). Sai na proxima volta do recepcionista (1 min), dentro da janela." % (novo, ref))
 
 

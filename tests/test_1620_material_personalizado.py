@@ -299,3 +299,33 @@ def test_ligar_e_desligar(cfg, capsys):
 def _envio(cfg):
     with conexao(cfg) as con:
         return con.execute("SELECT * FROM atendimento.envios ORDER BY id LIMIT 1").fetchone()
+
+
+# ── a prova no numero do dono (scripts/prova_do_envio.py) ───────────────────
+
+def test_a_prova_aceita_o_modelo_personalizado_e_poe_a_primeira_arte_no_cabecalho(ligado, imagens):  # noqa: F811
+    """O passo 11 do plano: a prova recusava `--modelo material_personalizado` (o uso tinha de ser igual ao
+    tipo, o que so servia a direta). A capa da linha de prova e a primeira arte, como o #1621 manda."""
+    import os
+    import subprocess
+    import sys
+    pedir(ligado, _pedido(imagens, modelo="pecas_da_revenda", capa=imagens[0]))
+    _lote(ligado)                                          # o pacote de um cliente que ja recebeu
+    env = dict(os.environ, AXIAATENDE_AMBIENTE="teste", PYTHONIOENCODING="utf-8")
+    script = str(Path(__file__).resolve().parent.parent / "scripts" / "prova_do_envio.py")
+    r = subprocess.run([sys.executable, script, "--envio", "1", "--numero", "5549991505565",
+                        "--modelo", "material_personalizado", "--gravar"], env=env, capture_output=True, text=True,
+                       encoding="utf-8")
+    assert r.returncode == 0, r.stdout + r.stderr
+    with conexao(ligado) as con:
+        d = con.execute("SELECT * FROM atendimento.envio_destinatarios WHERE envio_id = 2").fetchone()
+        e = con.execute("SELECT * FROM atendimento.envios WHERE id = 2").fetchone()
+    assert e["modelo"] == "material_personalizado" and d["papel"] is None
+    assert d["capa"] == e["imagens"][0]
+    _chave(ligado, True)
+    s = SaidaFalsa()
+    next(s._n)                                             # o wamid.saida.1 ja e o do primeiro lote
+    Envio(ler_nota=lambda: "GREEN").rotina(ligado, s, QUINTA_10H + timedelta(days=1))
+    assert s.modelos[0]["nome"] == "material_personalizado"
+    d = destinatarios(ligado)
+    assert [x for x in d.values() if x["envio_id"] == 2][0]["imagens_enviadas"] == 1
