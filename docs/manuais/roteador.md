@@ -28,7 +28,8 @@ assunto em andamento. Quem é de fora da empresa não percebe mudança nenhuma: 
    mensagem para um chamado espera alguns minutos antes de ir ao sistema, justamente para você poder
    corrigir. A correção vale para a última mensagem, até 10 minutos depois.
 5. Se o sistema ficar em dúvida entre dois assuntos, ele pergunta com botões: **"É sobre …?"**, com
-   **Sim**, **Ver os assuntos** e **Outro assunto**.
+   **Sim**, **Ver os assuntos** e **Outro assunto**. Com a conversa da OlivIA com a casa ligada (#2052),
+   no lugar dos botões ela pergunta por escrito qual dos assuntos é, e leva a mensagem quando você disser.
 
 A foto ou o vídeo que você mandou há menos de dois minutos tem a preferência: o que você escreve logo
 em seguida é a legenda dela, sem pergunta nenhuma. Se não era, corrija como no passo 4.

@@ -185,7 +185,9 @@ autenticado são os próximos degraus, em chamados próprios.
 
 ## 5. O que NÃO faz
 
-- **Não fala com quem é da casa** nem com o consultor do piloto, e **não atende o cliente da carteira
+- **Não fala com quem é da casa** (salvo com a chave `olivia.atende_casa`, #2052: aí ela conversa com a
+  casa e só encaminha; manual `recepcao.md`, *A conversa com a OlivIA, sem menu*) nem com o consultor do
+  piloto, e **não atende o cliente da carteira
   fora dos 7 dias de um boletim com *Quero saber mais***: aí vale o contato do representante, como antes
   (#1189). Esses têm os caminhos deles, que vêm antes dela. Na conversa de vaga, ela vem **antes** do fluxo fixo só com a chave
   `olivia.conduz_vaga` ligada; desligada, a conversa de vaga é a dos textos fixos.

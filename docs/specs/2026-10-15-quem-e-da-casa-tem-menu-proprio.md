@@ -293,3 +293,7 @@ em geral para mandar foto do campo, ou para pegar o contato de um colega.
 ## Próximo passo
 
 `/writing-plans`.
+
+## Nota de 30/11/2026 (#2052)
+
+Reaberta: o menu da casa (#1031) deixa de ser a entrada de quem é da casa (D2 do #2052): o "oi" e o pedido de menu vão à OlivIA. Com a chave `olivia.atende_casa` ligada (nasce desligada; só o dono liga), a OlivIA conversa com quem é da casa e só encaminha (`C:\AxiaAtende\docs\specs\2026-11-30-olivia-conversa-com-quem-e-da-casa.md`, D1 a D14). Desligada, o que esta spec decidiu continua valendo como está.

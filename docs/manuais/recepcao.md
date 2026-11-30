@@ -18,7 +18,8 @@ achado.
 
 **Desde 15/10/2026 (#1031) esse reconhecimento muda o atendimento, e não só o registro.** Quem é
 **equipe** ou **representante** recebe o **menu da casa** em vez do menu de cliente — ver a seção *O
-menu da casa* no fim deste manual. Para todos os outros, o que a pessoa recebe no WhatsApp continua
+menu da casa* no fim deste manual. Com a chave `olivia.atende_casa` ligada (#2052), no lugar do menu
+quem atende é a OlivIA, por conversa: ver *A conversa com a OlivIA, sem menu*. Para todos os outros, o que a pessoa recebe no WhatsApp continua
 sendo o mesmo.
 
 E quando você precisa falar com a pessoa, a coluna **Quem** é o caminho: um clique abre a conversa
@@ -151,6 +152,46 @@ quer dizer que ninguém esbarrou nelas, ou que o serviço acabou de subir.
 **O que isto NÃO faz:** não avisa ninguém, não aparece na lista da Recepção (mensagem que não foi
 enviada não deixa registro) e não se desfaz sozinho — o número que recusou a lista não volta a
 recebê-la sem mudança de código.
+
+## A conversa com a OlivIA, sem menu (#2052, 30/11/2026)
+
+**Vale quando o dono ligar a chave `olivia.atende_casa`** (nasce desligada). Desligada, tudo o que está
+acima continua como está: o menu da casa, os botões "É sobre …?" e o "Anotado".
+
+1. **Para que serve.** Quem é da equipe ou representante escreve ao WhatsApp da empresa do jeito que
+   escreveria a um colega, e a OlivIA entende o que é e leva ao lugar certo. O boleto que você recebeu de
+   um fornecedor por e-mail ou no seu WhatsApp pode ser encaminhado para ela e entra na caixa Boletos
+   recebidos do sistema.
+2. **Quem usa e quando.** Qualquer pessoa da casa, a qualquer hora: ao receber um boleto, ao mandar foto
+   de campo, ao responder um chamado, ao mandar a logo de um cliente.
+3. **O caminho comum.**
+   1. Escreva o que precisa, ou mande o arquivo. Não precisa escrever "menu": "oi" e "menu" vão a ela.
+   2. Se for uma resposta a um chamado, deslize a mensagem do chamado e responda nela: vai direto, sem
+      pergunta.
+   3. Foto e vídeo continuam indo direto para o catálogo. Para mandar uma frase junto, diga que é sobre a
+      próxima foto.
+   4. Ao mandar um PDF, você recebe "Recebi o arquivo, estou conferindo". Se for boleto, vem a
+      confirmação com o valor e o vencimento. Se não for, ela pergunta para que é o arquivo.
+   5. Os botões que aparecem dentro de cada assunto (Ficou bom, Confere, a lista de clientes) continuam
+      iguais: toque neles.
+4. **O que significa cada resposta.**
+   - *"Recebi o boleto de R$ X, com vencimento em DD/MM/AAAA. Está na caixa Boletos recebidos do sistema,
+     para o Financeiro confirmar."*: o boleto está na caixa. Ainda não está ligado a nenhuma conta: quem
+     confirma é o Financeiro, na tela.
+   - *"Recebi o arquivo, estou conferindo"* sem nada depois por alguns minutos: o sistema ainda não
+     respondeu. Em até 10 minutos ela volta a falar.
+   - *"Não guardei esse arquivo."*: ele não foi a lugar nenhum. Não é o mesmo que ter sido recusado por
+     vírus ou tamanho, que vem com o motivo escrito.
+   - *"Ainda não guardei nem encaminhei nada…"*: ela ia dizer que fez algo que não fez, e o sistema
+     trocou a frase. Diga de novo para onde é.
+   - Ela dizer que não faz aquilo por ali: o pedido não ficou registrado em lugar nenhum. Use o suporte
+     dentro do sistema.
+5. **O que ela NÃO faz.** Não abre chamado. Não tira dúvida de como usar o sistema. Não consulta pedido,
+   nota, estoque nem cadastro. Não lê o que está dentro do arquivo: quem lê o boleto é o sistema, e só
+   boleto em PDF com texto. Guia, folha e rescisão ainda não entram por ali. Não paga nada e não liga o
+   boleto à conta sozinha.
+6. **Como desligar.** `scripts\olivia.py desligar-casa` (sem restart): volta o menu da casa. Se a OlivIA
+   estiver fora do ar, o caminho de antes responde sozinho.
 
 ## O menu da casa (#1031, 15/10/2026)
 

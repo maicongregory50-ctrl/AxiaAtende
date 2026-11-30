@@ -427,7 +427,7 @@ def chamado_arquivo(cfg, token: str, demanda_id: int, numero: str, caminho: str,
         raise ErpIndisponivel("o ERP não respondeu ao arquivo") from None
 
 
-def boleto_recebido(cfg, token: str, numero: str, caminho: str, nome: str) -> dict:
+def boleto_recebido(cfg, token: str, numero: str, caminho: str, nome: str, encaminhado_por: str | None = None) -> dict:
     """#1952: o PDF que quem e de fora mandou vai a POST /boletos-recebidos/whatsapp (multipart, atividade
     BREC.WPP). O ERP aplica o antivirus e a conferencia de conteudo, le POR CODIGO e devolve o veredito:
     {id, veredito: boleto|nao_lido|descartado, valor, vencimento, duplicado}. Recusa: `ArquivoRecusado`;
@@ -438,8 +438,12 @@ def boleto_recebido(cfg, token: str, numero: str, caminho: str, nome: str) -> di
     limite = _uuid.uuid4().hex
     nome_limpo = "".join(c for c in (nome or "boleto.pdf") if c.isprintable() and c not in '"\\')[:200] or "boleto.pdf"
     crlf = "\r\n"
+    # #2052 (D12): o nome de quem e da casa que encaminhou; ausente = de fora, como antes
+    quem = ("--" + limite + crlf + 'Content-Disposition: form-data; name="encaminhado_por"' + crlf + crlf
+            + " ".join(encaminhado_por.split())[:120] + crlf).encode("utf-8") if encaminhado_por else b""
     corpo = b"".join([
         ("--" + limite + crlf + 'Content-Disposition: form-data; name="numero"' + crlf + crlf + numero + crlf).encode(),
+        quem,
         ("--" + limite + crlf + 'Content-Disposition: form-data; name="arquivo"; filename="' + nome_limpo + '"' + crlf
          + "Content-Type: application/pdf" + crlf + crlf).encode("utf-8"),
         dados, (crlf + "--" + limite + "--" + crlf).encode()])

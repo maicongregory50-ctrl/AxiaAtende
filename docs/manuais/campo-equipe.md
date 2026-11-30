@@ -16,7 +16,10 @@ mostrar: a colheita, a vistoria, o beneficiamento, a entrega.
 
 ## 3. O caminho comum
 
-0. **Não precisa pedir nada antes — mas se você escrever "oi" primeiro, agora vem o menu da casa**
+0. **Com a conversa da OlivIA com a casa ligada (#2052; manual `recepcao.md`, *A conversa com a OlivIA,
+   sem menu*), não há menu: o "oi" e o texto solto vão a ela, e para a frase da próxima foto diga que o
+   texto é sobre a foto que vai mandar.** Com ela desligada, vale o resto deste item.
+   **Não precisa pedir nada antes — mas se você escrever "oi" primeiro, agora vem o menu da casa**
    (#1031, 15/10/2026), com **📸 Foto do campo** e **👤 Menu do cliente**, e ele te chama pelo nome.
    Quem está no piloto do Relacionamento vê também **📋 Meus clientes** (#1090, 23/10/2026; manual
    `meus-clientes.md`). Enquanto um cliente seu estiver aberto ali, o que você escreve é sobre ele, e

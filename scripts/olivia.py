@@ -8,6 +8,8 @@ Em producao, janela elevada:
 
 #1589: `ligar-venda|desligar-venda`, a conversa de quem quer comprar (070). #1660: `ligar-qualifica|
 desligar-qualifica`, o piloto da qualificacao do produtor rural (072); recusa ligar com a venda desligada.
+#2052: `ligar-casa|desligar-casa`, a OlivIA conversa com quem e da casa, sem menu (o modo casa). So o DONO liga;
+recusa ligar com `interno.ligado` desligada. A chave nao tem linha na migracao (ausente = desligada). Sem restart.
 #1754: `ligar-carteira|desligar-carteira`, a OlivIA atende o cliente da carteira no boletim (077). So o DONO
 liga, e `ligar-carteira` RECUSA enquanto docs/olivia/parceria-da-carteira.md nao disser APROVADO.
 Emenda de 25/11 (D13): `linha` mostra a lista de culturas da linha (o que ela anota, 078); `linha "Aveia
@@ -62,10 +64,10 @@ def main() -> int:
     acao = (sys.argv[1:] or ["mostrar"])[0]
     if acao not in ("mostrar", "ligar-vaga", "desligar-vaga", "ligar-venda", "desligar-venda",
                     "ligar-qualifica", "desligar-qualifica", "ligar-carteira", "desligar-carteira", "linha",
-                    "espera-rajada", "filtro-fornecedor"):
+                    "espera-rajada", "filtro-fornecedor", "ligar-casa", "desligar-casa"):
         print("uso: olivia.py mostrar|ligar-vaga|desligar-vaga|ligar-venda|desligar-venda|"
               "ligar-qualifica|desligar-qualifica|ligar-carteira|desligar-carteira|linha [\"A;B;C\"]|"
-              "espera-rajada [segundos]|filtro-fornecedor [ligar|desligar]")
+              "espera-rajada [segundos]|filtro-fornecedor [ligar|desligar]|ligar-casa|desligar-casa")
         return 2
     cfg = config.carregar()
     if acao == "filtro-fornecedor":
@@ -82,6 +84,19 @@ def main() -> int:
             print("%s: %s" % (olivia.AJUSTE_FILTRA_FORNECEDOR,
                               "ligado (a oferta de fornecedor nao segue adiante)" if olivia.filtra_fornecedor(con)
                               else "desligado (o botao de Fornecedores, como antes)"))
+        return 0
+    if acao in ("ligar-casa", "desligar-casa"):
+        # #2052 (D6): o modo casa. Vale so com OLIVIA_FALA=true no recepcionista e interno.ligado ligada.
+        from backend import casa, internos
+        with conexao(cfg) as con:
+            if acao == "ligar-casa" and not internos.ligado(con):
+                print("RECUSADO: interno.ligado esta desligada; sem ela ninguem e reconhecido como da casa")
+                return 1
+            con.execute("""INSERT INTO atendimento.ajustes (chave, valor) VALUES (%s, %s::jsonb)
+                           ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor, atualizado_em = now()""",
+                        (casa.AJUSTE, "true" if acao == "ligar-casa" else "false"))
+            print("%s: %s (vale so com OLIVIA_FALA=true; desliga com desligar-casa, sem restart)"
+                  % (casa.AJUSTE, "LIGADA" if casa.ligado(con) else "desligada"))
         return 0
     if acao == "linha":
         return linha(cfg, sys.argv[2] if len(sys.argv) > 2 else None)
@@ -146,6 +161,8 @@ def main() -> int:
         ligada = olivia.conduz_vaga(con)
         venda = olivia.conduz_venda(con)
         carteira = interesse.ligado(con)
+        from backend import casa as casa_mod
+        casa_ligada = casa_mod.ligado(con)
         qualifica = olivia.qualifica(con)
         estados = olivia._estados_do_piloto(con)
         destinos = {r["chave"]: r["nome"] for r in con.execute(
@@ -167,6 +184,7 @@ def main() -> int:
         print("  %s -> ficha e cartao para: %s" % (chave, nome or "SEM DESTINO"))
     print("a carteira no boletim (#1754): %s; texto da parceria: %s" % (
         "LIGADA" if carteira else "desligada", "APROVADO" if interesse.parceria()[0] else "rascunho"))
+    print("a conversa com quem e da casa (#2052): %s" % ("LIGADA" if casa_ligada else "desligada"))
     return 0
 
 

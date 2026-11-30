@@ -402,7 +402,7 @@ def _enviada(con, w, para, tipo, resumo) -> None:
                    ON CONFLICT (wamid) DO NOTHING""", (w, para, tipo, (resumo or "")[:200]))
 
 
-def aplicar(con, saida, ia, e, agora: datetime, campo=None) -> bool:
+def aplicar(con, saida, ia, e, agora: datetime, campo=None, duvida=None) -> bool:
     """O degrau do motor. True = o texto foi tratado aqui (no fio, na duvida ou na correcao); False = a
     corrente de sempre segue com ele. Quem chama ja conferiu: chave ligada, interno, texto sem citar."""
     p = e.pessoa
@@ -428,6 +428,10 @@ def aplicar(con, saida, ia, e, agora: datetime, campo=None) -> bool:
             return True
         print("roteador: %s nao aceitou o texto %s: corrente de sempre" % (alvo.chave, e.wamid), flush=True)
         return False
+    # #2052 (D8, ponto 2): com o modo casa, `duvida(rid, assuntos)` leva a duvida a OlivIA, que pergunta por
+    # escrito; False dela (API fora) devolve aos botoes de hoje
+    if duvida is not None and (alvo is not None or len(assuntos) >= 2) and duvida(rid, assuntos):
+        return True
     if alvo is not None:
         _duvida(con, saida, e, rid, alvo)
         return True

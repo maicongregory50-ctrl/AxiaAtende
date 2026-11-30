@@ -299,3 +299,7 @@ linha fixa. Desfazer o código: revert e `066_VOLTA.sql`.
 
 ## Próximo passo
 /writing-plans
+
+## Nota de 30/11/2026 (#2052)
+
+Reaberta: "a OlivIA não atende interno" (#1520) passa a ter a exceção do modo casa, com instrução, ferramentas e travas próprias (`backend/casa.py`). Com a chave `olivia.atende_casa` ligada (nasce desligada; só o dono liga), a OlivIA conversa com quem é da casa e só encaminha (`C:\AxiaAtende\docs\specs\2026-11-30-olivia-conversa-com-quem-e-da-casa.md`, D1 a D14). Desligada, o que esta spec decidiu continua valendo como está.

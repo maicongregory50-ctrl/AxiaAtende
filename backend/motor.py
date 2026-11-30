@@ -29,7 +29,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from . import agenda, audio, boletos, clientes_do_dia, internos, logos, pendencias, roteador, vaga
+from . import agenda, audio, boletos, casa, clientes_do_dia, internos, logos, pendencias, roteador, vaga
 from .envio import com_nove, primeiro_nome
 from .saida import MAX_BOTOES, Opcao, Saida
 
@@ -764,7 +764,11 @@ def tratar(con, saida: Saida, ia, e: Entrada, agora: datetime, envio=None, campo
             and not internos.pede_menu(e.texto) and internos.e_interno(con, p.wa_id)):
         if campo is not None and roteador.foto_primeiro(con, saida, e, agora, campo):
             return
-        if roteador.aplicar(con, saida, ia, e, agora, campo):
+        # #2052 (D8, ponto 2): com o modo casa, a duvida do roteador vai a OlivIA no lugar dos botoes
+        duvida = ((lambda rid, assuntos: casa.atender(con, saida, ia, e, agora, envio, "duvida", campo=campo,
+                                                      rid=rid, assuntos=assuntos))
+                  if casa.atende(con, olivia, e) else None)
+        if roteador.aplicar(con, saida, ia, e, agora, campo, duvida=duvida):
             return
     # #1098: o retorno da Fran sobre a triagem vem ANTES do canal de campo -- ela e "da casa", e o
     # comentario dela depois de "Triagem errada" viraria a frase da proxima foto. A conversa de vaga
@@ -817,6 +821,14 @@ def tratar(con, saida: Saida, ia, e: Entrada, agora: datetime, envio=None, campo
             return
         # #1036: a LOGO DE CLIENTE, ao lado do campo.receber e nao dentro dele -- logo nao e material
         # de campo. E ANTES do ramo que cala para quem e da casa, que e onde ela se perdia.
+        # #2052 (D8, ponto 4; D10): com o modo casa, o documento de quem e da casa e identificado por codigo
+        # ANTES de virar logo: o PDF vai ao transito do #1952; o que volta de la (nao e boleto, nao lido, 10 min
+        # sem veredito) e o que nao e PDF vao a OlivIA, que pergunta para que e. False dela: a logo, como hoje.
+        if e.documento is not None and casa.atende(con, olivia, e):
+            if boletos.tratar(con, saida, e, agora, casa=True):
+                return
+            if casa.atender(con, saida, ia, e, agora, envio, "arquivo", campo=campo):
+                return
         if e.documento is not None and logos.receber(con, saida, e, agora, campo.pasta):
             fechar_do_menu_interno(con, p, agora, "logo_recebida")
             return
@@ -831,6 +843,11 @@ def tratar(con, saida: Saida, ia, e: Entrada, agora: datetime, envio=None, campo
         # #1222: no lugar do pega-tudo -- quem tem chamado esperando resposta e escreveu sem citar
         # (desde 03/11 a oferta ja rodou acima, antes do cliente aberto; aqui so se ainda nao rodou)
         if not pular_pendencias and not ofereceu and pendencias.oferecer(con, saida, ia, e, agora):
+            return
+        # #2052 (D8, ponto 3): com o modo casa, o texto solto que nenhum fluxo tomou vai a OlivIA no lugar do
+        # "Anotado"; o pedido de menu passa (ponto 1, abaixo). False dela: o "Anotado", como hoje.
+        if (e.texto and not e.toque and not internos.pede_menu(e.texto) and casa.atende(con, olivia, e)
+                and casa.atender(con, saida, ia, e, agora, envio, "texto", campo=campo)):
             return
         if campo.texto_de_interno(con, saida, e, agora):
             return
@@ -902,6 +919,12 @@ def tratar(con, saida: Saida, ia, e: Entrada, agora: datetime, envio=None, campo
         return
 
     if e.texto and not e.toque and depois_do_atendimento(con, saida, p, e.texto, agora):
+        return
+
+    # #2052 (D8, ponto 1): com o modo casa, o pedido de menu e a saudacao de quem e da casa vao a OlivIA, sem
+    # menu. A saudacao que encontra mensagem esperando ja foi tratada acima (so solta as mensagens). False: o menu.
+    if (e.texto and not e.toque and internos.pede_menu(e.texto) and casa.atende(con, olivia, e)
+            and casa.atender(con, saida, ia, e, agora, envio, "menu", campo=campo)):
         return
 
     conversa = _conversa_aberta(con, p)

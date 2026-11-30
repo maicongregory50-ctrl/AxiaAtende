@@ -72,6 +72,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import clientes_do_dia, internos, motor, vaga
+from . import casa as casa_mod
 from . import interesse as interesse_mod
 from . import lead as lead_mod
 from .saida import Opcao
@@ -745,7 +746,9 @@ FERRAMENTAS_MUDAS = ("ver_vagas", "ler_arquivo_recebido", "encaminhar_curriculo"
                      # #1754: a ficha sai antes da fala; a linha de quem cuida do cliente, depois dela
                      "anotar_interesse", "passar_representante",
                      # #1660: a ficha sai ANTES da fala final, e a fala depende de ela ter saido (D5, D6)
-                     "anotar_lead", "fechar_lead")
+                     "anotar_lead", "fechar_lead",
+                     # #2052: o modo casa (casa.MUDAS) -- a fala "levei" so sai depois de levado
+                     "levar_ao_assunto", "frase_da_proxima_foto")
 
 
 def ferramentas(con, conversa=None) -> list[dict]:
@@ -1310,7 +1313,10 @@ def _atender(con, saida, ia, e, agora: datetime, estado: dict) -> bool:
     estado["conversa"] = conversa
     if oferecer_menu:
         # a 2a vez travada: o menu, e ela para de falar nesta conversa (o da carteira, para o cliente dela)
-        if carteira_d is not None:
+        if estado.get("casa") is not None:
+            motor.mostrar_menu_interno(con, saida, p, conversa)   # #2052: quem e da casa volta ao menu dela
+            estado["falou"] = True
+        elif carteira_d is not None:
             _oferecer_da_carteira(con, saida, estado, motor.RAIZ_CARTEIRA)
         else:
             _oferecer(con, saida, estado, motor.RAIZ, agora)
@@ -1324,6 +1330,10 @@ def _atender(con, saida, ia, e, agora: datetime, estado: dict) -> bool:
         # #1754 (D4): a instrucao propria (em cache, sem dado de cliente) e o que ela sabe dele, no extra
         sistema = instrucao_da_carteira(con)
         extra = "\n\n".join(x for x in (marca, fatos_da_carteira(con, conversa, carteira_d)) if x)
+    elif estado.get("casa") is not None:
+        # #2052 (D13): a instrucao do modo casa (em cache, sem dado) e o que ela sabe de quem e da casa, no extra
+        sistema = casa_mod.instrucao(con)
+        extra = "\n\n".join(x for x in (marca, casa_mod.fatos(con, estado)) if x)
     else:
         sistema = instrucao(con)
         # #1589: o nome do perfil vai como nota a parte (nao muda a marca de "travou", que decide o registro da fala)
@@ -1331,6 +1341,7 @@ def _atender(con, saida, ia, e, agora: datetime, estado: dict) -> bool:
     guardada = ""
     for volta in range(VOLTAS):
         lista = (ferramentas_da_carteira(con, estado) if carteira_d is not None   # #1754
+                 else casa_mod.ferramentas(con, estado) if estado.get("casa") is not None   # #2052
                  else ferramentas(con, estado["conversa"]))   # #1525: o estado muda dentro da mesma mensagem
         estado["oferecidas"] = {f["name"] for f in lista}
         r = ia.conversar(sistema, extra, turnos, lista)
@@ -1421,6 +1432,9 @@ def _registrar(con, conversa_id, para, tipo, resumo, wamid):
 def _falar(con, saida, estado, texto: str, travada: bool = False) -> None:
     p, c = estado["e"].pessoa, estado["conversa"]
     ok, motivo = frase_permitida(texto)
+    if estado.get("casa") is not None:   # #2052 (D14)
+        casa_mod.falar(con, saida, estado, texto, ok, motivo, travada)
+        return
     if estado.get("carteira") is not None:
         _falar_na_carteira(con, saida, estado, texto, ok, motivo, travada)
         return
@@ -1574,6 +1588,8 @@ def _executar(con, saida, ia, estado, nome: str, entrada: dict, agora: datetime)
         return "Essa ferramenta não está disponível agora."   # #1525: o que nao foi oferecido nao se chama
     if estado.get("carteira") is not None and nome != "encerrar":
         return _executar_da_carteira(con, saida, estado, nome, entrada, agora)
+    if estado.get("casa") is not None and nome != "encerrar":   # #2052 (D9)
+        return casa_mod.executar(con, saida, estado, nome, entrada, agora)
     if nome in ("escolher_vaga", "comecar_ficha", "anotar_ficha", "marcar_visita"):
         return _executar_da_vaga(con, saida, estado, nome, entrada, agora)
     if nome == "passar_contato":

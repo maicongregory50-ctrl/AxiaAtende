@@ -13,7 +13,9 @@ DOIS PROCESSOS, como no #1528 (`arquivo_volta` + `pendencias_erp`):
   grava o veredito.
 
 QUEM ENTRA: com a chave `boletos.receber` ligada (ausente = desligada), documento PDF, de quem NAO e da casa
-(o cadastro de internos, com ou sem a chave deles: a equipe usa o botao da tela). A conversa de vaga ja foi
+(o cadastro de internos, com ou sem a chave deles: a equipe usa o botao da tela). #2052 (D10): quem E da casa
+entra tambem, SO quando o motor chama com `casa=True` (o modo casa da OlivIA ligado); a linha guarda o nome em
+`da_casa`, os tetos de quantidade nao valem para ela (so os 10 MB), e o ERP recebe `encaminhado_por`. A conversa de vaga ja foi
 tomada antes, por `vaga.tratar`. Chave desligada: nada aqui roda, e o PDF de fora segue o caminho de hoje.
 
 A VOLTA A CORRENTE (D7) e um evento sintetico em `eventos_meta` (o molde do audio transcrito, `audio.py`),
@@ -49,6 +51,17 @@ TETO_GERAL = "Não consegui receber '%s' agora. Mande de novo amanhã, por favor
 NAO_BAIXOU = "Não consegui receber '%s'. Mande de novo, por favor."
 RECUSA = "Não aceitei '%s': %s."
 VENCIDO = "Não consegui conferir o arquivo '%s'. Mande de novo mais tarde, por favor."
+# #2052: a confirmacao a quem e da casa diz onde o boleto ficou e quem confirma (spec, Manual de uso)
+CONFIRMADO_CASA = "Recebi o boleto%s. Está na caixa Boletos recebidos do sistema, para o Financeiro confirmar."
+
+
+# #2052 (D11): o lugar para os outros tipos. Cada identificador diz o que reconhece, a rota do ERP, a frase de
+# confirmacao e quem pode mandar. Nesta etapa, so o boleto, e "quem pode mandar" e qualquer um da casa. Folha e
+# rescisao, quando entrarem, trazem a propria regra (dado pessoal de colega: so quem tem a permissao de Pessoal).
+IDENTIFICADORES = (
+    {"tipo": "boleto", "reconhece": "documento PDF", "rota": "POST /boletos-recebidos/whatsapp",
+     "frase": "frase_do_boleto", "quem_pode": "qualquer um da casa"},
+)
 
 
 def _ajuste(con, chave, padrao):
@@ -82,38 +95,45 @@ def _moeda(v) -> str:
     return ".".join(grupos) + "," + cent
 
 
-def frase_do_boleto(veredito: dict) -> str:
+def frase_do_boleto(veredito: dict, da_casa: bool = False) -> str:
     partes = ""
     if veredito.get("valor") is not None:
         partes += " de R$ %s" % _moeda(veredito["valor"])
     if veredito.get("vencimento"):
         a, m, d = veredito["vencimento"][:10].split("-")
         partes += ", com vencimento em %s/%s/%s" % (d, m, a)
-    return CONFIRMADO % partes
+    return (CONFIRMADO_CASA if da_casa else CONFIRMADO) % partes
 
 
 # ── 1. o recepcionista: tomar o PDF ──────────────────────────────────────────────────────────────
 
-def tratar(con, saida, e, agora: datetime) -> bool:
-    """True quando o PDF foi tomado (nada mais deve trata-lo). False: segue o caminho de hoje."""
+def tratar(con, saida, e, agora: datetime, casa: bool = False) -> bool:
+    """True quando o PDF foi tomado (nada mais deve trata-lo). False: segue o caminho de hoje. `casa` (#2052): o
+    motor chama assim so com o modo casa ligado, para quem e da casa."""
     d = getattr(e, "documento", None)
     if d is None or not _e_pdf(d) or not ligado(con):
         return False
     from . import internos
-    if internos.quem_e(con, e.pessoa.wa_id) is not None:
-        return False                      # da casa: o caminho de hoje (a logo); a equipe usa a tela
+    quem = internos.quem_e(con, e.pessoa.wa_id)
+    if quem is not None and not casa:
+        return False                      # da casa sem o modo casa: o caminho de hoje (a logo)
+    if quem is None and casa:
+        return False
+    da_casa = ((quem.get("nome") or "").strip() or "alguém da casa")[:120] if quem is not None else None
     if con.execute("SELECT 1 FROM atendimento.boletos_transito WHERE wamid = %s", (e.wamid,)).fetchone():
         return False                      # a volta a corrente (D7): ja passou por aqui
     para = e.pessoa.para
     nome = (Path((d.nome_arquivo or "").replace("\\", "/")).name or "boleto.pdf")[:200]
     dia = agora - timedelta(hours=24)
-    n_numero = con.execute("SELECT count(*) AS n FROM atendimento.boletos_transito WHERE wa_id = %s AND criado_em > %s",
-                           (e.pessoa.wa_id, dia)).fetchone()["n"]
+    n_numero = 0 if da_casa else con.execute(
+        "SELECT count(*) AS n FROM atendimento.boletos_transito WHERE wa_id = %s AND criado_em > %s",
+        (e.pessoa.wa_id, dia)).fetchone()["n"]
     if n_numero >= TETO_NUMERO_DIA:
         _dizer(con, saida, para, TETO_DO_NUMERO % nome, "boleto: teto do numero")
         return True
-    n_dia = con.execute("SELECT count(*) AS n FROM atendimento.boletos_transito WHERE criado_em > %s",
-                        (dia,)).fetchone()["n"]
+    n_dia = 0 if da_casa else con.execute(   # D10 do #2052: o teto do dia conta so quem e de fora
+        "SELECT count(*) AS n FROM atendimento.boletos_transito WHERE criado_em > %s AND da_casa IS NULL",
+        (dia,)).fetchone()["n"]
     if n_dia >= TETO_DIA:
         _dizer(con, saida, para, TETO_GERAL % nome, "boleto: teto do dia")
         return True
@@ -140,10 +160,10 @@ def tratar(con, saida, e, agora: datetime) -> bool:
         _dizer(con, saida, para, GRANDE % nome, "boleto: grande")
         return True
     con.execute("""INSERT INTO atendimento.boletos_transito (wamid, wa_id, para, nome, media_id, caminho, tamanho,
-                                                              sha256, criado_em)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                                                              sha256, criado_em, da_casa)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                 (e.wamid, e.pessoa.wa_id, para, nome, d.id, str(destino), len(dados),
-                 hashlib.sha256(dados).hexdigest(), agora))
+                 hashlib.sha256(dados).hexdigest(), agora, da_casa))
     _dizer(con, saida, para, CONFERINDO, "boleto: conferindo")
     return True
 
@@ -178,7 +198,7 @@ def mandar(con, saida, agora: datetime) -> int:
             continue
         v = b["veredito"] or {}
         if b["estado"] == "boleto":
-            frase, resumo = frase_do_boleto(v), "boleto: confirmado"
+            frase, resumo = frase_do_boleto(v, da_casa=bool(b.get("da_casa"))), "boleto: confirmado"
         elif b["estado"] == "recusado":
             frase = RECUSA % (b["nome"], (v.get("texto") or "não foi aceito").rstrip("."))
             resumo = "boleto: recusado"
@@ -240,7 +260,9 @@ def levar(cfg, agora: datetime, enviar=None, token=None) -> dict:
             contas["recusados"] += 1
             continue
         try:
-            r = enviar(cfg, token, com_nove(b["wa_id"]), b["caminho"], b["nome"])
+            # #2052 (D12): o boleto da casa diz ao ERP quem encaminhou
+            extra = {"encaminhado_por": b["da_casa"]} if b.get("da_casa") else {}
+            r = enviar(cfg, token, com_nove(b["wa_id"]), b["caminho"], b["nome"], **extra)
         except erp.SemAntivirus as x:
             contas["sem_antivirus"] += 1
             desde = b["av_desde"] or agora

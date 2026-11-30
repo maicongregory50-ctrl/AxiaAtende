@@ -250,3 +250,7 @@ nome, e o `campo-equipe.md` ganha a diferença entre mandar **foto** (canal de c
 ## Próximo passo
 
 `/writing-plans`.
+
+## Nota de 30/11/2026 (#2052)
+
+Reaberta: o documento de interno deixa de virar logo na hora (#1036; D10 do #2052): o PDF passa antes pela identificação por código (o boleto vai à caixa do #1952), e o que não é boleto chega à OlivIA, que pergunta para que é; "logo" entrega o arquivo à logo de sempre. Com a chave `olivia.atende_casa` ligada (nasce desligada; só o dono liga), a OlivIA conversa com quem é da casa e só encaminha (`C:\AxiaAtende\docs\specs\2026-11-30-olivia-conversa-com-quem-e-da-casa.md`, D1 a D14). Desligada, o que esta spec decidiu continua valendo como está.

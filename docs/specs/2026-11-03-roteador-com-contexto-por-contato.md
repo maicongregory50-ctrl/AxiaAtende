@@ -320,3 +320,7 @@ texto acima.
 ## Próximo passo
 
 /writing-plans
+
+## Nota de 30/11/2026 (#2052)
+
+Reaberta: a dúvida do roteador (#1238) deixa de virar os botões "É sobre …?" e "Ver os assuntos" (D8 do #2052): a OlivIA pergunta por escrito e leva pela mesma função, gravando a mesma linha em `atendimento.roteador`. Com a API fora, os botões voltam. Com a chave `olivia.atende_casa` ligada (nasce desligada; só o dono liga), a OlivIA conversa com quem é da casa e só encaminha (`C:\AxiaAtende\docs\specs\2026-11-30-olivia-conversa-com-quem-e-da-casa.md`, D1 a D14). Desligada, o que esta spec decidiu continua valendo como está.
