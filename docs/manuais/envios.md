@@ -323,6 +323,10 @@ representante, e reclamação).
 - **O texto que ele escreveu aparece ao lado do nome**, como antes.
 - **Para desligar** (voltar ao menu geral para todos): ajuste `portao.ligado` = `false`, sem
   reiniciar.
+- **Com a chave `olivia.carteira_sempre` ligada (#2129), o portão passa a ser a rede.** Quem é
+  cliente no cadastro do ERP (sem ser equipe nem representante) e escreve texto fala com a OlivIA
+  primeiro; esta linha e o menu só saem quando ela não consegue responder (a IA fora, um erro), e
+  para quem recebeu envio mas **não** está no cadastro como cliente. Manual `olivia.md`, item 8a.
 
 ## 4c. Quando o responsável muda no ERP (desde 09/11/2026, #1285)
 

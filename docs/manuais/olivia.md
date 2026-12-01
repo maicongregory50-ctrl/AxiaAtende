@@ -2,13 +2,15 @@
 
 **Chamado:** #1520 · **Spec:** `C:\AxiaAtende\docs\specs\2026-11-14-a-olivia-anonima-fala.md`
 · **O cliente da carteira no boletim:** #1754, `C:\AxiaAtende\docs\specs\2026-11-24-olivia-atende-a-carteira-no-boletim.md`
+· **O cliente do cadastro fala sempre com ela:** #2129, `C:\AxiaAtende\docs\specs\2026-12-01-o-cliente-do-cadastro-fala-sempre-com-a-olivia.md`
 · **Código:** `C:\AxiaAtende\backend\olivia.py`
 
 ## 1. Para que serve
 
 Quem escreve ao WhatsApp da Renascer (49 3664 0121) e **não é da casa nem cliente da carteira** fala com
-a OlivIA. O cliente da carteira fala com ela **só na conversa do boletim** (#1754, item 8 do caminho
-comum): quando toca *Quero saber mais* ou responde em até 7 dias. Ela entende o que a pessoa quer, responde **na língua dela** (português ou espanhol), reconhece
+a OlivIA. O cliente da carteira fala com ela na conversa do boletim (#1754, item 8 do caminho comum):
+quando toca *Quero saber mais* ou responde em até 7 dias. **Com a chave `olivia.carteira_sempre` ligada
+(#2129), o cliente do cadastro fala sempre com ela**, com boletim ou sem (item 8a). Ela entende o que a pessoa quer, responde **na língua dela** (português ou espanhol), reconhece
 o que ela mandou (um currículo em PDF ou em **foto**, um comprovante) e a leva ao lugar certo: o botão do
 setor, a vaga, a Fran. Ela fala da empresa **só o que está na base da empresa**
 (`C:\AxiaAtende\docs\olivia\base-da-empresa.md`); o que não estiver lá, ela encaminha.
@@ -23,7 +25,8 @@ autenticado são os próximos degraus, em chamados próprios.
 - **A Fran** recebe os currículos, agora também em foto (manual `trabalhe-conosco.md`).
 - **Quem olha a Recepção** vê onde ela falou e quais conversas ficaram sem saída.
 - **O cliente da carteira** (o contato comprador ou o técnico), nos 7 dias seguintes a um boletim com o
-  botão *Quero saber mais* (#1754).
+  botão *Quero saber mais* (#1754); e, com `olivia.carteira_sempre` ligada, **o contato de qualquer cliente
+  do cadastro**, a qualquer hora em que escrever (#2129).
 - **O representante** que cuida do cliente, que recebe no WhatsApp a ficha de interesse.
 
 ## 3. O caminho comum
@@ -145,6 +148,36 @@ autenticado são os próximos degraus, em chamados próprios.
      com a empresa) e encerra.
    - Ela se apresenta pelo nome e não diz por conta própria que é uma inteligência artificial; **se
      perguntarem, responde na mesma mensagem** que é a OlivIA, assistente virtual da Renascer.
+8a. **O cliente do cadastro fala sempre com ela** (#2129), com a chave `olivia.carteira_sempre` ligada (que
+   só vale com a da carteira, `olivia.atende_carteira`, e o texto da parceria aprovado).
+   - **Para que serve.** O cliente que escreve ao número da empresa é reconhecido e atendido como cliente:
+     tira a dúvida simples na hora e chega a quem cuida dele já com o assunto dito. Sem isso ele recebia o
+     menu do cliente, ou era tratado como desconhecido (*"você é produtor, revenda ou corretor?"*).
+   - **Quem entra.** O número que está na agenda do ERP como **cliente**, sem ser **equipe** nem
+     **representante** em nenhum cadastro, e que escreve **texto** (o áudio transcrito conta). Quem recebeu
+     um boletim com *Quero saber mais* nos últimos 7 dias continua na conversa do boletim (item 8). O toque,
+     a foto e o arquivo seguem o caminho de sempre, e quem já está em outra conversa continua nela.
+   - **O caminho comum.**
+     1. O cliente escreve.
+     2. A OlivIA responde pelo nome, tira a dúvida que estiver na base (inclusive o básico técnico de
+        produto), ou pergunta o que falta.
+     3. Se ele disser o que quer comprar, ela anota e **quem cuida dele recebe a ficha**: *"Interesse de
+        cliente da carteira"*.
+     4. Se o assunto for carga, boleto, nota ou qualidade, ela oferece a opção do cliente.
+     5. Se ele pedir uma pessoa, recebe na hora o contato de quem cuida dele.
+   - **Quem cuida dele**, nesta ordem: o responsável que a agenda do ERP trouxer (quando o ERP passar a
+     mandar, #2133); o da linha de envio mais recente daquele número; e, sem nenhum, **o destino de "Falar
+     com a empresa"** da tela Destinos (provisório até o #2133). Nesse caso ela fala da *nossa equipe
+     comercial*, sem nome de pessoa, e a ficha e o contato vão a esse destino.
+   - **O que ela sabe dele:** o primeiro nome do contato (ou do cadastro), o nome do cadastro, o setor do
+     contato (comercial ou financeiro) e quem cuida dele. O número que está **em mais de um cadastro** é
+     atendido como cliente, sem dizer de qual: a ficha diz *"cadastro não identificado"* e leva o número.
+   - **Quem quer vender** (o fornecedor que também é cliente vindo oferecer produto ou frete): ela não anota
+     interesse; diz que a oferta fica com a empresa e oferece *Falar com a empresa*.
+   - **O portão vira a rede:** se ela não responder (a IA fora, um erro antes da primeira fala), quem
+     recebeu envio nos últimos 30 dias recebe a linha do representante e o menu do cliente, como antes.
+   - **Não vai ao Relacionamento do ERP** nesta etapa: o interesse de quem não veio pelo boletim fica na
+     ficha e na conversa.
 9. **Corrigir a base:** edite `C:\AxiaAtende\docs\olivia\base-da-empresa.md`. Cada afirmação traz a fonte
    e a data entre colchetes (a OlivIA não as repete à pessoa). A OlivIA relê o arquivo sozinha quando
    ele muda: **não precisa reiniciar nada**. O inventário das fontes, com o que entrou e por quê, está em
@@ -174,10 +207,14 @@ autenticado são os próximos degraus, em chamados próprios.
 | Na tela **Envios**, a resposta **"quis saber mais"** | o cliente tocou *Quero saber mais*, ou escreveu em até 7 dias de um boletim com o botão (#1754). Com interesse anotado, as culturas aparecem ao lado |
 | **"quis saber mais · sem indicação"** | entrou na conversa e não indicou cultura. **Não é "sem interesse"**: é sem indicação |
 | **Frase recusada: disse que nao anota** | na conversa do boletim, ela tentou dizer que não podia anotar. O sistema anotou o que o cliente escreveu, mandou a ficha e disse a ele *"Anotei o seu pedido e passei a …"* |
+| No seu WhatsApp, **"Interesse de cliente da carteira (conversa com a OlivIA)"** | a ficha de um cliente seu que escreveu **fora do boletim** (#2129). Fora das 24 h, numa linha só, como a do boletim |
+| A ficha chegando **ao destino de "Falar com a empresa"** | o cliente não tem responsável conhecido no atendimento. Não é erro: some quando o ERP passar a mandar quem cuida dele (#2133) |
+| Na ficha, **"cadastro não identificado"** | o número está em mais de um cadastro; ela não escolheu um |
+| Cliente do cadastro que recebeu **o menu do cliente** em vez da OlivIA | a chave `olivia.carteira_sempre` estava desligada, ou ela não conseguiu responder e o portão assumiu |
 | No seu WhatsApp, **"Interesse no boletim (conversa com a OlivIA)"** | a ficha de um cliente seu. Fora das 24 h de você ter escrito ao número da empresa, ela vem numa linha só (*"Resumo da OlivIA: Interesse no boletim: …"*), com o telefone escrito |
 | No Relacionamento do ERP, **"Quis saber mais"** sem culturas | o cliente entrou na conversa e não indicou nenhuma. Enquanto a conversa corre, a linha mostra **tocou**; o texto com o interesse chega quando a ficha sai, a conversa fecha ou passam 24 h do toque |
-| No resumo do vigia, **"carteira: N conversas, N com interesse, N fichas com erro"** | as conversas do boletim no dia (#1754). **Ficha com erro**: quem cuida do cliente não recebeu, e a OlivIA não disse ao cliente que ele foi avisado |
-| No `/saude`, **"olivia_carteira"** | `chave` (ligada ou desligada), `parceria_aprovada` e `atende`: ela só atende a carteira com as duas |
+| No resumo do vigia, **"carteira: N conversas, N com interesse, N fichas com erro"** | as conversas da carteira no dia: as do boletim (#1754) e, com a chave ligada, as do cliente do cadastro (#2129). **Ficha com erro**: quem cuida do cliente não recebeu, e a OlivIA não disse ao cliente que ele foi avisado |
+| No `/saude`, **"olivia_carteira"** | `chave` (ligada ou desligada), `parceria_aprovada` e `atende`: ela só atende a carteira com as duas. `sempre`: a chave do cliente do cadastro (#2129) |
 | **Frase recusada: promessa** | numa conversa de vaga, ela tentou dizer que anotou ou encaminhou antes de a ficha ou o currículo estar gravado; saiu no lugar a frase do que ainda falta, e contou no resumo |
 | No resumo, **"N fichas incompletas"** | fichas que foram à Fran pela metade porque a pessoa parou de responder |
 | No `/saude`, em `audio`: **"de_fora": true** e **"pendentes_de_fora"** | o áudio de quem é de fora está ligado, e quantos esperam a transcrição |
@@ -187,9 +224,9 @@ autenticado são os próximos degraus, em chamados próprios.
 
 - **Não fala com quem é da casa** (salvo com a chave `olivia.atende_casa`, #2052: aí ela conversa com a
   casa e só encaminha; manual `recepcao.md`, *A conversa com a OlivIA, sem menu*) nem com o consultor do
-  piloto, e **não atende o cliente da carteira
+  piloto, e, com a chave `olivia.carteira_sempre` desligada, **não atende o cliente da carteira
   fora dos 7 dias de um boletim com *Quero saber mais***: aí vale o contato do representante, como antes
-  (#1189). Esses têm os caminhos deles, que vêm antes dela. Na conversa de vaga, ela vem **antes** do fluxo fixo só com a chave
+  (#1189). Não atende por aqui a equipe nem os representantes, mesmo que estejam no cadastro como cliente. Esses têm os caminhos deles, que vêm antes dela. Na conversa de vaga, ela vem **antes** do fluxo fixo só com a chave
   `olivia.conduz_vaga` ligada; desligada, a conversa de vaga é a dos textos fixos.
 - **Não sabe nada de cliente, pedido, boleto, nota ou carga**, e não finge saber: encaminha pelo botão.
   Não tem nenhuma ferramenta que toque dado de cliente. Sempre tem cinco: ver as vagas, ler o arquivo
@@ -206,7 +243,9 @@ autenticado são os próximos degraus, em chamados próprios.
   ficha é apagada com 12 meses.
 - **Com o cliente da carteira** (#1754), não fala de preço, quantidade nem prazo, não reserva estoque, não
   conhece o histórico do cliente e não substitui o representante. Quem grava o interesse e manda a ficha é
-  o código, não a fala dela; a ficha sai **uma vez por conversa**.
+  o código, não a fala dela; a ficha sai **uma vez por conversa**. Fora do boletim (#2129), não consulta
+  pedido, boleto, carga nem lote (oferece a opção do setor) e não diz de qual cadastro é o número que está
+  em mais de um.
 - **Não faz pré-triagem de currículo em foto**: a Fran olha.
 - **Não responde figurinha nem localização**, e o **áudio só com a chave `audio.de_fora` ligada**; fora
   disso, a linha curta de sempre. **Não responde em áudio.**
@@ -323,3 +362,19 @@ abertas com ela terminam pelo caminho de sempre. **`ligar-carteira` recusa** enq
 estiver APROVADO; e mesmo com a chave ligada, sem o texto aprovado ela não atende. `mostrar` diz a chave e a
 situação do texto. Conferir em `http://127.0.0.1:8008/saude`: `"olivia_carteira"`. Só vale com
 `OLIVIA_FALA=true`.
+
+**O cliente do cadastro fala sempre com ela** (#2129) tem a chave `olivia.carteira_sempre`, que nasce
+desligada e **só o dono liga**. **Antes de ligar:** a linha deste fluxo na política de uso de IA
+(`C:\AxiaSecurity\docs\governanca\politica-uso-ia.md`). Em janela elevada, em produção:
+
+```
+cd C:\AxiaAtende
+$env:AXIAATENDE_AMBIENTE = 'producao'; $env:AXIAATENDE_PROCESSO = 'recepcionista'
+.\.venv\Scripts\python.exe scripts\olivia.py ligar-carteira-sempre
+```
+
+`desligar-carteira-sempre` volta na hora, sem restart: o portão volta para quem tem envio recente, o
+atendimento de quem é de fora para o resto, e o boletim continua como está. **`ligar-carteira-sempre`
+recusa** com a chave da carteira desligada ou o texto da parceria sem aprovação. `mostrar` diz a chave.
+Conferir em `http://127.0.0.1:8008/saude`: `"olivia_carteira"` → `"sempre"`. **A agenda é lida às 06:00:**
+cliente cadastrado hoje é atendido como de fora até amanhã.
