@@ -391,6 +391,14 @@ def _papel_dito(d, interesse) -> str:
     return "%s (%s)" % (papel, setor) if setor else papel
 
 
+def _relatorio(interesse) -> str:
+    """#2147 (D8): o que a ficha diz do relatorio de produtos ("enviado em ...", "pedido; nao enviado: ..."), ou ""."""
+    try:
+        return (interesse["relatorio"] or "").strip()
+    except (KeyError, TypeError):
+        return ""
+
+
 def texto_da_ficha(d, interesse, texto: str, numero: str, de_novo: bool = False) -> str:
     papel = _papel_dito(d, interesse)
     linhas = ["*%s* (conversa com a OlivIA%s)" % (titulo(d), ", atualizada" if de_novo else ""),
@@ -398,6 +406,8 @@ def texto_da_ficha(d, interesse, texto: str, numero: str, de_novo: bool = False)
               "Quem falou: %s" % papel,
               "Culturas: %s" % _culturas_ditas(d, interesse),
               "Escreveu: %s" % (("\"%s\"" % texto) if texto else "nada além do toque em Quero saber mais")]
+    if _relatorio(interesse):   # #2147 (D8): o relatorio de produtos, quando pedido
+        linhas.append("Relatório de produtos: %s" % _relatorio(interesse))
     n = "".join(c for c in (numero or "") if c.isdigit())
     linhas.append(("Conversar com ele: https://wa.me/%s" % n) if n else "Sem número de WhatsApp na conversa.")
     return "\n".join(linhas)
@@ -414,6 +424,8 @@ def linha_da_ficha(d, interesse, texto: str, numero: str, de_novo: bool = False)
     partes = ["%s%s: %s" % (titulo(d), " (atualizado)" if de_novo else "", _quem(d)), "falou o %s" % papel,
               "culturas: %s" % _culturas_ditas(d, interesse),
               "escreveu: %s" % (texto or "só tocou em Quero saber mais")]
+    if _relatorio(interesse):   # #2147 (D8)
+        partes.append("relatório de produtos: %s" % _relatorio(interesse))
     corpo = limpo("; ".join(partes), LINHA_ATE - len(fim) - 2)
     return limpo(corpo + "; " + fim, LINHA_ATE)
 

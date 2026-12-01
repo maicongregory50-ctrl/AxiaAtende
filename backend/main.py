@@ -21,7 +21,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from . import agenda, auditoria_erp, boletos, clientes_erp, pendencias_erp, config, eventos_erp, logistica_erp, migracoes, retomadas_erp, seguranca, termo_erp
+from . import agenda, auditoria_erp, boletos, clientes_erp, pendencias_erp, config, eventos_erp, logistica_erp, migracoes, relatorio_erp, retomadas_erp, seguranca, termo_erp
 from .banco import conexao
 
 COOKIE = "axiaatende_sessao"
@@ -157,6 +157,8 @@ def criar_app(cfg: config.Config | None = None) -> FastAPI:
             threading.Thread(target=meus_clientes, name="meus-clientes", daemon=True).start()
             threading.Thread(target=pedidos_de_cte, name="logistica", daemon=True).start()
             threading.Thread(target=termos_de_reprovacao, name="termo", daemon=True).start()
+            # #2147: o relatorio de produtos do ERP para ca, o envio de volta e a limpeza (1 min)
+            threading.Thread(target=relatorio_erp.laco, args=(cfg, parar), name="relatorio", daemon=True).start()
             threading.Thread(target=avisos_da_auditoria, name="auditoria", daemon=True).start()
             threading.Thread(target=chamados_no_whatsapp, name="pendencias", daemon=True).start()
         yield

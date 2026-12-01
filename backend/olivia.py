@@ -784,7 +784,9 @@ FERRAMENTAS_MUDAS = ("ver_vagas", "ler_arquivo_recebido", "encaminhar_curriculo"
                      # #1660: a ficha sai ANTES da fala final, e a fala depende de ela ter saido (D5, D6)
                      "anotar_lead", "fechar_lead",
                      # #2052: o modo casa (casa.MUDAS) -- a fala "levei" so sai depois de levado
-                     "levar_ao_assunto", "frase_da_proxima_foto")
+                     "levar_ao_assunto", "frase_da_proxima_foto",
+                     # #2147: o pedido do relatorio; a fala "chega em instantes" depende de ele ter sido gravado
+                     "enviar_relatorio_de_produtos")
 
 
 def ferramentas(con, conversa=None) -> list[dict]:
@@ -1987,12 +1989,15 @@ def fechar_dia(con, agora: datetime) -> dict:
                                      count(*) FILTER (WHERE enviada_em IS NULL AND erro <> '') AS fichas_com_erro
                                 FROM atendimento.interesses WHERE criado_em > %s""", (desde,)).fetchone()
     carteira = {k: carteira[k] for k in ("conversas", "interesses", "fichas_com_erro")}
+    from . import relatorio_erp   # #2147 (D12): os relatorios de produtos do dia
+    relatorios = relatorio_erp.do_dia(con, desde)
     numeros = {"conversas": len(conversas), "bem": len(bem), "sem_saida": sem, "recusadas": recusadas,
                "n_recusadas": n_recusadas, "incompletas": incompletas, "leads": leads, "carteira": carteira,
-               "avisou": False}
-    if sem or n_recusadas or leads["com_erro"] or carteira["fichas_com_erro"]:
+               "relatorios": relatorios, "avisou": False}
+    if sem or n_recusadas or leads["com_erro"] or carteira["fichas_com_erro"] or relatorios["com_erro"]:
         from .vigia import _avisar
-        texto = resumo_do_dia(len(conversas), len(bem), sem, n_recusadas, recusadas, incompletas, leads, carteira)
+        texto = resumo_do_dia(len(conversas), len(bem), sem, n_recusadas, recusadas, incompletas, leads, carteira,
+                              relatorios)
         _avisar(con, "olivia_resumo", [texto])
         numeros["avisou"] = True
     local = agora.astimezone(motor.FUSO).date().isoformat()
@@ -2008,7 +2013,7 @@ def _ids(ids: list) -> str:
 
 
 def resumo_do_dia(n: int, bem: int, sem: list, n_recusadas: int, recusadas: list, incompletas: int = 0,
-                  leads: dict | None = None, carteira: dict | None = None) -> str:
+                  leads: dict | None = None, carteira: dict | None = None, relatorios: dict | None = None) -> str:
     partes = ["Hoje a OlivIA falou em %d conversa%s: %d terminaram bem" % (n, "" if n == 1 else "s", bem)]
     partes.append("%d sem saída%s" % (len(sem), (" (%s)" % _ids(sem)) if sem else ""))
     partes.append("%d frase%s recusada%s%s" % (n_recusadas, "" if n_recusadas == 1 else "s",
@@ -2027,6 +2032,11 @@ def resumo_do_dia(n: int, bem: int, sem: list, n_recusadas: int, recusadas: list
         partes.append("carteira: %d conversa%s, %d com interesse, %d ficha%s com erro" % (
             carteira["conversas"], "" if carteira["conversas"] == 1 else "s", carteira["interesses"],
             carteira["fichas_com_erro"], "" if carteira["fichas_com_erro"] == 1 else "s"))
+    if relatorios and any(relatorios.values()):
+        # #2147 (D12): os relatorios de produtos
+        partes.append("relatórios: %d enviado%s, %d sem compra, %d com erro" % (
+            relatorios["enviados"], "" if relatorios["enviados"] == 1 else "s", relatorios["sem_compra"],
+            relatorios["com_erro"]))
     return ", ".join(partes) + "."
 
 
@@ -2040,6 +2050,7 @@ NAO_ANOTA = re.compile(r"\bnao (?:consigo|posso|tenho como|da para|da pra|e poss
                        r"(?: (?:o|a|os|as|isso|esse|essa|seu|sua))? (?:anot|registr)")
 ANOTEI_NA_TRAVA = "Anotei o seu pedido e passei a %s, que cuida de você."
 RECUSADA_NAO_ANOTA = "olivia: recusada: disse que nao anota"
+RECUSADA_RELATORIO = "olivia: recusada: relatorio sem envio"   # #2147 (D7)
 
 
 def carteira(con, saida, ia, e, agora: datetime, envio=None) -> bool:
@@ -2073,7 +2084,25 @@ def carteira(con, saida, ia, e, agora: datetime, envio=None) -> bool:
 
 def instrucao_da_carteira(con) -> str:
     """A instrucao do modo carteira (vai em cache): sem nenhum dado de cliente. O cliente vai no `extra`.
-    #2129: a mesma para o cliente do boletim e o do cadastro; o boletim, quando houver, esta nos fatos."""
+    #2129: a mesma para o cliente do boletim e o do cadastro; o boletim, quando houver, esta nos fatos.
+    #2147: com `olivia.envia_relatorio` ligada, a regra 13 (a oferta do relatorio de produtos)."""
+    from . import relatorio_erp
+    return _instrucao_da_carteira(REGRA_DO_RELATORIO if relatorio_erp.ligado(con) else "")
+
+
+# #2147 (D1, D3, D7): a oferta do relatorio de produtos. So entra com a chave ligada.
+REGRA_DO_RELATORIO = (
+    "13. RELATÓRIO DE PRODUTOS: se a ferramenta enviar_relatorio_de_produtos estiver na sua lista, ofereça UMA vez "
+    "na conversa o resumo do que o cliente comprou nas últimas safras, por produto, numa frase curta (\"Quer que eu "
+    "te mande o resumo do que você comprou nas últimas safras, por produto?\"). Ofereça quando o assunto for compra, "
+    "planejamento de safra ou o que ele comprou antes (isto vale no lugar da regra 4 para o histórico de compra), ou "
+    "ao fechar uma conversa em que você anotou interesse. NÃO ofereça em conversa de boleto, carga, nota ou "
+    "qualidade. Se ele aceitar ou pedir, use enviar_relatorio_de_produtos e diga só o que a ferramenta mandar dizer. "
+    "Nunca diga que enviou o relatório: quem manda é o sistema, e ele chega sozinho. Você não lê nem explica o "
+    "relatório: quem explica é quem cuida dele. Sem a ferramenta na lista, não fale de relatório.\n")
+
+
+def _instrucao_da_carteira(regra_do_relatorio: str) -> str:
     return (
         "Você é a OlivIA, da Sementes Renascer, no WhatsApp da empresa. Quem escreve agora é um CLIENTE DA "
         "CARTEIRA (quem já compra da Renascer), um cliente da casa. Se ele veio por um boletim de safra, isso "
@@ -2126,7 +2155,7 @@ def instrucao_da_carteira(con) -> str:
         "11. Quando a conversa terminar (a pessoa agradeceu e não precisa de mais nada), use encerrar.\n"
         "12. Se a pessoa quiser VENDER algo à Renascer (oferecer produto, serviço ou frete), isso não é "
         "interesse dela: não anote. Diga numa frase que a oferta fica registrada com a empresa e ofereça a opção "
-        "de falar com a empresa (oferecer_opcao_da_carteira).\n\n"
+        "de falar com a empresa (oferecer_opcao_da_carteira).\n" + regra_do_relatorio + "\n"
         "BASE DA EMPRESA (o que você pode afirmar; cada linha traz a fonte entre colchetes, que você NÃO "
         "repete):\n<base>\n" + (base() or "(vazia)") + "\n</base>\n"
     )
@@ -2249,6 +2278,15 @@ def ferramentas_da_carteira(con, estado) -> list[dict]:
                                        "properties": {"chave": {"type": "string",
                                                                 "enum": list(opcoes) + [motor.RAIZ_CARTEIRA]}},
                                        "required": ["chave"], "additionalProperties": False}, "strict": True})
+    from . import relatorio_erp
+    if relatorio_erp.ligado(con) and relatorio_erp.codigo_do_relatorio(con, d) is not None:
+        # #2147 (D2, D3): so com a chave e o numero em UM cadastro de cliente; o que nao e oferecido nao e chamado
+        lista.append({"name": "enviar_relatorio_de_produtos",
+                      "description": "Pede ao sistema o relatório de produtos do cliente (o resumo do que ele comprou "
+                                     "nas últimas safras, por produto, do grupo dele) e o sistema manda o PDF nesta "
+                                     "conversa em instantes. Use SÓ quando a pessoa aceitar a oferta ou pedir o "
+                                     "relatório. A resposta diz o que falar.",
+                      "input_schema": vazio})
     lista.append({"name": "encerrar", "description": "Despede-se com a frase aprovada e fecha a conversa.",
                   "input_schema": vazio})
     return lista
@@ -2268,6 +2306,9 @@ def _executar_da_carteira(con, saida, estado, nome: str, entrada: dict, agora: d
     if nome == "oferecer_opcao_da_carteira":
         return _oferecer_da_carteira(con, saida, estado, str(entrada.get("chave") or ""))
     i = interesse_mod.da_conversa(con, c["id"])
+    if nome == "enviar_relatorio_de_produtos":
+        from . import relatorio_erp
+        return relatorio_erp.pedir(con, c, i, d, numero, agora)
     if nome == "anotar_interesse":
         linha = interesse_mod.culturas_da_linha(con) or list(d["culturas"] or [])
         i, novo = interesse_mod.anotar(con, i, entrada.get("culturas") or [], linha, agora,
@@ -2352,6 +2393,15 @@ def _falar_na_carteira(con, saida, estado, texto: str, ok: bool, motivo: str, tr
     """A fala no modo carteira: o filtro de saida de sempre (com a frase de reserva dela), e a trava da ficha
     (D7): "avisei quem cuida de voce" sem a ficha ter saido vira a apresentacao simples de quem atende."""
     p, c = estado["e"].pessoa, estado["conversa"]
+    from . import relatorio_erp
+    if ok and relatorio_erp.prometeu_sem_envio(con, c["wa_id"] or p.wa_id or "", _sem_acento(texto), estado["agora"]):
+        # #2147 (D7): "enviei o relatorio" antes de o arquivo sair. Trocada pela frase de a caminho, e contada recusada.
+        print("olivia: carteira, %s na conversa %d: %s" % (RECUSADA_RELATORIO, c["id"], " ".join(texto.split())[:300]),
+              flush=True)
+        w = saida.texto(p.para, relatorio_erp.A_CAMINHO)
+        _registrar(con, c["id"], p.para, "texto", RECUSADA_RELATORIO, w)
+        estado["falou"] = estado["falou"] or bool(w)
+        return
     if ok and NAO_ANOTA.search(_sem_acento(texto)):
         _anotar_na_trava(con, saida, estado, texto)
         return

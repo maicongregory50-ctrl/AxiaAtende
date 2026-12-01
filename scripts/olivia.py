@@ -16,17 +16,21 @@ Emenda de 25/11 (D13): `linha` mostra a lista de culturas da linha (o que ela an
 preta;Centeio;..."` troca a lista inteira, separada por ponto e virgula. Sem restart.
 #2129: `ligar-carteira-sempre|desligar-carteira-sempre`, o cliente do cadastro fala sempre com ela (082). So o
 DONO liga; RECUSA com `olivia.atende_carteira` desligada ou o texto da parceria sem aprovacao. Sem restart.
+#2147: `ligar-relatorio|desligar-relatorio`, ela oferece o relatorio de produtos e o sistema manda o PDF (083).
+`ligar-relatorio` RECUSA se a porta do ERP (#2148) nao responder a uma chamada de conferencia, feita com a
+configuracao das TELAS (o segredo do ERP mora no .env.secrets; rodar em janela elevada). Sem restart.
 
 `ligar-vaga` RECUSA ligar enquanto algum texto de cadastro da ficha ainda tiver a marca [TEXTO DO DONO]:
 o texto provisorio da 067 nao sai para candidato nenhum.
 """
 import json
+import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend import config, interesse, olivia  # noqa: E402
+from backend import config, erp, interesse, olivia, relatorio_erp  # noqa: E402
 from backend.banco import conexao  # noqa: E402
 
 MARCA = "[TEXTO DO DONO]"
@@ -67,11 +71,11 @@ def main() -> int:
     if acao not in ("mostrar", "ligar-vaga", "desligar-vaga", "ligar-venda", "desligar-venda",
                     "ligar-qualifica", "desligar-qualifica", "ligar-carteira", "desligar-carteira", "linha",
                     "espera-rajada", "filtro-fornecedor", "ligar-casa", "desligar-casa", "ligar-carteira-sempre",
-                    "desligar-carteira-sempre"):
+                    "desligar-carteira-sempre", "ligar-relatorio", "desligar-relatorio"):
         print("uso: olivia.py mostrar|ligar-vaga|desligar-vaga|ligar-venda|desligar-venda|"
               "ligar-qualifica|desligar-qualifica|ligar-carteira|desligar-carteira|linha [\"A;B;C\"]|"
               "espera-rajada [segundos]|filtro-fornecedor [ligar|desligar]|ligar-casa|desligar-casa|"
-              "ligar-carteira-sempre|desligar-carteira-sempre")
+              "ligar-carteira-sempre|desligar-carteira-sempre|ligar-relatorio|desligar-relatorio")
         return 2
     cfg = config.carregar()
     if acao == "filtro-fornecedor":
@@ -162,6 +166,20 @@ def main() -> int:
                 print("RECUSADO: o ajuste %s nao existe neste banco (a migracao 077 nao foi aplicada?)"
                       % interesse.AJUSTE)
                 return 1
+        if acao in ("ligar-relatorio", "desligar-relatorio"):
+            # #2147 (D11): a chave nasce na 083. Ligar confere antes a porta do ERP (#2148), com o segredo das telas.
+            if acao == "ligar-relatorio":
+                motivo = erp.conferir_relatorio(_cfg_das_telas())
+                if motivo:
+                    print("RECUSADO: a porta do relatorio no ERP nao respondeu: %s" % motivo)
+                    return 1
+            n = con.execute("""UPDATE atendimento.ajustes SET valor = %s::jsonb, atualizado_em = now()
+                                WHERE chave = %s""", ("true" if acao == "ligar-relatorio" else "false",
+                                                      relatorio_erp.AJUSTE)).rowcount
+            if n != 1:
+                print("RECUSADO: o ajuste %s nao existe neste banco (a migracao 083 nao foi aplicada?)"
+                      % relatorio_erp.AJUSTE)
+                return 1
         if acao in ("ligar-carteira-sempre", "desligar-carteira-sempre"):
             # #2129 (D10): a chave nasce na 082 e so vale com a carteira ligada e a parceria aprovada
             if acao == "ligar-carteira-sempre" and not interesse.ligado(con):
@@ -180,6 +198,7 @@ def main() -> int:
                 return 1
         ligada = olivia.conduz_vaga(con)
         sempre = interesse.sempre_ligado(con)
+        relatorio = relatorio_erp.ligado(con)
         venda = olivia.conduz_venda(con)
         carteira = interesse.ligado(con)
         from backend import casa as casa_mod
@@ -208,7 +227,22 @@ def main() -> int:
     print("o cliente do cadastro fala sempre com ela (#2129): %s (vale so com a carteira ligada e a parceria "
           "aprovada)" % ("LIGADA" if sempre else "desligada"))
     print("a conversa com quem e da casa (#2052): %s" % ("LIGADA" if casa_ligada else "desligada"))
+    print("o relatorio de produtos ao cliente da carteira (#2147): %s (vale so com a porta do ERP no ar)"
+          % ("LIGADO" if relatorio else "desligado"))
     return 0
+
+
+def _cfg_das_telas():
+    """A configuracao do processo das TELAS, que e quem tem o segredo do ERP (o script roda como recepcionista)."""
+    antes = os.environ.get("AXIAATENDE_PROCESSO")
+    os.environ["AXIAATENDE_PROCESSO"] = "telas"
+    try:
+        return config.carregar()
+    finally:
+        if antes is None:
+            os.environ.pop("AXIAATENDE_PROCESSO", None)
+        else:
+            os.environ["AXIAATENDE_PROCESSO"] = antes
 
 
 if __name__ == "__main__":

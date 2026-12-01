@@ -251,6 +251,12 @@ def rotina_do_minuto(cfg: config.Config, saida, envio=None, agora: datetime | No
             termo_erp.mandar(con, saida, cfg.termo_reprovacao_ativo, momento)
     except Exception as falha:  # noqa: BLE001
         print("termo: %s: %s" % (type(falha).__name__, falha), flush=True)
+    try:   # #2147: o relatorio de produtos ao cliente da carteira (so dentro das 24 h, sem modelo; so com a chave)
+        from . import relatorio_erp
+        with conexao(cfg) as con:
+            relatorio_erp.mandar(con, saida, momento)
+    except Exception as falha:  # noqa: BLE001
+        print("relatorio: %s: %s" % (type(falha).__name__, falha), flush=True)
     try:   # #1128: a ficha do frete ao WhatsApp da Logistica do ERP (so dentro das 24 h, sem modelo)
         from . import logistica_erp
         with conexao(cfg) as con:
@@ -351,6 +357,8 @@ def criar_app(cfg: config.Config | None = None, saida=None, ia=None, envio=None,
                             "sempre": "ligada" if interesse.sempre_ligado(con) else "desligada"}
                 from . import cooperante   # #1664: a resposta padrao a quem responde a um aviso de contrato
                 cooperante_ligada = cooperante.ligado(con)
+                from . import relatorio_erp   # #2147: a OlivIA oferece o relatorio de produtos (ajuste olivia.envia_relatorio)
+                relatorio_ligado = relatorio_erp.ligado(con)
         except Exception as erro:  # noqa: BLE001
             return JSONResponse({"de_pe": False, "ambiente": cfg.ambiente, "erro": type(erro).__name__},
                                 status_code=503)
@@ -367,6 +375,8 @@ def criar_app(cfg: config.Config | None = None, saida=None, ia=None, envio=None,
                 "olivia_qualifica": "ligada" if qualifica_ligada else "desligada",
                 # #1754: ajuste `olivia.atende_carteira`; so atende com o texto da parceria aprovado pelo dono
                 "olivia_carteira": carteira,
+                # #2147: o relatorio de produtos ao cliente da carteira (ajuste `olivia.envia_relatorio`)
+                "olivia_relatorio": "ligada" if relatorio_ligado else "desligada",
                 # #1664: a resposta padrao ao cooperante (ajuste `cooperante.resposta_padrao`, scripts/cooperante.py)
                 "cooperante_resposta": "ligada" if cooperante_ligada else "desligada",
                 "pendentes": r["pendentes"], "ultimo_aviso": r["ultimo"].isoformat() if r["ultimo"] else None,

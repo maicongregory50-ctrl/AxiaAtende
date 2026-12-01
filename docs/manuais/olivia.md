@@ -178,6 +178,24 @@ autenticado são os próximos degraus, em chamados próprios.
      recebeu envio nos últimos 30 dias recebe a linha do representante e o menu do cliente, como antes.
    - **Não vai ao Relacionamento do ERP** nesta etapa: o interesse de quem não veio pelo boletim fica na
      ficha e na conversa.
+8b. **O relatório de produtos** (#2147), com a chave `olivia.envia_relatorio` ligada, nas conversas dos
+   itens 8 e 8a.
+   - **Para que serve.** O cliente recebe, na própria conversa, o resumo do que comprou nas últimas safras,
+     sem esperar alguém montar e mandar. Serve para abrir a conversa da safra com o número na mão.
+   - **Quem recebe.** O cliente da carteira cujo número está em **um único cadastro** de cliente. Qualquer
+     contato do cadastro serve (comercial ou financeiro).
+   - **O caminho comum.**
+     1. Quando o assunto é compra, planejamento de safra ou o que ele comprou antes, ou ao fechar uma
+        conversa em que anotou interesse, a OlivIA oferece o relatório, uma vez.
+     2. O cliente aceita.
+     3. Ela diz que o arquivo chega em instantes.
+     4. Em um ou dois minutos chega o PDF na conversa, com a legenda *"Relatório de produtos · <cliente>"*.
+     5. Quem cuida do cliente recebe a ficha de novo, dizendo que o relatório foi enviado, e o ERP mostra o
+        envio no Relacionamento do cliente.
+   - **O arquivo** é o PDF resumido de Produto por cliente do **grupo** do cliente (todas as unidades do
+     mesmo CNPJ), como o ERP gera em Relacionamento › Análise: com faixa, responsável, quantidades e valores.
+     O atendimento não lê nem muda o conteúdo, e **o PDF não vai à IA**. Ele passa minutos no disco e é
+     apagado depois do envio (em 24 h em qualquer caso).
 9. **Corrigir a base:** edite `C:\AxiaAtende\docs\olivia\base-da-empresa.md`. Cada afirmação traz a fonte
    e a data entre colchetes (a OlivIA não as repete à pessoa). A OlivIA relê o arquivo sozinha quando
    ele muda: **não precisa reiniciar nada**. O inventário das fontes, com o que entrou e por quê, está em
@@ -213,6 +231,13 @@ autenticado são os próximos degraus, em chamados próprios.
 | Cliente do cadastro que recebeu **o menu do cliente** em vez da OlivIA | a chave `olivia.carteira_sempre` estava desligada, ou ela não conseguiu responder e o portão assumiu |
 | No seu WhatsApp, **"Interesse no boletim (conversa com a OlivIA)"** | a ficha de um cliente seu. Fora das 24 h de você ter escrito ao número da empresa, ela vem numa linha só (*"Resumo da OlivIA: Interesse no boletim: …"*), com o telefone escrito |
 | No Relacionamento do ERP, **"Quis saber mais"** sem culturas | o cliente entrou na conversa e não indicou nenhuma. Enquanto a conversa corre, a linha mostra **tocou**; o texto com o interesse chega quando a ficha sai, a conversa fecha ou passam 24 h do toque |
+| Na ficha, **"Relatório de produtos: enviado em …"** | o cliente recebeu o PDF (#2147) |
+| Na ficha, **"pedido; não enviado: sem compra no período"** | não havia compra nas safras do relatório para mostrar, e o cliente ouviu isso |
+| Na ficha, **"pedido; não enviado: o ERP não respondeu"** | depois de três tentativas o ERP não deu o PDF; o cliente ouviu que não foi possível agora. Vale mandar à mão, pela tela do ERP |
+| Na ficha, **"pedido; não enviado: a janela de 24 h do cliente fechou…"** | o PDF não ficou pronto enquanto a janela estava aberta; o cliente não ouviu nada (fora da janela só sai mensagem paga) |
+| No resumo do vigia, **"relatórios: N enviados, N sem compra, N com erro"** | os relatórios de produtos do dia (#2147); o resumo também chega quando algum deu erro |
+| **Frase recusada: relatorio sem envio** | ela tentou dizer que enviou o relatório antes de ele sair. O sistema trocou a fala por *"O relatório está sendo gerado e chega aqui em instantes."* |
+| Cliente a quem ela **não ofereceu o relatório** | o número está em mais de um cadastro, a conversa era de outro assunto, ou a chave `olivia.envia_relatorio` está desligada |
 | No resumo do vigia, **"carteira: N conversas, N com interesse, N fichas com erro"** | as conversas da carteira no dia: as do boletim (#1754) e, com a chave ligada, as do cliente do cadastro (#2129). **Ficha com erro**: quem cuida do cliente não recebeu, e a OlivIA não disse ao cliente que ele foi avisado |
 | No `/saude`, **"olivia_carteira"** | `chave` (ligada ou desligada), `parceria_aprovada` e `atende`: ela só atende a carteira com as duas. `sempre`: a chave do cliente do cadastro (#2129) |
 | **Frase recusada: promessa** | numa conversa de vaga, ela tentou dizer que anotou ou encaminhou antes de a ficha ou o currículo estar gravado; saiu no lugar a frase do que ainda falta, e contou no resumo |
@@ -246,6 +271,10 @@ autenticado são os próximos degraus, em chamados próprios.
   o código, não a fala dela; a ficha sai **uma vez por conversa**. Fora do boletim (#2129), não consulta
   pedido, boleto, carga nem lote (oferece a opção do setor) e não diz de qual cadastro é o número que está
   em mais de um.
+- **Com o relatório de produtos** (#2147), não lê nem explica os números (quem explica é quem cuida do
+  cliente), não manda a quem não é do cadastro nem a número ligado a mais de um cadastro, não manda duas
+  vezes no mesmo dia, não manda fora da janela de 24 h e não tira nem muda coluna: o arquivo é o que o ERP
+  gera.
 - **Não faz pré-triagem de currículo em foto**: a Fran olha.
 - **Não responde figurinha nem localização**, e o **áudio só com a chave `audio.de_fora` ligada**; fora
   disso, a linha curta de sempre. **Não responde em áudio.**
@@ -378,3 +407,19 @@ atendimento de quem é de fora para o resto, e o boletim continua como está. **
 recusa** com a chave da carteira desligada ou o texto da parceria sem aprovação. `mostrar` diz a chave.
 Conferir em `http://127.0.0.1:8008/saude`: `"olivia_carteira"` → `"sempre"`. **A agenda é lida às 06:00:**
 cliente cadastrado hoje é atendido como de fora até amanhã.
+
+**O relatório de produtos** (#2147) tem a chave `olivia.envia_relatorio`, que nasce desligada. Ela **só serve
+com a porta do ERP no ar** (#2148: a rota do relatório e a atividade CRM.REL do agente ATENDIMENTO). Em janela
+elevada, em produção:
+
+```
+cd C:\AxiaAtende
+$env:AXIAATENDE_AMBIENTE = 'producao'; $env:AXIAATENDE_PROCESSO = 'recepcionista'
+.\.venv\Scripts\python.exe scripts\olivia.py ligar-relatorio
+```
+
+`ligar-relatorio` **recusa** se a porta do ERP não responder a uma chamada de conferência (ele usa o segredo
+das telas, por isso a janela elevada). `desligar-relatorio` volta na hora, sem restart: a ferramenta e a
+oferta somem, e os pedidos ainda não enviados expiram com a janela. Conferir em
+`http://127.0.0.1:8008/saude`: `"olivia_relatorio"`. No ERP, tirar CRM.REL do usuário ATENDIMENTO também
+desliga: todo pedido vira *"não foi possível gerar agora"*.

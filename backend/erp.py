@@ -532,3 +532,74 @@ def ciencia_do_termo(cfg, token: str, envio_id: int, numero: str, quando: str, w
     except (urllib.error.URLError, TimeoutError, OSError):
         raise ErpIndisponivel("o ERP não respondeu") from None
 
+
+
+# ── #2147: o relatorio de produtos por cliente (as rotas /relacionamento/agente do ERP, #2148, atividade CRM.REL) ──
+
+_MOTIVOS_RELATORIO = {401: "o ERP recusou o agente (segredo)", 403: "o agente está sem a permissão CRM.REL",
+                      404: "o cadastro não é cliente ativo no ERP"}
+
+
+def token_do_relatorio(cfg) -> str:
+    """O token do agente para uma volta. Sem o segredo, nem tenta."""
+    if not cfg.erp_agente or not cfg.erp_segredo:
+        raise ErpIndisponivel("a ligação com o ERP não está ligada")
+    try:
+        return _token(cfg)
+    except urllib.error.HTTPError as e:
+        raise ErpIndisponivel(_MOTIVOS_RELATORIO.get(e.code, "o ERP respondeu %d" % e.code)) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ErpIndisponivel("o ERP não respondeu") from None
+    except (KeyError, ValueError, TypeError):
+        raise ErpIndisponivel("o ERP respondeu algo inesperado") from None
+
+
+def relatorio_de_produtos(cfg, token: str, erp_codigo: int) -> tuple[str, bytes | None]:
+    """("pdf", bytes) ou ("sem_compra", None). Qualquer outra coisa: ErpIndisponivel com o motivo.
+    O ERP responde PDF, ou JSON {"motivo": "sem_compra"} quando o grupo nao tem compra nas safras do relatorio."""
+    url = cfg.erp_url.rstrip("/") + "/relacionamento/agente/produto-por-cliente/%d.pdf" % int(erp_codigo)
+    pedido = urllib.request.Request(url, method="GET")
+    pedido.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(pedido, timeout=60) as r:   # noqa: S310 -- URL da config
+            tipo = (r.headers.get("Content-Type") or "").lower()
+            dados = r.read()
+    except urllib.error.HTTPError as e:
+        if e.code == 404 and "cliente" not in _frase(e):   # a rota nao existe: o ERP sem o #2148
+            raise ErpIndisponivel("o ERP ainda não tem a porta do relatório (#2148)") from None
+        raise ErpIndisponivel(_MOTIVOS_RELATORIO.get(e.code, "o ERP respondeu %d" % e.code)) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ErpIndisponivel("o ERP não respondeu") from None
+    if "application/pdf" in tipo and dados.startswith(b"%PDF"):
+        return "pdf", dados
+    try:
+        if json.loads(dados.decode("utf-8")).get("motivo") == "sem_compra":
+            return "sem_compra", None
+    except (ValueError, AttributeError, UnicodeDecodeError):
+        pass
+    raise ErpIndisponivel("o ERP respondeu algo inesperado")
+
+
+def relatorio_enviado(cfg, token: str, erp_codigo: int, quando: str, numero: str, wamid: str) -> dict:
+    """D9: o envio no Relacionamento do cliente, no ERP. Idempotente pela referencia (o wamid). 404/422: o ERP
+    recusou (cadastro que deixou de ser cliente, corpo fora da forma) -- ErpRecusou, nao se tenta de novo."""
+    corpo = {"stakeholder_id": int(erp_codigo), "quando": quando, "numero": numero, "ref_externa": (wamid or "")[:120]}
+    try:
+        return _pedir(cfg.erp_url.rstrip("/") + "/relacionamento/agente/relatorios-enviados", corpo, token=token)
+    except urllib.error.HTTPError as e:
+        if e.code in (404, 422):
+            raise ErpRecusou(_frase(e)) from None
+        raise ErpIndisponivel(_MOTIVOS_RELATORIO.get(e.code, "o ERP respondeu %d" % e.code)) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ErpIndisponivel("o ERP não respondeu") from None
+
+
+def conferir_relatorio(cfg) -> str:
+    """A chamada de conferencia do `ligar-relatorio`: o token e um pedido do relatorio de um codigo que nao existe
+    (0). 404 = a porta esta no ar e o agente tem CRM.REL. Devolve "" se ok, ou o motivo."""
+    try:
+        token = token_do_relatorio(cfg)
+        relatorio_de_produtos(cfg, token, 0)
+    except ErpIndisponivel as e:
+        return "" if str(e) == _MOTIVOS_RELATORIO[404] else str(e)
+    return ""
