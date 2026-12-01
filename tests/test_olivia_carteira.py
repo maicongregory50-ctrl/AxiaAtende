@@ -376,7 +376,10 @@ def test_parceria_le_so_o_aprovado_e_o_texto_entre_as_marcas(tmp_path):
     assert interesse.parceria(tmp_path / "nao-existe.md") == (False, "")
     aprovado, texto_real = interesse.parceria(interesse.Path(__file__).resolve().parent.parent / "docs" / "olivia"
                                               / "parceria-da-carteira.md")
-    assert texto_real.startswith("A safra de sementes de cobertura")
+    # #2162 (01/12/2026): o texto na linha do Boletim n. 2. O anterior fica no arquivo, FORA das marcas
+    assert aprovado and texto_real.startswith("A colheita deste ano foi desafiadora")
+    assert "veio curta" not in texto_real and "segurar estoque" not in texto_real
+    assert texto_real.endswith("Por onde prefere começar?")
 
 
 def test_a_instrucao_responde_a_pergunta_da_ia_e_oferece_o_contato_uma_vez(ligada):
