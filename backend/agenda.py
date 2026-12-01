@@ -37,13 +37,22 @@ def atualizar(cfg, buscar=erp.agenda, agora: datetime | None = None) -> dict:
             con.execute("DELETE FROM atendimento.agenda")
             with con.cursor() as cur:
                 cur.executemany(
-                    """INSERT INTO atendimento.agenda (numero, codigo, nome, papeis, contato_setor, contato_nome)
-                       VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (numero, codigo) DO NOTHING""",
+                    """INSERT INTO atendimento.agenda (numero, codigo, nome, papeis, contato_setor, contato_nome,
+                                                       responsavel_nome, responsavel_whatsapp, responsavel_canal)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (numero, codigo) DO NOTHING""",
                     [(com_nove(l["numero"]), int(l["codigo"]), l.get("nome") or "", list(l.get("papeis") or []),
-                      l.get("contato_setor") or "", l.get("contato_nome") or "") for l in linhas])
+                      l.get("contato_setor") or "", l.get("contato_nome") or "", *_responsavel(l)) for l in linhas])
             con.execute("INSERT INTO atendimento.agenda_leitura (lida_em, linhas, erro) VALUES (%s, %s, '')",
                         (agora, len(linhas)))
     return {"linhas": len(linhas)}
+
+
+def _responsavel(l: dict) -> tuple[str, str, str]:
+    """#2129 (D7, D12): quem cuida do cadastro, quando o ERP mandar (#2133). A resposta de hoje nao traz as
+    chaves: grava vazio. O WhatsApp com o 9, como o numero da agenda."""
+    whats = "".join(c for c in str(l.get("responsavel_whatsapp") or "") if c.isdigit())
+    return ((l.get("responsavel_nome") or "").strip(), com_nove(whats) if whats else "",
+            (l.get("responsavel_canal") or "").strip())
 
 
 def proxima_leitura(agora: datetime) -> datetime:

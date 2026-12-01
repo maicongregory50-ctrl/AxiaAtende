@@ -346,7 +346,9 @@ def criar_app(cfg: config.Config | None = None, saida=None, ia=None, envio=None,
                 qualifica_ligada = olivia_mod.qualifica(con)  # #1660: o piloto (so vale com a venda)
                 from . import interesse   # #1754: a OlivIA atende a carteira no boletim
                 carteira = {"chave": "ligada" if interesse.ligado(con) else "desligada",
-                            "parceria_aprovada": interesse.parceria()[0], "atende": interesse.atende(con)}
+                            "parceria_aprovada": interesse.parceria()[0], "atende": interesse.atende(con),
+                            # #2129: o cliente do cadastro fala sempre com ela (ajuste `olivia.carteira_sempre`)
+                            "sempre": "ligada" if interesse.sempre_ligado(con) else "desligada"}
                 from . import cooperante   # #1664: a resposta padrao a quem responde a um aviso de contrato
                 cooperante_ligada = cooperante.ligado(con)
         except Exception as erro:  # noqa: BLE001

@@ -15,6 +15,13 @@ A CONVERSA DA CARTEIRA e a que tem uma linha em `atendimento.interesses`. Ela na
 O PRIMEIRO BLOCO E DO CODIGO (D3): a saudacao pelo primeiro nome, as imagens da versao maior e o texto da
 parceria, literal. Nenhuma fala de IA nele.
 
+O CLIENTE DO CADASTRO (#2129, spec docs/specs/2026-12-01-o-cliente-do-cadastro-fala-sempre-com-a-olivia.md):
+com a chave `olivia.carteira_sempre` (que so vale com a de cima), quem esta na agenda do ERP como `cliente`, sem
+`equipe` nem `representante`, e escreve sem boletim nos 7 dias, entra no mesmo modo (`do_cadastro`). Ele nao tem
+linha de envio: o "cliente da conversa" e um dicionario com as MESMAS chaves da linha do envio (`id = None`,
+`origem = 'cadastro'`), e `linha` devolve um ou outro. Quem cuida dele (D7): o responsavel da agenda (#2133), o
+da linha de envio mais recente do numero, ou o destino de "Falar com a empresa" (`canal = 'empresa'`).
+
 A FICHA E DO CODIGO (D7): uma por conversa, ao WhatsApp do RESPONSAVEL DA LINHA DO ENVIO -- texto dentro da
 janela de 24 h dele, o modelo `olivia_resumo` fora dela. `mandar` NUNCA levanta: a falha vai para
 `interesses.erro` e devolve False, e e por esse False que a OlivIA nao diz que avisou quem cuida do cliente.
@@ -27,6 +34,11 @@ from . import motor
 from .envio import Envio, com_nove, janela_aberta, modelo_do_uso, nome_de_quem_atende, primeiro_nome
 
 AJUSTE = "olivia.atende_carteira"
+AJUSTE_SEMPRE = "olivia.carteira_sempre"   # #2129
+FOLHA_DA_EMPRESA = "carteira.empresa"      # #2129 (D7): sem responsavel conhecido, o destino de "Falar com a empresa"
+TITULO_BOLETIM = "Interesse no boletim"
+TITULO_CADASTRO = "Interesse de cliente da carteira"
+EQUIPE_COMERCIAL = "nossa equipe comercial"
 PARCERIA = Path(__file__).resolve().parent.parent / "docs" / "olivia" / "parceria-da-carteira.md"
 DIAS = timedelta(days=7)
 BOTAO = "saber_e_parar"
@@ -89,6 +101,16 @@ def atende(con, caminho: Path | None = None) -> bool:
     return ligado(con) and parceria(caminho)[0]
 
 
+def sempre_ligado(con) -> bool:
+    """#2129 (D10): a chave do cliente do cadastro, sozinha (o `/saude` e o script mostram)."""
+    return motor._ajuste(con, AJUSTE_SEMPRE, False) is True
+
+
+def sempre(con, caminho: Path | None = None) -> bool:
+    """#2129 (D10): o cliente do cadastro entra so com esta chave E a da carteira E a parceria aprovada."""
+    return sempre_ligado(con) and atende(con, caminho)
+
+
 # ── quem e ──────────────────────────────────────────────────────────────────
 
 def _destinatario(con, dest_id):
@@ -110,6 +132,72 @@ def do_boletim(con, wa_id: str, agora: datetime):
     return _destinatario(con, r["id"]) if r else None
 
 
+def e_do_cadastro(d) -> bool:
+    return d is not None and d.get("id") is None
+
+
+def linha(con, d):
+    """#2129: a linha do envio, relida, quando o cliente da conversa veio pelo boletim; o proprio dicionario
+    quando veio do cadastro (nao ha linha a reler)."""
+    return d if e_do_cadastro(d) else _destinatario(con, d["id"])
+
+
+def titulo(d) -> str:
+    """D8: a ficha diz de onde veio."""
+    return TITULO_CADASTRO if e_do_cadastro(d) else TITULO_BOLETIM
+
+
+def _destino_da_empresa(con):
+    return con.execute("""SELECT d.nome, d.whatsapp FROM atendimento.menu m
+                            JOIN atendimento.destinos d ON d.id = m.destino_id AND d.ativo
+                           WHERE m.chave = %s AND m.ativo""", (FOLHA_DA_EMPRESA,)).fetchone()
+
+
+def quem_cuida(con, numero: str, da_agenda: list) -> tuple[str, str, str]:
+    """D7, nesta ordem: o responsavel que a agenda trouxe (#2133); o da linha de envio mais recente deste numero;
+    o destino de "Falar com a empresa" (canal `empresa`). (nome, whatsapp, canal); vazio se nem ele existir."""
+    for a in da_agenda:
+        w = "".join(c for c in (a.get("responsavel_whatsapp") or "") if c.isdigit())
+        if w:
+            return (a.get("responsavel_nome") or "").strip(), w, (a.get("responsavel_canal") or "").strip() or "agenda"
+    r = con.execute("""SELECT responsavel_nome, responsavel_whatsapp FROM atendimento.envio_destinatarios
+                        WHERE whatsapp = %s AND coalesce(responsavel_whatsapp, '') <> ''
+                        ORDER BY convite_em DESC NULLS LAST, id DESC LIMIT 1""", (numero,)).fetchone()
+    if r:
+        return (r["responsavel_nome"] or "").strip(), "".join(c for c in r["responsavel_whatsapp"] if c.isdigit()), "envio"
+    e = _destino_da_empresa(con)
+    if e:
+        return (e["nome"] or "").strip(), "".join(c for c in e["whatsapp"] if c.isdigit()), "empresa"
+    return "", "", ""
+
+
+def do_cadastro(con, wa_id: str, agora: datetime):
+    """#2129 (D1, D4): o "cliente da conversa" de quem NAO veio pelo boletim, ou None. Entra o numero com `cliente`
+    nos papeis de algum cadastro da agenda e SEM `equipe` nem `representante` em nenhum. Com um cadastro de
+    cliente so, o codigo e o nome dele; com mais de um, nenhum dos dois (ela nao diz de qual cadastro e).
+    `agora` fica na assinatura para o par com `do_boletim`."""
+    numero = com_nove(wa_id or "")
+    if not numero:
+        return None
+    todos = con.execute("SELECT * FROM atendimento.agenda WHERE numero = %s ORDER BY codigo", (numero,)).fetchall()
+    papeis = {p for a in todos for p in (a["papeis"] or [])}
+    if "cliente" not in papeis or papeis & {"equipe", "representante"}:
+        return None
+    clientes = [a for a in todos if "cliente" in (a["papeis"] or [])]
+    um = clientes[0] if len(clientes) == 1 else None
+    contatos = {(a["contato_nome"] or "").strip() for a in clientes} - {""}
+    setores = {(a["contato_setor"] or "").strip() for a in clientes} - {""}
+    nome, whats, canal = quem_cuida(con, numero, clientes)
+    return {"id": None, "origem": "cadastro", "nome": (um["nome"] if um else "") or "",
+            "erp_codigo": um["codigo"] if um else None, "cadastros": len(clientes),
+            "contato_nome": contatos.pop() if len(contatos) == 1 else "",
+            "contato_setor": setores.pop() if len(setores) == 1 else "",
+            "papel": None, "whatsapp": numero, "cidade": "", "uf": "",
+            "responsavel_nome": "" if canal == "empresa" else nome, "responsavel_whatsapp": whats,
+            "canal": canal, "destino_nome": nome if canal == "empresa" else "",
+            "culturas": [], "imagens": [], "imagens_envio": [], "imagens_enviadas": 0, "peca": "", "modelo": ""}
+
+
 def da_conversa(con, conversa_id):
     """A linha de interesse da conversa: so a conversa da carteira tem."""
     return con.execute("SELECT * FROM atendimento.interesses WHERE conversa_id = %s", (conversa_id,)).fetchone()
@@ -123,13 +211,24 @@ def e_da_carteira(con, conversa) -> bool:
 
 def abrir(con, pessoa, d, entrada: str, agora: datetime):
     """(conversa, interesse) da carteira para o destinatario `d`. A conversa dele ainda aberta, ou parada ha
-    menos de 7 dias, volta (`em_curso`); senao nasce uma, conduzida pela OlivIA, no no da `raiz_carteira`."""
-    velha = con.execute("""SELECT c.* FROM atendimento.interesses i
-                             JOIN atendimento.conversas c ON c.id = i.conversa_id
-                            WHERE i.destinatario_id = %s AND c.bsuid = %s
-                              AND c.situacao IN ('em_curso', 'parou_no_meio') AND c.ultimo_toque_em > %s
-                            ORDER BY c.id DESC LIMIT 1""", (d["id"], pessoa.bsuid, agora - DIAS)).fetchone()
+    menos de 7 dias, volta (`em_curso`); senao nasce uma, conduzida pela OlivIA, no no da `raiz_carteira`.
+    #2129: o cliente do cadastro acha a dele pelo numero e pela origem; a conversa da carteira que ja esta
+    aberta (a do boletim que passou dos 7 dias, por exemplo) continua sendo a dele."""
     aberta = motor._conversa_aberta(con, pessoa)
+    if e_do_cadastro(d):
+        velha = con.execute("""SELECT c.* FROM atendimento.interesses i
+                                 JOIN atendimento.conversas c ON c.id = i.conversa_id
+                                WHERE i.origem = 'cadastro' AND i.numero = %s AND c.bsuid = %s
+                                  AND c.situacao IN ('em_curso', 'parou_no_meio') AND c.ultimo_toque_em > %s
+                                ORDER BY c.id DESC LIMIT 1""", (d["whatsapp"], pessoa.bsuid, agora - DIAS)).fetchone()
+        if aberta is not None and e_da_carteira(con, aberta):
+            velha = aberta
+    else:
+        velha = con.execute("""SELECT c.* FROM atendimento.interesses i
+                                 JOIN atendimento.conversas c ON c.id = i.conversa_id
+                                WHERE i.destinatario_id = %s AND c.bsuid = %s
+                                  AND c.situacao IN ('em_curso', 'parou_no_meio') AND c.ultimo_toque_em > %s
+                                ORDER BY c.id DESC LIMIT 1""", (d["id"], pessoa.bsuid, agora - DIAS)).fetchone()
     if velha is not None and (aberta is None or aberta["id"] == velha["id"]):
         conversa = con.execute("UPDATE atendimento.conversas SET situacao = 'em_curso' WHERE id = %s RETURNING *",
                                (velha["id"],)).fetchone()
@@ -139,15 +238,23 @@ def abrir(con, pessoa, d, entrada: str, agora: datetime):
         conversa = con.execute("""UPDATE atendimento.conversas SET conduzida_por = 'olivia', no_atual_id = %s
                                    WHERE id = %s RETURNING *""",
                                (raiz["id"] if raiz else None, conversa["id"])).fetchone()
-        con.execute("""INSERT INTO atendimento.interesses (destinatario_id, conversa_id, entrada, papel, criado_em)
-                       VALUES (%s, %s, %s, %s, %s)""", (d["id"], conversa["id"], entrada, d["papel"], agora))
+        con.execute("""INSERT INTO atendimento.interesses (destinatario_id, conversa_id, entrada, papel, criado_em,
+                                                         erp_codigo, cliente_nome, numero, responsavel_nome,
+                                                         responsavel_whatsapp, origem)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                    (d["id"], conversa["id"], entrada, d["papel"], agora, d["erp_codigo"], d["nome"] or "",
+                     com_nove(pessoa.wa_id or "") or d["whatsapp"] or "", d.get("destino_nome") or d["responsavel_nome"] or "",
+                     d["responsavel_whatsapp"] or "", "cadastro" if e_do_cadastro(d) else "boletim"))
     motor._chegou(con, pessoa, conversa, agora)
     return conversa, da_conversa(con, conversa["id"])
 
 
 def marcar_saber(con, d, agora: datetime, texto: str | None = None) -> None:
     """A resposta `saber` na linha do envio (D1, D9). Nao passa por cima de recusa nem de aceite; o texto de
-    quem entrou escrevendo fica em `resposta_texto`, como o `tratar_texto_de_convidado` de hoje."""
+    quem entrou escrevendo fica em `resposta_texto`, como o `tratar_texto_de_convidado` de hoje.
+    #2129: so com linha de envio (o cliente do cadastro nao tem)."""
+    if e_do_cadastro(d):
+        return
     con.execute("""UPDATE atendimento.envio_destinatarios
                       SET resposta = 'saber', resposta_em = CASE WHEN resposta = 'saber' THEN resposta_em ELSE %s END,
                           resposta_texto = coalesce(nullif(resposta_texto, ''), %s, resposta_texto)
@@ -162,13 +269,16 @@ def imagens_do(d) -> list:
 
 
 def faltam_imagens(con, d) -> bool:
-    atual = _destinatario(con, d["id"])
+    atual = linha(con, d)
     return atual["imagens_enviadas"] < len(imagens_do(atual))
 
 
 def mandar_material(con, saida, d, conversa_id, agora: datetime) -> int:
     """As imagens da versao maior que ainda nao sairam, na ordem; a primeira com o nome da peca. Quem chama
-    sabe que a janela esta aberta (a pessoa acabou de tocar ou escrever). Devolve quantas sairam agora."""
+    sabe que a janela esta aberta (a pessoa acabou de tocar ou escrever). Devolve quantas sairam agora.
+    #2129: sem boletim nao ha material (e a ferramenta nem e oferecida)."""
+    if e_do_cadastro(d):
+        return 0
     atual = _destinatario(con, d["id"])
     imagens = imagens_do(atual)
     con.execute("UPDATE atendimento.envio_destinatarios SET imagens_total = %s WHERE id = %s", (len(imagens), d["id"]))
@@ -208,10 +318,15 @@ def primeiro_bloco(con, saida, pessoa, d, conversa, agora: datetime, caminho: Pa
 
 def passar_representante(con, saida, pessoa, d, conversa) -> bool:
     """A linha de quem cuida do cliente, com o endereco dele (a mesma do portao e do toque "falar")."""
-    linha = Envio.linha_do_representante(d)
-    if not linha:
+    if d.get("canal") == "empresa":
+        # #2129 (D7): sem responsavel conhecido, o contato e o do canal "Falar com a empresa", sem nome de pessoa
+        rep = "".join(c for c in (d["responsavel_whatsapp"] or "") if c.isdigit())
+        texto = ("Fale direto com a %s por aqui: https://wa.me/%s" % (EQUIPE_COMERCIAL, rep)) if rep else ""
+    else:
+        texto = Envio.linha_do_representante(d)
+    if not texto:
         return False
-    w = saida.texto(pessoa.para, linha)
+    w = saida.texto(pessoa.para, texto)
     motor._registrar(con, conversa["id"], pessoa.para, "texto", RESUMO_REPRESENTANTE, w)
     return bool(w)
 
@@ -249,20 +364,36 @@ def o_que_escreveu(con, conversa, atual: str = "") -> str:
     return ja[:TEXTO_ATE]
 
 
+def ditas(d, interesse) -> str:
+    """D14: as culturas com a marca do boletim, e o pedido fora da linha, literal. #2129: sem boletim, sem marca."""
+    if e_do_cadastro(d):
+        partes = list(interesse["culturas"] or [])
+        partes += ["\"%s\" (fora da linha)" % f for f in interesse.get("fora_da_linha") or [] if f]
+        return "; ".join(partes)
+    return marcadas(interesse["culturas"], d["culturas"], interesse.get("fora_da_linha"))
+
+
 def _culturas_ditas(d, interesse) -> str:
-    """D14: as culturas com a marca do boletim, e o pedido fora da linha, literal."""
-    ditas = marcadas(interesse["culturas"], d["culturas"], interesse.get("fora_da_linha"))
-    return ditas or "não indicou"
+    return ditas(d, interesse) or "não indicou"
 
 
 def _quem(d) -> str:
     local = " · ".join(x for x in ((d["cidade"] or "").strip(), (d["uf"] or "").strip()) if x)
-    return "%s (código %s%s)" % ((d["nome"] or "").strip() or "sem nome", d["erp_codigo"], (", " + local) if local else "")
+    nome = (d["nome"] or "").strip() or (d.get("contato_nome") or "").strip() or "sem nome"
+    if d["erp_codigo"] is None:   # #2129 (D4): o numero esta em mais de um cadastro
+        return "%s (cadastro não identificado%s)" % (nome, (", " + local) if local else "")
+    return "%s (código %s%s)" % (nome, d["erp_codigo"], (", " + local) if local else "")
+
+
+def _papel_dito(d, interesse) -> str:
+    papel = PAPEL_DITO.get(interesse["papel"] or "", "contato do cadastro")
+    setor = (d.get("contato_setor") or "").strip() if e_do_cadastro(d) else ""
+    return "%s (%s)" % (papel, setor) if setor else papel
 
 
 def texto_da_ficha(d, interesse, texto: str, numero: str, de_novo: bool = False) -> str:
-    papel = PAPEL_DITO.get(interesse["papel"] or "", "contato do cadastro")
-    linhas = ["*Interesse no boletim* (conversa com a OlivIA%s)" % (", atualizada" if de_novo else ""),
+    papel = _papel_dito(d, interesse)
+    linhas = ["*%s* (conversa com a OlivIA%s)" % (titulo(d), ", atualizada" if de_novo else ""),
               "Cliente: %s" % _quem(d),
               "Quem falou: %s" % papel,
               "Culturas: %s" % _culturas_ditas(d, interesse),
@@ -276,11 +407,11 @@ def linha_da_ficha(d, interesse, texto: str, numero: str, de_novo: bool = False)
     """A ficha numa linha so, para a variavel do `olivia_resumo` (fora da janela): sem quebra nem espaco
     repetido (a Meta recusa os dois numa variavel), com o telefone escrito, cortada para caber."""
     from .lead import limpo, telefone
-    papel = PAPEL_DITO.get(interesse["papel"] or "", "contato do cadastro")
+    papel = _papel_dito(d, interesse)
     # dono, 25/11/2026: a ficha leva o link do WhatsApp do cliente tambem fora da janela (antes, so o telefone)
     n = "".join(c for c in (numero or "") if c.isdigit())
     fim = ("conversar com ele: https://wa.me/%s (telefone %s)." % (n, telefone(numero))) if n else "sem número de WhatsApp."
-    partes = ["Interesse no boletim%s: %s" % (" (atualizado)" if de_novo else "", _quem(d)), "falou o %s" % papel,
+    partes = ["%s%s: %s" % (titulo(d), " (atualizado)" if de_novo else "", _quem(d)), "falou o %s" % papel,
               "culturas: %s" % _culturas_ditas(d, interesse),
               "escreveu: %s" % (texto or "só tocou em Quero saber mais")]
     corpo = limpo("; ".join(partes), LINHA_ATE - len(fim) - 2)
@@ -289,7 +420,7 @@ def linha_da_ficha(d, interesse, texto: str, numero: str, de_novo: bool = False)
 
 def mandar(con, saida, interesse, d, conversa, numero: str, agora: datetime, atual: str = "",
            de_novo: bool = False) -> bool:
-    """A ficha ao responsavel da linha do envio. True: a Meta aceitou. NUNCA levanta. `de_novo` (D15: todo
+    """A ficha a quem cuida do cliente (a linha do envio; #2129: no cliente do cadastro, D7). True: a Meta aceitou. NUNCA levanta. `de_novo` (D15: todo
     interesse declarado gera ficha): a ficha ja foi e entrou cultura nova -- sai outra, marcada atualizada."""
     def falhou(motivo: str) -> bool:
         print("interesse: ficha %d nao saiu: %s" % (interesse["id"], motivo[:200]), flush=True)
@@ -300,7 +431,8 @@ def mandar(con, saida, interesse, d, conversa, numero: str, agora: datetime, atu
         return True
     para = "".join(c for c in (d["responsavel_whatsapp"] or "") if c.isdigit())
     if not para:
-        return falhou("a linha do envio não tem o WhatsApp do responsável")
+        return falhou("a linha do envio não tem o WhatsApp do responsável" if not e_do_cadastro(d)
+                      else "nem a agenda, nem um envio, nem o destino de Falar com a empresa dão quem cuida dele")
     if com_nove(para) == com_nove(numero):
         return falhou("o responsável é a própria pessoa que conversou")
     texto = o_que_escreveu(con, conversa, atual)
@@ -324,6 +456,8 @@ def mandar(con, saida, interesse, d, conversa, numero: str, agora: datetime, atu
 
 
 def quem_atende(d) -> str:
+    if d.get("canal") == "empresa":
+        return EQUIPE_COMERCIAL   # #2129 (D7): o canal "Falar com a empresa", sem nome de pessoa
     return nome_de_quem_atende(d["responsavel_nome"]) if (d["responsavel_nome"] or "").strip() else "quem cuida de você"
 
 

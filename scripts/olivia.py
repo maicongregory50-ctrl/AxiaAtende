@@ -14,6 +14,8 @@ recusa ligar com `interno.ligado` desligada. A chave nao tem linha na migracao (
 liga, e `ligar-carteira` RECUSA enquanto docs/olivia/parceria-da-carteira.md nao disser APROVADO.
 Emenda de 25/11 (D13): `linha` mostra a lista de culturas da linha (o que ela anota, 078); `linha "Aveia
 preta;Centeio;..."` troca a lista inteira, separada por ponto e virgula. Sem restart.
+#2129: `ligar-carteira-sempre|desligar-carteira-sempre`, o cliente do cadastro fala sempre com ela (082). So o
+DONO liga; RECUSA com `olivia.atende_carteira` desligada ou o texto da parceria sem aprovacao. Sem restart.
 
 `ligar-vaga` RECUSA ligar enquanto algum texto de cadastro da ficha ainda tiver a marca [TEXTO DO DONO]:
 o texto provisorio da 067 nao sai para candidato nenhum.
@@ -64,10 +66,12 @@ def main() -> int:
     acao = (sys.argv[1:] or ["mostrar"])[0]
     if acao not in ("mostrar", "ligar-vaga", "desligar-vaga", "ligar-venda", "desligar-venda",
                     "ligar-qualifica", "desligar-qualifica", "ligar-carteira", "desligar-carteira", "linha",
-                    "espera-rajada", "filtro-fornecedor", "ligar-casa", "desligar-casa"):
+                    "espera-rajada", "filtro-fornecedor", "ligar-casa", "desligar-casa", "ligar-carteira-sempre",
+                    "desligar-carteira-sempre"):
         print("uso: olivia.py mostrar|ligar-vaga|desligar-vaga|ligar-venda|desligar-venda|"
               "ligar-qualifica|desligar-qualifica|ligar-carteira|desligar-carteira|linha [\"A;B;C\"]|"
-              "espera-rajada [segundos]|filtro-fornecedor [ligar|desligar]|ligar-casa|desligar-casa")
+              "espera-rajada [segundos]|filtro-fornecedor [ligar|desligar]|ligar-casa|desligar-casa|"
+              "ligar-carteira-sempre|desligar-carteira-sempre")
         return 2
     cfg = config.carregar()
     if acao == "filtro-fornecedor":
@@ -158,7 +162,24 @@ def main() -> int:
                 print("RECUSADO: o ajuste %s nao existe neste banco (a migracao 077 nao foi aplicada?)"
                       % interesse.AJUSTE)
                 return 1
+        if acao in ("ligar-carteira-sempre", "desligar-carteira-sempre"):
+            # #2129 (D10): a chave nasce na 082 e so vale com a carteira ligada e a parceria aprovada
+            if acao == "ligar-carteira-sempre" and not interesse.ligado(con):
+                print("RECUSADO: a carteira no boletim (%s) esta desligada; ligue-a antes (ligar-carteira)"
+                      % interesse.AJUSTE)
+                return 1
+            if acao == "ligar-carteira-sempre" and not interesse.parceria()[0]:
+                print("RECUSADO: o texto da parceria (%s) ainda nao esta APROVADO" % interesse.PARCERIA)
+                return 1
+            n = con.execute("""UPDATE atendimento.ajustes SET valor = %s::jsonb, atualizado_em = now()
+                                WHERE chave = %s""", ("true" if acao == "ligar-carteira-sempre" else "false",
+                                                      interesse.AJUSTE_SEMPRE)).rowcount
+            if n != 1:
+                print("RECUSADO: o ajuste %s nao existe neste banco (a migracao 082 nao foi aplicada?)"
+                      % interesse.AJUSTE_SEMPRE)
+                return 1
         ligada = olivia.conduz_vaga(con)
+        sempre = interesse.sempre_ligado(con)
         venda = olivia.conduz_venda(con)
         carteira = interesse.ligado(con)
         from backend import casa as casa_mod
@@ -184,6 +205,8 @@ def main() -> int:
         print("  %s -> ficha e cartao para: %s" % (chave, nome or "SEM DESTINO"))
     print("a carteira no boletim (#1754): %s; texto da parceria: %s" % (
         "LIGADA" if carteira else "desligada", "APROVADO" if interesse.parceria()[0] else "rascunho"))
+    print("o cliente do cadastro fala sempre com ela (#2129): %s (vale so com a carteira ligada e a parceria "
+          "aprovada)" % ("LIGADA" if sempre else "desligada"))
     print("a conversa com quem e da casa (#2052): %s" % ("LIGADA" if casa_ligada else "desligada"))
     return 0
 
