@@ -146,7 +146,10 @@ def test_a_cliente_do_cadastro_sem_envio_e_atendido_por_ela(sempre):
     assert "Primeiro nome: João" in vista["extra"] and "AGRO REAL" in vista["extra"]
     assert "escreveu ao número da empresa" in vista["extra"] and "o canal Falar com a empresa" in vista["extra"]
     assert "Setor do contato: comercial" in vista["extra"] and "Material: não há" in vista["extra"]
-    assert "boletim" not in vista["extra"].lower()
+    # #2162: ela sabe a situacao da safra (o que o boletim da vez diz) tambem para o cliente do cadastro, e sabe
+    # que ELE pode nao ter recebido a publicacao. O que nao aparece e o estado de quem veio pelo boletim.
+    assert "pode NÃO ter recebido essa publicação" in vista["extra"]
+    assert "Quero saber mais\":" not in vista["extra"] and "em resposta ao boletim" not in vista["extra"]
     assert set(vista["ferramentas"]) == {"anotar_interesse", "passar_representante", "oferecer_opcao_da_carteira",
                                          "encerrar"}
     i = ler(sempre, "SELECT * FROM atendimento.interesses")[0]

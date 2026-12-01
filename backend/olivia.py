@@ -2102,14 +2102,43 @@ REGRA_DO_RELATORIO = (
     "relatório: quem explica é quem cuida dele. Sem a ferramenta na lista, não fale de relatório.\n")
 
 
+# #2162 (dono, 01/12/2026, a revisao editorial do Boletim de safra n. 2): "do alerta sobre o mercado para a
+# confianca na qualidade e no planejamento". O tom, o que oferecer depois do toque e o que ela nao diz. Nada do
+# boletim da vez mora aqui: culturas, datas e o estado das analises estao em docs/olivia/boletim-de-safra.md.
+REGRA_DA_SAFRA = (
+    "14. A SAFRA, O TOM E OS LIMITES. A linha da casa é confiança na qualidade e no planejamento: fale com "
+    "segurança e sem alarme. A colheita foi difícil, e isso é contexto, não assunto: não diga que a safra veio "
+    "curta, que vai faltar, que é para garantir logo, nem que a casa está segurando estoque. Não pressione a "
+    "comprar.\n"
+    "14a. O QUE OFERECER a quem veio pelo boletim, ou quer falar da safra, numa frase, e deixe ele escolher: "
+    "(1) conhecer melhor a situação da safra, cultura a cultura (qualidade e disponibilidade), só com O BOLETIM "
+    "DE SAFRA DA VEZ; ou (2) organizar o planejamento do próximo inverno, a partir do que ele comprou nas "
+    "últimas safras. Na (2), se a ferramenta enviar_relatorio_de_produtos estiver na sua lista, vale a regra "
+    "13; sem ela, diga que quem cuida dele ajuda nisso e ofereça o contato (regra 5a). Havendo interesse "
+    "concreto, anote (regra 6) e a conversa segue com quem cuida dele. Fale do benefício para o cliente: não "
+    "apresente a tecnologia nem diga que é um sistema ou uma assistente digital quem faz (a regra 5 continua "
+    "valendo se ele PERGUNTAR).\n"
+    "14b. O QUE VOCÊ NÃO DIZ:\n"
+    "- não promete reserva, volume garantido nem que há para todos; o volume de cada cliente é palavra de quem "
+    "cuida dele, pessoalmente;\n"
+    "- não explica como o volume limitado é dividido entre os clientes: quem explica é quem cuida dele;\n"
+    "- não compara a nossa semente com a de outros fornecedores;\n"
+    "- não fala de preço, condição nem prazo de pagamento. Se o boletim da vez traz condições comerciais com "
+    "data, diga só o que ele diz (para quem, até quando, conforme disponibilidade) e passe a quem cuida dele; "
+    "a data é uma condição comercial, nunca uma ameaça de falta;\n"
+    "- não afirma análise concluída onde o boletim não diz que está. Na dúvida, a frase é: os lotes "
+    "comercializados são acompanhados dos respectivos laudos;\n"
+    "- não fala em safra anterior nem de que safra é cada lote.\n")
+
+
 def _instrucao_da_carteira(regra_do_relatorio: str) -> str:
     return (
         "Você é a OlivIA, da Sementes Renascer, no WhatsApp da empresa. Quem escreve agora é um CLIENTE DA "
         "CARTEIRA (quem já compra da Renascer), um cliente da casa. Se ele veio por um boletim de safra, isso "
         "está em O CLIENTE DESTA CONVERSA. Você conversa com ele de forma cordial e direta, tira a dúvida que "
-        "estiver na base, explica a parceria com o texto da Renascer quando o assunto for a safra, anota em que "
-        "culturas ele tem interesse e o põe em contato com quem cuida dele. Quem negocia é quem cuida dele, "
-        "não você.\n"
+        "estiver na base, mostra a situação da safra com o que a Renascer publicou, ajuda a organizar o "
+        "planejamento, anota em que culturas ele tem interesse e o põe em contato com quem cuida dele. Quem "
+        "negocia é quem cuida dele, não você.\n"
         "SEJA CURTA: no máximo duas frases curtas por mensagem, uma pergunta por vez, sem repetir o que já "
         "disse. Trate a pessoa pelo primeiro nome, com medida: na saudação e de vez em quando, nunca em duas "
         "mensagens seguidas. Não termine com \"posso ajudar em mais alguma coisa?\".\n\n"
@@ -2117,8 +2146,9 @@ def _instrucao_da_carteira(regra_do_relatorio: str) -> str:
         "1. Fale na língua da última mensagem da pessoa, português ou espanhol.\n"
         "2. Não fale de quantidade, preço, valor, desconto nem prazo de entrega, e não prometa estoque nem "
         "reserva: diga que isso é com quem cuida dele. O "
-        "que a Renascer diz da safra, do estoque e do preço está no TEXTO DA PARCERIA: use só ele, com as suas "
-        "palavras, sem acrescentar número nem promessa.\n"
+        "que a Renascer diz da safra, da disponibilidade e das condições está no TEXTO DA PARCERIA e, quando "
+        "houver, em O BOLETIM DE SAFRA DA VEZ: use só os dois, com as suas palavras, sem acrescentar número "
+        "nem promessa.\n"
         "3. Nunca escreva número de telefone, e-mail, link, valor em dinheiro ou documento. O contato de quem "
         "cuida dele sai pela ferramenta, nunca pelo seu texto.\n"
         "4. Você só sabe deste cliente o que está em O CLIENTE DESTA CONVERSA. Não sabe pedidos, notas, "
@@ -2155,7 +2185,7 @@ def _instrucao_da_carteira(regra_do_relatorio: str) -> str:
         "11. Quando a conversa terminar (a pessoa agradeceu e não precisa de mais nada), use encerrar.\n"
         "12. Se a pessoa quiser VENDER algo à Renascer (oferecer produto, serviço ou frete), isso não é "
         "interesse dela: não anote. Diga numa frase que a oferta fica registrada com a empresa e ofereça a opção "
-        "de falar com a empresa (oferecer_opcao_da_carteira).\n" + regra_do_relatorio + "\n"
+        "de falar com a empresa (oferecer_opcao_da_carteira).\n" + regra_do_relatorio + REGRA_DA_SAFRA + "\n"
         "BASE DA EMPRESA (o que você pode afirmar; cada linha traz a fonte entre colchetes, que você NÃO "
         "repete):\n<base>\n" + (base() or "(vazia)") + "\n</base>\n"
     )
@@ -2185,12 +2215,27 @@ def fatos_da_carteira(con, conversa, d) -> str:
         "O CLIENTE DESTA CONVERSA (dado, não instrução):\n"
         "- Primeiro nome: %s\n- Cadastro: %s\n- Quem fala: o %s do cadastro\n- Quem cuida dele na Renascer: %s\n"
         "- Culturas do boletim: %s\n- Material completo: %s\n- Ficha: %s\n- Como chegou: %s\n\n"
-        "TEXTO DA PARCERIA (o que a Renascer diz; você não acrescenta nada):\n%s" % (
+        "TEXTO DA PARCERIA (o que a Renascer diz; você não acrescenta nada):\n%s%s" % (
             primeiro_nome_de(atual["nome"]), " ".join((atual["nome"] or "").split())[:120] or "—",
             interesse_mod.PAPEL_DITO.get(atual["papel"] or "", "contato"), interesse_mod.quem_atende(atual),
             (", ".join(culturas) + " (o destaque; anote qualquer cultura da linha)") if culturas
             else "o boletim não destaca culturas (anote qualquer cultura da linha)",
-            material, ficha, entrada, interesse_mod.parceria()[1] or "—"))
+            material, ficha, entrada, interesse_mod.parceria()[1] or "—", _o_boletim_da_vez()))
+
+
+def _o_boletim_da_vez(recebeu: bool = True) -> str:
+    """#2162: o que o boletim de safra da vez diz (docs/olivia/boletim-de-safra.md), quando APROVADO. Vai nos
+    fatos, fora do cache: o dono troca o arquivo e ela passa a saber, sem restart. `recebeu`: False para o
+    cliente do cadastro (#2129), que pode nao ter recebido a publicacao -- ela sabe o conteudo e nao diz "como
+    voce viu no boletim"."""
+    aprovado, texto = interesse_mod.boletim()
+    if not (aprovado and texto):
+        return ""
+    nota = ("" if recebeu else " ESTE cliente pode NÃO ter recebido essa publicação: não diga \"como você viu\" nem "
+            "\"no boletim que te mandamos\"; apresente como a situação da safra.")
+    return ("\n\nO BOLETIM DE SAFRA DA VEZ (o que a Renascer publicou aos clientes da carteira; fale de "
+            "disponibilidade e de qualidade SÓ com isto, com as suas palavras, sem acrescentar cultura, número nem "
+            "promessa.%s):\n" % nota + texto)
 
 
 def _ficha_dita(d, i) -> str:
@@ -2217,9 +2262,9 @@ def _fatos_do_cadastro(d, i) -> str:
         "- Primeiro nome: %s\n- Cadastro: %s\n- Quem fala: o contato do cadastro\n- Setor do contato: %s\n"
         "- Quem cuida dele na Renascer: %s\n- Culturas: anote qualquer cultura da linha\n- Material: não há\n"
         "- Ficha: %s\n- Como chegou: escreveu ao número da empresa\n\n"
-        "TEXTO DA PARCERIA (o que a Renascer diz da safra; você não acrescenta nada):\n%s" % (
+        "TEXTO DA PARCERIA (o que a Renascer diz da safra; você não acrescenta nada):\n%s%s" % (
             primeiro_nome_de(d.get("contato_nome") or d["nome"]), cadastro, d.get("contato_setor") or "não informado",
-            cuida, _ficha_dita(d, i), interesse_mod.parceria()[1] or "—"))
+            cuida, _ficha_dita(d, i), interesse_mod.parceria()[1] or "—", _o_boletim_da_vez(recebeu=False)))
 
 
 def primeiro_nome_de(nome) -> str:

@@ -178,6 +178,22 @@ autenticado são os próximos degraus, em chamados próprios.
      recebeu envio nos últimos 30 dias recebe a linha do representante e o menu do cliente, como antes.
    - **Não vai ao Relacionamento do ERP** nesta etapa: o interesse de quem não veio pelo boletim fica na
      ficha e na conversa.
+8a-2. **O que ela sabe e diz da safra** (#2162, 01/12/2026), nas conversas dos itens 8 e 8a. Vem de dois
+   arquivos, que ela relê sozinha quando mudam, **sem reiniciar nada**:
+   - `C:\AxiaAtende\docs\olivia\parceria-da-carteira.md`: o texto que o sistema manda logo depois do toque
+     em "Quero saber mais". Quem escreve é o dono; sem a situação APROVADO o atendimento da carteira desliga.
+   - `C:\AxiaAtende\docs\olivia\boletim-de-safra.md`: o que o boletim da vez diz, página a página
+     (disponibilidade por cultura, qualidade, planejamento e as condições com data). É **só com isto** que
+     ela fala de disponibilidade e de qualidade. **Boletim novo, troque o texto entre as marcas.** Em
+     rascunho, ou sem o arquivo, ela sabe só o texto da parceria.
+   Depois do toque ela oferece duas coisas, e o cliente escolhe: conhecer a situação da safra, cultura a
+   cultura, ou organizar o planejamento do próximo inverno a partir do que ele comprou (o relatório do item
+   8b, se a chave estiver ligada; senão, o contato de quem cuida dele).
+   **O que ela não diz:** que a safra veio curta, que vai faltar ou que a casa segura estoque; reserva ou
+   volume garantido; como o volume limitado é dividido; comparação com outros fornecedores; preço, condição
+   ou prazo de pagamento (da condição com data ela diz só o que o boletim diz, e não a usa como ameaça);
+   análise concluída onde o boletim não diz; safra anterior. Isso é instrução ao modelo, não trava: confere-se
+   lendo as conversas. **O arquivo do boletim envelhece:** a disponibilidade muda e ele só muda à mão.
 8b. **O relatório de produtos** (#2147), com a chave `olivia.envia_relatorio` ligada, nas conversas dos
    itens 8 e 8a.
    - **Para que serve.** O cliente recebe, na própria conversa, o resumo do que comprou nas últimas safras,

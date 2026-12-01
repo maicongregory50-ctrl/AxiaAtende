@@ -453,3 +453,33 @@ def test_passei_o_seu_pedido_sem_ficha_vira_a_anotacao_de_fato(ligada, imagens):
     assert "Eu quero Centeio, tem disponível?" in ficha[2]
     assert s.ultima[1] == numero and s.ultima[2] == O.ANOTEI_NA_TRAVA % "Djeison"
     assert O.RECUSADA_AVISO in resumos(ligada)
+
+
+# ── #2162: o tom do Boletim de safra n. 2 ───────────────────────────────────
+
+def test_2162_o_boletim_da_vez_e_lido_so_aprovado_e_vai_aos_fatos(tmp_path, monkeypatch):
+    aprovado, texto_real = interesse.boletim()
+    assert aprovado and "DISPONIBILIDADE POR CULTURA" in texto_real and "até 15/12" in texto_real
+    assert "veio curta" not in texto_real and "segurar estoque" not in texto_real
+    bloco = O._o_boletim_da_vez()
+    assert bloco.startswith("\n\nO BOLETIM DE SAFRA DA VEZ") and "Azevém: análises em andamento" in bloco
+    rascunho = tmp_path / "boletim.md"
+    rascunho.write_text("**Situação:** RASCUNHO\n\n<!-- texto -->\nqualquer coisa\n<!-- /texto -->\n", encoding="utf-8")
+    assert interesse.boletim(rascunho) == (False, "qualquer coisa")
+    monkeypatch.setattr(interesse, "BOLETIM", rascunho)
+    assert O._o_boletim_da_vez() == ""
+    monkeypatch.setattr(interesse, "BOLETIM", tmp_path / "nao-existe.md")
+    assert O._o_boletim_da_vez() == ""
+
+
+def test_2162_a_instrucao_da_carteira_tem_o_tom_o_que_oferecer_e_o_que_nao_diz(ligada):
+    with conexao(ligada) as con:
+        i = O.instrucao_da_carteira(con)
+    assert "14. A SAFRA, O TOM E OS LIMITES" in i and "confiança na qualidade e no planejamento" in i
+    assert "conhecer melhor a situação da safra" in i and "organizar o planejamento do próximo inverno" in i
+    for frase in ("não promete reserva", "não explica como o volume limitado é dividido",
+                  "não compara a nossa semente", "nunca uma ameaça de falta",
+                  "não afirma análise concluída onde o boletim não diz", "não fala em safra anterior"):
+        assert frase in i, frase
+    assert "O BOLETIM DE SAFRA DA VEZ" in i            # a regra 2 aponta para ele
+    assert "15/12" not in i and "aveia preta" not in i.split("<base>")[0].lower()   # o boletim da vez nao mora no codigo

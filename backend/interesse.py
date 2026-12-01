@@ -40,6 +40,7 @@ TITULO_BOLETIM = "Interesse no boletim"
 TITULO_CADASTRO = "Interesse de cliente da carteira"
 EQUIPE_COMERCIAL = "nossa equipe comercial"
 PARCERIA = Path(__file__).resolve().parent.parent / "docs" / "olivia" / "parceria-da-carteira.md"
+BOLETIM = Path(__file__).resolve().parent.parent / "docs" / "olivia" / "boletim-de-safra.md"   # #2162
 DIAS = timedelta(days=7)
 BOTAO = "saber_e_parar"
 USO_DO_MODELO = "aviso_olivia_resumo"
@@ -90,6 +91,15 @@ def parceria(caminho: Path | None = None) -> tuple[bool, str]:
     m, t = _SITUACAO.search(bruto), _TEXTO.search(bruto)
     texto = t.group(1).strip() if t else ""
     return bool(m and m.group(1).strip(" .—-").upper() == "APROVADO" and texto), texto
+
+
+def boletim(caminho: Path | None = None) -> tuple[bool, str]:
+    """#2162: (aprovado, texto) do que o boletim de safra da vez diz -- as paginas que o cliente recebe depois
+    do toque, transcritas das pecas do dono. E com isto, e so com isto, que a OlivIA fala de disponibilidade e
+    de qualidade. O mesmo formato e a mesma regra de `parceria`: relido a cada vez; em rascunho ou ausente,
+    devolve (False, ...) e ela sabe so o texto da parceria. NAO entra em `atende`: sem o boletim o modo
+    carteira continua de pe."""
+    return parceria(caminho or BOLETIM)
 
 
 def ligado(con) -> bool:
