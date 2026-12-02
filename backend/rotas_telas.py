@@ -379,6 +379,73 @@ def rotas(cfg, usuario) -> APIRouter:
                               "numero": mascarar(c["para_whatsapp"]), "criado_em": c["criado_em"].isoformat(),
                               "em": c["em"].isoformat() if c["em"] else None} for c in chamados]}
 
+    # #2279: a fila so. Declaradas ANTES de /envios/{envio_id}: senao "fila" e "campanha" caem no id inteiro (422).
+    @r.get("/envios/fila")
+    def envios_fila():
+        """D2, D3, D10, D11, D12: uma linha por envio a um cliente (destinatario x rajada), das rajadas aprovadas nos
+        ultimos 180 dias, a mais recente primeiro. Filtro, busca, ordem e cartoes sao da tela."""
+        from .envio import com_nove
+        from .fila_envios import campanha_curta, situacao
+        with conexao(cfg) as con:
+            ds = con.execute("""SELECT d.id, d.envio_id, d.erp_codigo, d.nome, d.cidade, d.uf, d.whatsapp,
+                                       d.responsavel_nome, d.situacao, d.convite_em, d.entregue_em, d.lido_em,
+                                       d.resposta, d.resposta_em, d.erro,
+                                       e.campanha, e.tipo, e.peca, e.situacao AS rajada, e.aprovado_em
+                                  FROM atendimento.envio_destinatarios d
+                                  JOIN atendimento.envios e ON e.id = d.envio_id
+                                 WHERE e.aprovado_em > now() - interval '180 days'
+                                 ORDER BY e.aprovado_em DESC, e.id DESC, d.posicao""").fetchall()
+            codigos = sorted({d["erp_codigo"] for d in ds})
+            ag = con.execute("""SELECT numero, codigo, contato_nome, faixa FROM atendimento.agenda
+                                 WHERE codigo = ANY(%s)""", (codigos,)).fetchall() if codigos else []
+        faixa: dict[int, str] = {}
+        comprador: dict[tuple[str, int], str] = {}
+        for a in ag:
+            if a["faixa"] and not faixa.get(a["codigo"]):
+                faixa[a["codigo"]] = a["faixa"]          # D10: a faixa e do cadastro
+            if a["contato_nome"]:
+                comprador[(a["numero"], a["codigo"])] = a["contato_nome"]   # D11: o contato daquele numero
+        linhas = []
+        for d in ds:
+            chave, rotulo = campanha_curta(d["campanha"])
+            numero = com_nove(d["whatsapp"]) if d["whatsapp"] else ""
+            linhas.append({"id": d["id"], "envio_id": d["envio_id"],
+                           "campanha": {"chave": chave, "rotulo": rotulo, "nome": d["campanha"], "tipo": d["tipo"],
+                                        "peca": d["peca"], "rajada": d["rajada"]},
+                           "codigo": d["erp_codigo"], "cliente": d["nome"], "faixa": faixa.get(d["erp_codigo"], ""),
+                           "comprador": comprador.get((numero, d["erp_codigo"]), ""),
+                           "cidade": d["cidade"], "uf": d["uf"], "responsavel": d["responsavel_nome"],
+                           "situacao": situacao(d, {"situacao": d["rajada"], "aprovado_em": d["aprovado_em"]}),
+                           # os cartoes contam o caminho inteiro (o lido tambem foi entregue), nao so o ultimo passo
+                           "convidado": d["convite_em"] is not None, "entregue": d["entregue_em"] is not None,
+                           "lido": d["lido_em"] is not None})
+        return {"linhas": linhas, "preco_convite": PRECO_CONVITE}
+
+    class Campanha(BaseModel):
+        campanha: str
+
+    @r.post("/envios/campanha/suspender")
+    def suspender_campanha(dados: Campanha, u: dict = Depends(usuario)):
+        """#2279 (D9): suspende as rajadas ativas e paradas pela nota da campanha, com quem e quando."""
+        from . import segurar
+        with conexao(cfg) as con:
+            try:
+                n = segurar.suspender_campanha(con, dados.campanha, u.get("login") or "?", datetime.now(timezone.utc))
+            except segurar.Recusa as e:
+                raise HTTPException(status_code=422, detail=str(e)) from None
+        return {"campanha": dados.campanha, "suspensas": n}
+
+    @r.post("/envios/campanha/religar")
+    def religar_campanha(dados: Campanha, u: dict = Depends(usuario)):
+        """#2279 (D9): religa as rajadas suspensas e paradas pela nota da campanha (recusa com o Segurar tudo)."""
+        from . import segurar
+        with conexao(cfg) as con:
+            try:
+                n = segurar.religar_campanha(con, dados.campanha, u.get("login") or "?", datetime.now(timezone.utc))
+            except segurar.Recusa as e:
+                raise HTTPException(status_code=422, detail=str(e)) from None
+        return {"campanha": dados.campanha, "religadas": n}
+
     @r.get("/envios/{envio_id}")
     def envio(envio_id: int, responsavel: str = "", resposta: str = ""):
         with conexao(cfg) as con:

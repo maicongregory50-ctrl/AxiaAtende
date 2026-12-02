@@ -54,6 +54,18 @@ def test_a_leitura_troca_a_agenda_inteira(ligado):
         assert agenda.ultima_leitura(con)["linhas"] == 1
 
 
+def test_2279_a_faixa_do_erp_e_gravada_e_sem_ela_fica_vazia(ligado):
+    """#2279 (D10): a faixa vem por cadastro; o menos com hifen vira o sinal de menos; sem o campo ou fora da lista,
+    vazio."""
+    linhas = [dict(LINHAS[0], faixa="A-"), dict(LINHAS[1], faixa=" recuperar "), dict(LINHAS[2], faixa="Z"),
+              LINHAS[3]]
+    assert _carregar(ligado, linhas) == {"linhas": 4}
+    with conexao(ligado) as con:
+        faixa = {r["codigo"]: r["faixa"] for r in con.execute("SELECT codigo, faixa FROM atendimento.agenda")}
+    assert faixa == {5475: "A−", 12: "Recuperar", 801: "", 802: ""}
+    assert agenda._faixa({"faixa": "A+"}) == "A+" and agenda._faixa({"faixa": "a"}) == "A"
+
+
 def test_erp_fora_ou_agenda_vazia_mantem_a_de_ontem_e_anota_o_erro(ligado):
     _carregar(ligado)
 

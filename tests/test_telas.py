@@ -268,3 +268,83 @@ def test_destinos_mostra_a_vaga_fecha_e_desliga_a_triagem(ligado, tela):
     # (a ordem e aberta primeiro, depois a mais nova): procura-se pelo id.
     v = next(x for x in tela.get("/api/destinos").json()["vagas"] if x["id"] == v["id"])
     assert not v["aberta"] and not v["triagem_ligada"] and v["fechada_em"]
+
+
+def _2279_pedido(ligado, tmp_path, ref, campanha, clientes):
+    pasta = tmp_path / ref
+    pasta.mkdir()
+    imgs = []
+    for n in ("capa.jpg", "t1.jpg"):
+        (pasta / n).write_bytes(bytes([0xFF, 0xD8, 0xFF]))
+        imgs.append(str(pasta / n))
+    assert pedir(ligado, {**pedido(imgs, clientes, ref=ref, peca="Peca " + ref), "campanha": campanha}).status_code == 200
+
+
+def test_2279_a_fila_so_com_campanha_faixa_comprador_e_situacao(ligado, tela, tmp_path):
+    """#2279 (D2 a D6, D10, D11): uma linha por destinatario x rajada, das rajadas de ate 180 dias, com a campanha
+    curta, a faixa do cadastro, o comprador daquele numero e o ultimo acontecimento."""
+    from backend.envio import com_nove
+    _2279_pedido(ligado, tmp_path, "r1", "CAM-0008 · Plano safra de inverno 26/27", [cliente(1, 10), cliente(2, 5)])
+    _2279_pedido(ligado, tmp_path, "r2", "CAM-0008 · Outro nome", [cliente(1, 10), cliente(3, 1, resp=("", ""))])
+    _2279_pedido(ligado, tmp_path, "r3", "avulsa: pacote antigo", [cliente(4, 1)])
+    with conexao(ligado) as con:
+        con.execute("UPDATE atendimento.envios SET aprovado_em = now() - interval '181 days' WHERE pedido_ref = 'r3'")
+        ds = con.execute("SELECT * FROM atendimento.envio_destinatarios ORDER BY id").fetchall()
+        um = next(d for d in ds if d["erp_codigo"] == 1 and d["envio_id"] == 1)
+        agora = datetime.now(timezone.utc)
+        con.execute("""UPDATE atendimento.envio_destinatarios SET situacao = 'convidado', convite_em = %s,
+                              entregue_em = %s, lido_em = %s, resposta = 'saber', resposta_em = %s WHERE id = %s""",
+                    (agora, agora, agora, agora, um["id"]))
+        n1 = com_nove(um["whatsapp"])
+        con.execute("""INSERT INTO atendimento.agenda (numero, codigo, nome, papeis, contato_nome, faixa)
+                       VALUES (%s, 1, 'Cliente 1', '{cliente}', 'João Comprador', 'A−'),
+                              ('5547999999999', 1, 'Cliente 1', '{cliente}', 'Outro', '')""", (n1,))
+    f = tela.get("/api/envios/fila").json()
+    assert f["preco_convite"] > 0
+    assert len(f["linhas"]) == 4                                     # a rajada de 181 dias fica de fora
+    assert {l["campanha"]["rotulo"] for l in f["linhas"]} == {"CAM-0008"}   # dois nomes, uma campanha
+    assert [l["envio_id"] for l in f["linhas"]] == [2, 2, 1, 1]      # a mais recente primeiro
+    voltou = next(l for l in f["linhas"] if l["id"] == um["id"])
+    assert voltou["situacao"]["rotulo"] == "voltou" and voltou["situacao"]["detalhe"] == "tocou em Quero saber mais"
+    assert voltou["faixa"] == "A−" and voltou["comprador"] == "João Comprador" and voltou["convidado"] is True
+    assert voltou["campanha"]["nome"].startswith("CAM-0008 · Plano") and voltou["campanha"]["peca"] == "Peca r1"
+    outro_um = next(l for l in f["linhas"] if l["codigo"] == 1 and l["envio_id"] == 2)
+    assert outro_um["faixa"] == "A−" and outro_um["situacao"]["rotulo"] == "na fila"   # a faixa vale para o cadastro
+    dois = next(l for l in f["linhas"] if l["codigo"] == 2)
+    assert dois["faixa"] == "" and dois["comprador"] == ""
+    tres = next(l for l in f["linhas"] if l["codigo"] == 3)
+    assert tres["situacao"]["rotulo"] == "sem responsável"
+
+
+def test_2279_suspender_e_religar_a_campanha_inteira(ligado, tela, tmp_path):
+    """#2279 (D9): suspende e religa todas as rajadas nao terminadas da campanha, com quem e quando; a prova e outra
+    campanha; o "segurar tudo" nao religa o que a campanha suspendeu; nada sai de rajada suspensa."""
+    _2279_pedido(ligado, tmp_path, "r1", "CAM-0008 · A", [cliente(1, 10)])
+    _2279_pedido(ligado, tmp_path, "r2", "CAM-0008 · B", [cliente(2, 10)])
+    _2279_pedido(ligado, tmp_path, "r3", "PROVA - CAM-0008 · A", [cliente(3, 10)])
+    with conexao(ligado) as con:
+        con.execute("UPDATE atendimento.envios SET situacao = 'parado_nota' WHERE pedido_ref = 'r2'")
+
+    def sits():
+        with conexao(ligado) as con:
+            return {e["pedido_ref"]: (e["situacao"], e["suspenso_por"])
+                    for e in con.execute("SELECT pedido_ref, situacao, suspenso_por FROM atendimento.envios")}
+
+    r = tela.post("/api/envios/campanha/suspender", json={"campanha": "CAM-0008"})
+    assert r.status_code == 200 and r.json()["suspensas"] == 2
+    assert sits() == {"r1": ("suspenso", "dono"), "r2": ("suspenso", "dono"), "r3": ("ativo", None)}
+    assert tela.post("/api/envios/campanha/suspender", json={"campanha": "CAM-0008"}).status_code == 422
+    s = SaidaFalsa()
+    Envio(ler_nota=lambda: "GREEN").rotina(ligado, s, dia_util_10h())
+    with conexao(ligado) as con:
+        saiu = {d["erp_codigo"] for d in con.execute(
+            "SELECT erp_codigo FROM atendimento.envio_destinatarios WHERE convite_em IS NOT NULL")}
+    assert saiu <= {3}                                               # nada saiu da campanha suspensa
+    assert tela.put("/api/ajustes/segurar-envio", json={"ligado": True}).status_code == 200
+    assert "SEGURADO" in tela.post("/api/envios/campanha/religar", json={"campanha": "CAM-0008"}).json()["detail"]
+    assert tela.put("/api/ajustes/segurar-envio", json={"ligado": False}).status_code == 200
+    assert sits()["r1"] == ("suspenso", "dono")                      # soltar o segurar nao religa a campanha
+    r = tela.post("/api/envios/campanha/religar", json={"campanha": "CAM-0008"})
+    assert r.status_code == 200 and r.json()["religadas"] == 2
+    assert sits()["r1"][0] == "ativo" and sits()["r2"][0] == "ativo"
+    assert tela.post("/api/envios/campanha/religar", json={"campanha": "CAM-0008"}).status_code == 422

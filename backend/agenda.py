@@ -39,11 +39,11 @@ def atualizar(cfg, buscar=erp.agenda, agora: datetime | None = None) -> dict:
                 cur.executemany(
                     """INSERT INTO atendimento.agenda (numero, codigo, nome, papeis, contato_setor, contato_nome,
                                                        responsavel_nome, responsavel_whatsapp, responsavel_canal,
-                                                       grupo, grupo_nome, grupo_unidades, ativo)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                                       grupo, grupo_nome, grupo_unidades, ativo, faixa)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                        ON CONFLICT (numero, codigo) DO NOTHING""",
                     [(com_nove(l["numero"]), int(l["codigo"]), l.get("nome") or "", list(l.get("papeis") or []),
-                      l.get("contato_setor") or "", l.get("contato_nome") or "", *_responsavel(l), *_grupo(l))
+                      l.get("contato_setor") or "", l.get("contato_nome") or "", *_responsavel(l), *_grupo(l), _faixa(l))
                      for l in linhas])
             con.execute("INSERT INTO atendimento.agenda_leitura (lida_em, linhas, erro) VALUES (%s, %s, '')",
                         (agora, len(linhas)))
@@ -68,6 +68,16 @@ def _grupo(l: dict) -> tuple[str, str, int, bool | None]:
     ativo = l.get("ativo")
     return (str(l.get("grupo") or "").strip(), " ".join(str(l.get("grupo_nome") or "").split()), unidades,
             ativo if isinstance(ativo, bool) else None)
+
+
+# #2279 (D10): as faixas que o ERP usa. A grafia do menos varia (hifen ou sinal de menos); grava o sinal de menos.
+FAIXAS = {"A+": "A+", "A": "A", "A-": "A−", "A−": "A−", "A–": "A−", "RECUPERAR": "Recuperar"}
+
+
+def _faixa(l: dict) -> str:
+    """#2279 (D10): a faixa de hoje do cadastro, quando o ERP mandar. Sem o campo ou fora da lista, vazio: a coluna
+    e o filtro da tela de Envios ficam em branco e o resto funciona. E coluna de tela: nao vai a OlivIA."""
+    return FAIXAS.get(" ".join(str(l.get("faixa") or "").split()).upper(), "")
 
 
 def proxima_leitura(agora: datetime) -> datetime:

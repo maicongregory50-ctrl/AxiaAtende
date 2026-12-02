@@ -1,13 +1,18 @@
 # Envios — manual de uso
 
-> O acompanhamento de cada envio pelo WhatsApp aos clientes: quem recebeu, quem leu, quem quis, quem
+> O acompanhamento de cada envio pelo WhatsApp aos clientes: quem recebeu, quem leu, quem voltou, quem
 > recusou e quanto custou. No AxiaAtende: **http://127.0.0.1:8009**, aba **Envios** (#950, 09/10/2026).
+> **Desde 02/12/2026 (#2279) é uma fila só**, com filtros de pesquisa, em três guias: **Clientes**,
+> **Equipes** e **Chamados**.
 > O envio nasce e é aprovado no AxiaMarketing, tela **Publicações** (manual
 > `C:\AxiaMarketing\docs\manuais\publicacoes.md`).
 
 ## 1. Para que serve
 
-Ver, cliente por cliente, o que aconteceu com um envio aprovado. Há três tipos (o terceiro, a
+Ver, numa lista só, o que aconteceu com cada mensagem que o Marketing mandou a cada cliente, e achar
+rápido quem falta receber e onde cada um parou. Uma linha é **um envio a um cliente**: o cliente que
+recebeu três rajadas da mesma campanha aparece em três linhas. Todas as rajadas da mesma campanha são
+**uma campanha** no filtro. Há três tipos de envio (o terceiro, a
 abertura do canal, usa o mesmo convite do material, mas vai a outra lista):
 
 - **Material para cliente** — a peça da esteira, com a versão de cada revenda. Vai um **convite** com
@@ -33,57 +38,60 @@ abertura do canal, usa o mesmo convite do material, mas vai a outra lista):
 
 ## 2. Quem usa e quando
 
-Você, no computador, nos dias seguintes a um envio aprovado.
+Você, no computador, depois de aprovar um envio no Marketing e nos dias seguintes, para acompanhar a
+campanha. Quem cuida do atendimento abre as guias **Equipes** (os avisos à equipe) e **Chamados**.
 
 ## 3. O caminho comum
 
-1. Escolha o envio (tipo · campanha · data).
-2. Leia a barra no alto (o que é, quem aprovou e se está **enviando**, **concluído**, **suspenso** ou
-   **PARADO**) e os cartões.
-3. Filtre por responsável, por **situação** (na fila, enviado, sem responsável, responsável sem WhatsApp, recusou
-   antes… — cada uma com quantos são) ou por resposta. Clique no título de uma coluna para ordenar por ela;
-   um segundo clique inverte, e o terceiro volta à ordem do ranking (#1199).
-4. Na lista, veja quem escreveu alguma coisa: o texto aparece ao lado.
-5. Se a barra disser **PARADO pela nota do número**, leia o porquê abaixo antes de clicar **Religar o
-   envio**.
-6. **Para segurar um envio** (desde 05/11/2026, #1169): clique **Suspender** no envio aberto. Quem ainda não
-   recebeu o convite fica na fila, sem perder a posição. Para voltar, **Religar o envio**. A barra diz
-   quem suspendeu ou religou, e quando.
-7. **Para segurar tudo:** clique **Segurar tudo** na linha dos filtros. Nenhum convite sai, de envio
+1. Abra **Envios**. A guia **Clientes** mostra a fila inteira dos últimos 180 dias, a rajada mais recente
+   primeiro. A tela lembra a última guia que você abriu.
+2. Escolha a **campanha** no primeiro filtro (por exemplo, **CAM-0008**).
+3. Escolha a **faixa** e a **situação** (por exemplo: CAM-0008, A−, na fila) para ver quem falta receber.
+   Cada opção mostra entre parênteses quantas linhas há com os outros filtros que você já escolheu.
+4. Troque a situação para **entregue** ou **lido** para ver quem já recebeu, ou **voltou** para ver quem
+   respondeu.
+5. Para achar um cliente, escreva na busca o nome, o código ou o nome do comprador.
+6. Clique no título de uma coluna para ordenar por ela; um segundo clique inverte, e o terceiro volta à
+   ordem da fila.
+7. **Para parar uma campanha:** com ela no filtro, clique **Suspender a CAM-0008**. Todas as rajadas
+   dela que estavam enviando ou paradas pela nota param; quem ainda não recebeu fica na fila, sem perder a
+   posição. Para voltar, **Religar a CAM-0008**. O sistema grava quem suspendeu ou religou, e quando.
+8. **Para segurar tudo:** clique **Segurar tudo**, à direita das guias. Nenhum convite sai, de envio
    nenhum, e todo pedido novo que o marketing mandar entra **suspenso**. Para soltar, **Soltar o envio**:
-   volta a andar o que estava enviando. O que chegou durante a trava continua suspenso: abra cada um e
-   clique **Religar o envio** quando quiser que saia. Enquanto a trava estiver ligada, ninguém religa
-   envio nenhum.
+   volta a andar o que estava enviando. O que chegou durante a trava, ou foi suspenso pela campanha,
+   continua suspenso: escolha a campanha e clique **Religar**. Enquanto a trava estiver ligada, ninguém
+   religa campanha nenhuma (o botão Religar some).
 
 ## 4. O que significa cada sinal
 
+**As colunas:** Campanha, Cliente (código · nome), Faixa, Comprador, Cidade, Responsável, Situação e
+Quando.
+
 | Sinal | Quer dizer |
 |---|---|
-| **Convidados / Enviados** | quantas mensagens pagas saíram (o convite, ou a comunicação direta) |
-| **Entregues** e **Lidos** | a confirmação que a Meta devolve |
-| **Quero receber** | tocou o botão: recebeu as imagens e o aceite ficou gravado |
-| **Não quero** | tocou o botão: saiu da lista para sempre, e o responsável dele recebeu um aviso no WhatsApp para um contato direto |
-| **Tocou em falar** (só na comunicação direta) | tocou "Falar com meu atendimento" e foi levado ao WhatsApp do responsável. Se ele mandou mensagem, isso acontece no WhatsApp do responsável: esta tela não vê |
-| **Quis saber mais** (#1754, o boletim com *Quero saber mais*) e o cartão **Quis saber mais** | tocou *Quero saber mais*, ou escreveu em até 7 dias, e conversou com a OlivIA. Ao lado, as **culturas** em que indicou interesse; **"sem indicação"** quer dizer que entrou na conversa e não indicou nenhuma, não que não tem interesse. O resto está no manual `olivia.md`, item 8 |
-| **Não entregues** | a Meta recusou, em geral porque o número não é WhatsApp; o cadastro do cliente precisa de correção no ERP |
-| **Sem responsável** | o canal comercial do cadastro do cliente no ERP está vazio: ele **não recebe** até alguém preencher. A linha mostra o vendedor do último pedido como sugestão |
-| **responsável sem WhatsApp** (#1197) | o cliente tem representante no ERP, mas o representante não tem o contato de **Relacionamento** com celular — é de lá que sai o WhatsApp dele. Ele **não recebe** até alguém informar. Para achar todos de uma vez: no ERP, Stakeholders → **Sem responsável** |
-| **Comprador / Técnico** na linha (desde 26/10/2026, #1142) | **quem** é a pessoa no cliente: o comprador decide a compra; o técnico vai ao produtor e recomenda. Os dois podem estar no mesmo envio (é o caso da cooperativa, que recebe os dois materiais na mesma semana), e cada um conta como um destinatário, com o lote e a resposta dele |
-| **O mesmo número não aparece duas vezes** | uma pessoa recebe **uma vez por envio**, mesmo sendo contato de vários cadastros. O banco recusa a segunda, e quem monta o pedido já junta por número antes |
-| **Sem aceite** (só na comunicação direta) | o cliente nunca aceitou: precisa tocar "Quero receber" num material antes |
-| **Na fila** | ainda vai receber, num dos próximos lotes |
-| **Custo US$** | a PREVISÃO das mensagens pagas deste envio (cerca de US$ 0,07 cada). O custo de fato, depois das mensagens saírem, com o preço que você lançou, está na aba **Custos** (#1223) |
-| **"sem WhatsApp"** | o cadastro não tem celular válido |
-| **"recusou antes" / "já recebeu esta peça"** | não recebe de novo |
-| **"fora: teto do mês (já recebeu duas)"** (#1163) | o **comprador** já recebeu duas mensagens nossas neste mês. Conta **um por envio recebido** (o convite do material ou a mensagem da direta, de qualquer envio); as imagens depois do "Quero receber" são parte do mesmo envio e não contam de novo. Ele não recebe esta, e volta a receber no mês seguinte. O mês é o do calendário, em Brasília, e a conta é feita na hora em que o lote sai. O técnico e o contato sem papel não entram no teto |
-| **Imagens "3 de 3"** | todas as imagens chegaram a quem quis |
-| **"material enviado"** e **Imagens "1 de N"** (#1620) | o material personalizado: a primeira arte chegou na mensagem paga e a revenda ainda não reagiu. **Não é falha.** Quando ela tocar ou escrever, vira "N de N" |
-| **"Receber as demais"** na resposta (#1620) | a revenda tocou o botão do material personalizado: as outras artes saíram e o aceite ficou gravado |
-| **"sem convite (janela aberta)"** (#1267) | ele já tinha aceitado e escreveu nas últimas 24 h: o material foi direto, sem o convite pago. A resposta fica em branco porque ninguém tocou; se ele escrever depois, aparece "escreveu" |
-| **"—"** | ainda não aconteceu (não é zero) |
+| **Campanha** | o código da campanha ("CAM-0008"); "PROVA · CAM-0009" é a prova, que é outra campanha; **avulsa** são os envios avulsos, todos juntos. Passe o mouse para ver o nome inteiro, o tipo (material ou comunicação direta) e a peça |
+| **Faixa** (A+, A, A−, Recuperar) | a faixa **de hoje** do cliente no ERP, relida todo dia às 06:00. Vale para todas as linhas do cliente, inclusive as antigas. **Em branco:** o cliente não tem faixa no ERP, ou a leitura do dia ainda não a trouxe |
+| **Comprador** | o nome do contato daquele número no cadastro do cliente. **Em branco:** o contato não tem nome no cadastro |
+| **Situação** | **a última coisa que aconteceu** com a mensagem daquele cliente, no caminho **na fila → enviado → entregue → lido → voltou** |
+| **na fila** | ainda não saiu; sai num dos próximos lotes |
+| **na fila · suspensa** / **na fila · parada pela nota** | não vai sair até a campanha ser religada. "Parada pela nota": a nota do número caiu para amarela ou vermelha e o envio parou sozinho para proteger o número; religue só com a nota de volta ao verde |
+| **enviado / entregue / lido** | a última coisa que o WhatsApp informou daquela mensagem |
+| **voltou** | o cliente tocou em Quero receber, em Quero saber mais, em falar, ou escreveu. Passe o mouse para ver qual. **O que ele disse está na Recepção** |
+| **não quer receber** | tocou em Não quero: saiu da lista para sempre, e o responsável dele recebeu um aviso no WhatsApp para um contato direto |
+| **não entregue** | a Meta recusou a mensagem (passe o mouse para ver o código); **número não é WhatsApp**: o cadastro do cliente precisa de correção no ERP |
+| **sem responsável** | o canal comercial do cadastro do cliente no ERP está vazio: ele **não recebe** até alguém preencher |
+| **responsável sem WhatsApp** (#1197) | o cliente tem representante no ERP, mas o representante não tem o contato de **Relacionamento** com celular. Ele **não recebe** até alguém informar. Para achar todos: no ERP, Stakeholders → **Sem responsável** |
+| **sem aceite** (só na comunicação direta) | o cliente nunca aceitou: precisa tocar "Quero receber" num material antes |
+| **sem WhatsApp** | o cadastro não tem celular válido |
+| **recusou antes / já recebeu esta peça** | não recebe de novo |
+| **teto do mês** (#1163) | o **comprador** já recebeu duas mensagens nossas neste mês. Conta **um por envio recebido**; as imagens depois do "Quero receber" não contam de novo. Volta a receber no mês seguinte. O técnico e o contato sem papel não entram no teto |
+| **Quando** | a data e a hora do **último acontecimento** da linha, não a do envio. Na fila, e nos que não saíram, é a hora em que a rajada foi aprovada |
+| **Enviados** | quantas mensagens pagas saíram (o convite, ou a comunicação direta), no que está filtrado |
+| **Entregues** e **Lidos** | a confirmação que a Meta devolve. Quem leu também conta como entregue |
+| **Voltaram** / **Não querem receber** / **Não entregues** / **Na fila** | quantas linhas do filtro estão nessa situação |
+| **Custo US$** | a PREVISÃO das mensagens pagas do que está filtrado (cerca de US$ 0,07 cada). O custo de fato está na aba **Custos** (#1223) |
+| **O mesmo número não aparece duas vezes na mesma rajada** | uma pessoa recebe **uma vez por envio**, mesmo sendo contato de vários cadastros |
 | **Nota do número: verde / amarela / vermelha** | a nota de qualidade que a Meta dá ao número da empresa. Só sai lote com verde |
-| **PARADO pela nota do número** | a nota caiu para amarela ou vermelha: os envios param sozinhos para proteger o número. **Religar o envio** volta a mandar (só com a nota de volta ao verde) |
-| **suspenso** (#1169) | alguém clicou **Suspender** (a barra diz quem e quando), ou o envio chegou durante o **Segurar tudo** ("chegou durante o Segurar tudo"), ou parou porque a trava foi ligada ("por Segurar tudo", e volta sozinho quando ela é solta). Nada sai dele até ser religado |
 | **Faixa vermelha "Envio à carteira SEGURADO"** (#1169) | o **Segurar tudo** está ligado, com quem ligou e quando. Enquanto ela estiver lá, nenhum convite sai e todo pedido novo entra suspenso |
 
 **Os lotes:** saem até 20 clientes por dia, na ordem do ranking de faturamento (Top 20, depois o 21º
@@ -132,9 +140,9 @@ o lembrete de que o que cada um respondeu aparece no **Relacionamento**, no ERP 
 Os avisos que o sistema manda **à equipe** pelo WhatsApp: o resumo do lote ao representante, o
 cliente que pediu para parar, o cliente que disse que não recebeu atendimento, a avaliação ruim, o
 endereço público fora do ar, o plano de marketing sem registro, a auditoria de estoque vencida e a
-API externa recusando (ver abaixo). Ficam numa tabela própria, **Avisos à
-equipe · últimos 30 dias**, no fim desta tela, com o nome de quem recebe, o número mascarado e o
-estado. **Cliente não entra aqui:** o convite dele já tem botão.
+API externa recusando (ver abaixo). Ficam na guia **Equipes** desta tela
+(até 02/12/2026, uma tabela no pé da página), os dos últimos 30 dias, com o nome de quem recebe, o
+número mascarado e o estado. **Cliente não entra aqui:** o convite dele já tem botão.
 
 **Para que serve.** A Meta só deixa mandar mensagem **de graça** a quem falou com o número da empresa
 nas últimas 24 horas; fora disso, cada mensagem é um modelo pago. Então o aviso:
@@ -232,7 +240,7 @@ ligação do ERP desligada, este canal continua. O modelo `aviso_painel` está s
 
 ## 4.2 Chamados no WhatsApp (desde novembro de 2026, #1222)
 
-A tabela **Chamados no WhatsApp · últimos 30 dias** mostra o que o chamado mandou à equipe e o que a
+A guia **Chamados** (até 02/12/2026, uma tabela no pé da página) mostra, dos últimos 30 dias, o que o chamado mandou à equipe e o que a
 equipe respondeu: → saiu, ← voltou. "esperando" ainda não saiu (a pessoa não escreveu, ou a junção de
 minutos); "esperando o Ver" espera o toque na reabertura; "no chamado" já entrou no ERP; "erro" diz o
 motivo. O passo a passo de quem recebe está em [chamado-no-whatsapp.md](chamado-no-whatsapp.md).
@@ -258,16 +266,15 @@ resumo do lote, como sempre.
    dias** depois do envio.
 4. Material de **uma arte só**: vai o mesmo texto, sem o convite ao toque e sem botão
    (`material_personalizado_arte_unica`). Nada fica pendente.
-5. Nesta tela, a linha mostra **"material enviado"** e quantas artes saíram do total.
+5. Nesta tela, a linha mostra **enviado**, **entregue** ou **lido**, e **voltou** quando a revenda tocar
+   ou escrever. Quantas artes saíram não aparece mais aqui (#2279).
 
 **A janela aberta continua** (#1267): a revenda que já aceitou e escreveu nas últimas 24 h recebe tudo
 de graça, sem a mensagem paga, como antes.
 
 **O que significa cada sinal.**
-- **1 de N** na coluna das imagens, sem resposta: a primeira arte chegou e a revenda ainda não reagiu.
-  Não é falha.
-- **N de N**: tudo entregue.
-- **sem convite (janela aberta)**: a janela já estava aberta e tudo saiu de graça.
+- **lido**, sem voltar: a primeira arte chegou e a revenda ainda não reagiu. Não é falha.
+- **voltou**: a revenda tocou em Receber as demais ou escreveu, e as outras artes saíram.
 - **não entregue**, com o erro 131049: a Meta barrou a mensagem pelo limite de marketing daquela
   pessoa. Nada foi cobrado e nada sai de novo sozinho.
 - **enviado** com a resposta "Quero receber": a chave estava **desligada** na hora do envio, e foi o
@@ -320,7 +327,8 @@ representante, e reclamação).
 - **A linha do representante sai uma vez por dia.** O texto sem assunto que chega depois dela, no
   mesmo dia, fica anotado na linha dele aqui na tela e não recebe resposta: do outro lado pode
   estar a resposta automática do WhatsApp Business do cliente.
-- **O texto que ele escreveu aparece ao lado do nome**, como antes.
+- **A linha dele, aqui, passa a "voltou".** O que ele escreveu está na tela **Recepção** (desde
+  02/12/2026, #2279, esta tela não mostra mais o texto).
 - **Para desligar** (voltar ao menu geral para todos): ajuste `portao.ligado` = `false`, sem
   reiniciar.
 - **Com a chave `olivia.carteira_sempre` ligada (#2129), o portão passa a ser a rede.** Quem é
@@ -365,7 +373,7 @@ preferência fora das 9h30–17h de dia útil, para não cruzar com o lote do di
    C:\AxiaAtende\.venv\Scripts\python.exe C:\AxiaAtende\scripts\reatribuir_responsavel.py C:\Temp\responsaveis.csv --antes C:\AxiaAtende\docs\medicoes\AAAA-MM-DD-antes.csv --gravar
    ```
 
-5. Na tela Envios, filtrar pelo responsável novo: as linhas aparecem com ele. Vale a partir do minuto
+5. Na tela Envios, guia Clientes, filtrar pelo responsável novo: as linhas aparecem com ele. Vale a partir do minuto
    seguinte, sem reiniciar nada.
 
 **Para desfazer:** `... reatribuir_responsavel.py --desfazer C:\AxiaAtende\docs\medicoes\AAAA-MM-DD-antes.csv --gravar`
@@ -393,7 +401,14 @@ novo. Não tira o número antigo da tela **Destinos** nem da agenda da casa: a a
 
 ## 5. O que a tela NÃO faz
 
-- **Suspender e Segurar tudo não seguram as imagens** de quem já tocou "Quero receber": quem pediu recebe.
+- **Não mostra o que o cliente escreveu nem a conversa:** isso é a **Recepção**.
+- **Não mostra mais as horas de cada etapa** (enviado, entregue, lido, resposta), só a do último
+  acontecimento, nem quantas imagens saíram (#2279). As horas continuam gravadas.
+- **Não suspende um cliente só, nem uma rajada só:** é a campanha inteira, ou tudo (Segurar tudo).
+- **A faixa é a de hoje,** não a do dia do envio.
+- **Não mostra envios com mais de 180 dias.**
+
+- **Suspender a campanha e Segurar tudo não seguram as imagens** de quem já tocou "Quero receber": quem pediu recebe.
   Também não seguram os avisos à equipe, os chamados no WhatsApp nem o Status do dia (#1169).
 - **Não recusa nem apaga pedido do marketing:** com o Segurar tudo ligado, o pedido entra e fica suspenso.
 - **Não desliga o envio do lado do marketing:** lá existe outra chave, e as duas valem juntas.

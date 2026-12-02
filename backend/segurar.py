@@ -76,3 +76,35 @@ def religar(con, envio_id: int, por: str, agora: datetime) -> None:
                         WHERE id = %s AND situacao IN ('suspenso', 'parado_nota')""", (por, agora, envio_id)).rowcount
     if not n:
         raise Recusa("este envio não está suspenso nem parado pela nota")
+
+
+def _rajadas_da_campanha(con, chave: str, situacoes: tuple[str, ...]) -> list[int]:
+    """#2279 (D9): as rajadas cuja campanha curta (fila_envios.campanha_curta) e `chave`, nas situacoes dadas."""
+    from .fila_envios import campanha_curta
+    linhas = con.execute("SELECT id, campanha FROM atendimento.envios WHERE situacao = ANY(%s)",
+                         (list(situacoes),)).fetchall()
+    return [l["id"] for l in linhas if campanha_curta(l["campanha"])[0] == chave]
+
+
+def suspender_campanha(con, chave: str, por: str, agora: datetime) -> int:
+    """#2279 (D9): suspende de uma vez as rajadas ativas e paradas pela nota da campanha, com quem e quando -- o mesmo
+    estado do `suspender` de uma rajada. O "segurar tudo", ao soltar, nao as religa (`suspenso_por` = quem)."""
+    ids = _rajadas_da_campanha(con, chave, ("ativo", "parado_nota"))
+    n = con.execute("""UPDATE atendimento.envios SET situacao = 'suspenso', suspenso_por = %s, suspenso_em = %s
+                        WHERE id = ANY(%s) AND situacao IN ('ativo', 'parado_nota')""", (por, agora, ids)).rowcount
+    if not n:
+        raise Recusa("a campanha %s não tem envio enviando nem parado pela nota" % chave)
+    return n
+
+
+def religar_campanha(con, chave: str, por: str, agora: datetime) -> int:
+    """#2279 (D9): religa de uma vez as rajadas suspensas e paradas pela nota da campanha. Com o "segurar tudo"
+    ligado, recusa, como o religar de uma rajada."""
+    if estado(con)["ligado"]:
+        raise Recusa("o envio à carteira está SEGURADO: desligue o \"Segurar tudo\" antes de religar a campanha")
+    ids = _rajadas_da_campanha(con, chave, ("suspenso", "parado_nota"))
+    n = con.execute("""UPDATE atendimento.envios SET situacao = 'ativo', suspenso_por = %s, suspenso_em = %s
+                        WHERE id = ANY(%s) AND situacao IN ('suspenso', 'parado_nota')""", (por, agora, ids)).rowcount
+    if not n:
+        raise Recusa("a campanha %s não tem envio suspenso nem parado pela nota" % chave)
+    return n
