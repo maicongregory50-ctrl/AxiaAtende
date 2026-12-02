@@ -3,6 +3,7 @@
 **Situação:** APROVADO — pelo dono em 01/12/2026, na sessão do #2162 ("aceito o texto da colheita"), sem mudança no rascunho
 **Quem escreve:** o dono. A sessão só copia o texto aprovado, literal.
 **Ajuste de 02/12/2026:** saiu "até 15/12" (três palavras), por ordem do dono na sessão do AxiaMarketing (#1755: "de todas as peças, vamos remover a data de 15/12"; a data está em revisão). O resto é o texto aprovado em 01/12, literal.
+**Ajuste de 02/12/2026, 11h (vigia do Boletim 2, sessão do #2163):** a segunda opção passou a nomear o relatório, como a página 3 da arte aprovada ("Peça aqui o relatório das suas compras: o que a sua empresa comprou nas últimas safras, produto a produto"). Antes dizia "te ajudar a organizar o planejamento do próximo inverno a partir do que você comprou nas últimas safras". Feito a pedido do dono ("leia a última versão do boletim aprovada, para ajustar o texto do cliente, se necessário").
 
 ## Onde ele aparece
 
@@ -18,7 +19,7 @@
 Só o que está entre as duas marcas vai ao cliente.
 
 <!-- texto -->
-A colheita deste ano foi desafiadora, e por isso estamos avaliando lote a lote antes de oferecer. Nossa equipe está concluindo as análises e organizando a disponibilidade para atender primeiro quem já compra com a gente; cada lote comercializado sai com o laudo. As condições iniciais da safra valem para clientes da carteira, conforme disponibilidade. Posso te mostrar a situação cultura a cultura, ou te ajudar a organizar o planejamento do próximo inverno a partir do que você comprou nas últimas safras. Por onde prefere começar?
+A colheita deste ano foi desafiadora, e por isso estamos avaliando lote a lote antes de oferecer. Nossa equipe está concluindo as análises e organizando a disponibilidade para atender primeiro quem já compra com a gente; cada lote comercializado sai com o laudo. As condições iniciais da safra valem para clientes da carteira, conforme disponibilidade. Posso te mostrar a situação cultura a cultura, ou te enviar o relatório das suas compras nas últimas safras, produto a produto, para organizar o planejamento do próximo inverno. Por onde prefere começar?
 <!-- /texto -->
 
 ## Origem
