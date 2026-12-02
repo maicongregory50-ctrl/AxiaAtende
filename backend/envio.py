@@ -225,12 +225,18 @@ def receber_pedido(con, pedido: dict) -> int:
         raise PedidoInvalido("o modelo %r não existe ou não serve para envio %s" % (pedido["modelo"], tipo))
     envio = con.execute(
         """INSERT INTO atendimento.envios (pedido_ref, tipo, campanha, peca, assunto, modelo, capa, imagens,
-                                           aprovado_por, aprovado_em, lote_tamanho, passa_do_teto, culturas)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s) RETURNING id""",
+                                           aprovado_por, aprovado_em, lote_tamanho, passa_do_teto, culturas,
+                                           boletim_texto, parceria_texto)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
         (pedido["pedido_ref"], tipo, pedido["campanha"], pedido["peca"], pedido.get("assunto", ""), m["nome"],
          pedido["capa"], json.dumps(pedido.get("imagens") or []), pedido["aprovado_por"], pedido["aprovado_em"],
          min(int(pedido.get("lote_tamanho", 20)), 20), pedido.get("passa_do_teto") is True,
-         culturas_do_pedido(pedido.get("culturas")))).fetchone()["id"]
+         culturas_do_pedido(pedido.get("culturas")),
+         # #2169: os textos congelados na aprovacao da Agenda (vazios no pedido de antes)
+         (pedido.get("boletim_texto") or "").strip(), (pedido.get("parceria_texto") or "").strip())).fetchone()["id"]
+    from . import textos_do_envio
+    textos_do_envio.no_disparo(con, pedido["pedido_ref"], envio, pedido.get("parceria_texto") or "",
+                               pedido.get("aprovado_por") or "")
 
     ordenados = sorted(pedido["clientes"], key=lambda c: -float(c.get("faturamento") or 0))
     for pos, c in enumerate(ordenados, start=1):
@@ -661,7 +667,7 @@ class Envio:
         interesse.marcar_saber(con, d, agora)
         conversa, _ = interesse.abrir(con, entrada.pessoa, d, "toque", agora)
         completo = interesse._destinatario(con, d["id"])
-        if primeira or not motor_enviou(con, conversa["id"], interesse.RESUMO_PARCERIA):
+        if primeira or not interesse.bloco_feito(con, conversa["id"], completo):
             interesse.primeiro_bloco(con, saida, entrada.pessoa, completo, conversa, agora)
             return
         w = saida.texto(entrada.pessoa.para, self.DE_NOVO)

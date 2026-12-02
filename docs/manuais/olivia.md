@@ -198,6 +198,21 @@ autenticado são os próximos degraus, em chamados próprios.
    ou prazo de pagamento (da condição com data ela diz só o que o boletim diz, e não a usa como ameaça);
    análise concluída onde o boletim não diz; safra anterior. Isso é instrução ao modelo, não trava: confere-se
    lendo as conversas. **O arquivo do boletim envelhece:** a disponibilidade muda e ele só muda à mão.
+   **Desde o #2169 (02/12/2026) há o caminho sem cópia à mão, atrás da chave `olivia.textos_do_envio`**
+   (nasce desligada; com ela desligada vale tudo o que está acima). Ligada, os dois textos não vêm mais dos
+   arquivos: vêm **da própria peça aprovada na Agenda do Marketing**. Ao aprovar a onda com dia e hora, o
+   dono congela o texto de cada arte (o que o script da peça grava ao lado da imagem) e o texto da parceria
+   (escrito na Criação), e o Marketing manda os dois para cá, com a lista prevista daquela onda. Ela trata
+   cada pessoa por um de três casos:
+   - **A, recebeu uma onda:** sabe o texto da peça **que ela recebeu** e a parceria daquela onda; pode
+     dizer "no boletim que te mandamos";
+   - **B, está na lista de uma onda aprovada que ainda não saiu:** sabe o conteúdo e a parceria dessa onda,
+     fala da situação da safra e **não promete** que a pessoa vai receber (a lista muda até o disparo);
+   - **C, nenhum dos dois:** não fala do boletim nem das condições da carteira; fica em quem cuida dela, na
+     ficha e no relatório.
+   Depois do envio, **só a parceria se corrige** (na Publicação, "Corrigir o texto da parceria"; vale na
+   hora para quem recebeu aquela onda). As páginas não se corrigem: elas são a arte. Para conferir o que ela
+   saberia de um número, sem mudar nada: `scripts\olivia.py fatos 5549...` (diz o caso e os dois textos).
 8b. **O relatório de produtos** (#2147), com a chave `olivia.envia_relatorio` ligada, nas conversas dos
    itens 8 e 8a.
    - **Para que serve.** O cliente recebe, na própria conversa, o resumo do que comprou nas últimas safras,
@@ -411,7 +426,8 @@ delas, numa linha só.
 **O cliente da carteira no boletim** (#1754) tem chave própria, `olivia.atende_carteira`, que nasce
 desligada e **só o dono liga**, quando o boletim com *Quero saber mais* for sair. **Antes de ligar:** o
 modelo `boletim_quero_saber_mais` aprovado na Meta e o texto da parceria com **Situação: APROVADO** em
-`C:\AxiaAtende\docs\olivia\parceria-da-carteira.md`. Em janela elevada, em produção:
+`C:\AxiaAtende\docs\olivia\parceria-da-carteira.md` (com `olivia.textos_do_envio` ligada, #2169: uma onda
+aprovada na Agenda com o texto da parceria). Em janela elevada, em produção:
 
 ```
 cd C:\AxiaAtende
@@ -441,6 +457,25 @@ atendimento de quem é de fora para o resto, e o boletim continua como está. **
 recusa** com a chave da carteira desligada ou o texto da parceria sem aprovação. `mostrar` diz a chave.
 Conferir em `http://127.0.0.1:8008/saude`: `"olivia_carteira"` → `"sempre"`. **A agenda é lida às 06:00:**
 cliente cadastrado hoje é atendido como de fora até amanhã.
+
+**Os textos do envio** (#2169) têm a chave `olivia.textos_do_envio`, que nasce desligada e **só o dono liga**.
+Ligada, o boletim e a parceria que ela sabe vêm da peça aprovada na Agenda do Marketing (casos A, B e C do
+item 8a-2), e não mais dos dois arquivos de `docs\olivia`. **Antes de ligar:** pelo menos uma onda aprovada
+com o texto da parceria (as do Boletim nº 2 entram pelo `congelar_textos_olivia` do Marketing) e a conferência
+de um número de cada caso. Em janela elevada, em produção:
+
+```
+cd C:\AxiaAtende
+$env:AXIAATENDE_AMBIENTE = 'producao'; $env:AXIAATENDE_PROCESSO = 'recepcionista'
+.\.venv\Scripts\python.exe scripts\olivia.py fatos 5549XXXXXXXXX
+.\.venv\Scripts\python.exe scripts\olivia.py ligar-textos-do-envio
+```
+
+`desligar-textos-do-envio` volta na hora, sem restart, aos dois arquivos. **`ligar-textos-do-envio` recusa**
+enquanto nenhuma onda tiver o texto da parceria. Com ela ligada, a trava do modo carteira passa a ser "há
+parceria em alguma onda", e não o arquivo APROVADO. `mostrar` diz a chave e quantas ondas previstas estão no
+ar. Conferir em `http://127.0.0.1:8008/saude`: `"olivia_carteira"` → `"textos_do_envio"`. **Quem recebeu uma
+onda que saiu sem texto** (antes do #2169, e sem o `congelar_textos_olivia`) é tratado como o caso C.
 
 **O relatório de produtos** (#2147) tem a chave `olivia.envia_relatorio`, que nasce desligada. Ela **só serve
 com a porta do ERP no ar** (#2148: a rota do relatório e a atividade CRM.REL do agente ATENDIMENTO). Em janela

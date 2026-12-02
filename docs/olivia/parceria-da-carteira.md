@@ -2,6 +2,8 @@
 
 **Situação:** APROVADO — pelo dono em 01/12/2026, na sessão do #2162 ("aceito o texto da colheita"), sem mudança no rascunho
 **Quem escreve:** o dono. A sessão só copia o texto aprovado, literal.
+**Desde o #2169 (02/12/2026):** este arquivo só vale com a chave `olivia.textos_do_envio` DESLIGADA. Ligada, o
+texto da parceria vem de cada onda aprovada na Agenda do Marketing (escrito na Criação), e este não é lido.
 **Ajuste de 02/12/2026:** saiu "até 15/12" (três palavras), por ordem do dono na sessão do AxiaMarketing (#1755: "de todas as peças, vamos remover a data de 15/12"; a data está em revisão). O resto é o texto aprovado em 01/12, literal.
 **Ajuste de 02/12/2026, 11h (vigia do Boletim 2, sessão do #2163):** a segunda opção passou a nomear o relatório, como a página 3 da arte aprovada ("Peça aqui o relatório das suas compras: o que a sua empresa comprou nas últimas safras, produto a produto"). Antes dizia "te ajudar a organizar o planejamento do próximo inverno a partir do que você comprou nas últimas safras". Feito a pedido do dono ("leia a última versão do boletim aprovada, para ajustar o texto do cliente, se necessário").
 **Ajuste de 02/12/2026, 11h30 (dono, no vigia do Boletim 2):** "vamos reduzir; cultura a cultura o cliente já recebeu no boletim, vamos nos focar no auxílio para ele organizar a próxima safra". Saíram a opção "situação cultura a cultura" e a frase das condições iniciais (está na página 3 do boletim); o texto termina na oferta do relatório. Rascunho da sessão, no ar para o dono ver e corrigir.

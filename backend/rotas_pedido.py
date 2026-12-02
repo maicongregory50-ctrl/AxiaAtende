@@ -76,7 +76,38 @@ class Pedido(BaseModel):
     # #1754 (D10): os rotulos das culturas do boletim ("aveia preta", "nabo forrageiro"). Opcional: sem ele a
     # OlivIA nao anota interesse e so passa o representante. E a lista FECHADA de anotar_interesse.
     culturas: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default_factory=list, max_length=12)
+    # #2169: o que a peca diz (as paginas, congeladas na aprovacao da Agenda) e o texto da parceria daquela onda.
+    # Opcionais: sem eles, com a chave olivia.textos_do_envio ligada, a OlivIA trata quem recebeu como o caso C.
+    boletim_texto: str = Field(default="", max_length=8000)
+    parceria_texto: str = Field(default="", max_length=2000)
     clientes: list[Cliente] = Field(min_length=1)
+
+
+class ClientePrevisto(BaseModel):
+    erp_codigo: int | None = None
+    whatsapp: str = ""
+
+
+class Onda(BaseModel):
+    """#2169 (caminho B): a onda APROVADA na Agenda do Marketing, antes do disparo. A lista e a PREVISTA (o ERP
+    recalcula ate a hora de sair); por isso a OlivIA nao promete o envio a quem esta nela."""
+    pedido_ref: str = Field(min_length=1, max_length=120)
+    peca: str = ""
+    boletim_texto: str = Field(default="", max_length=8000)
+    parceria_texto: str = Field(default="", max_length=2000)
+    aprovado_por: str = ""
+    aprovado_em: datetime | None = None
+    clientes: list[ClientePrevisto] = Field(default_factory=list, max_length=5000)
+
+
+class Retirada(BaseModel):
+    pedido_ref: str = Field(min_length=1, max_length=120)
+
+
+class Parceria(BaseModel):
+    pedido_ref: str = Field(min_length=1, max_length=120)
+    texto: str = Field(min_length=1, max_length=2000)
+    por: str = ""
 
 
 def rotas(cfg) -> APIRouter:
@@ -127,6 +158,45 @@ def rotas(cfg) -> APIRouter:
                 """SELECT situacao, count(*) AS n FROM atendimento.envio_destinatarios
                     WHERE envio_id = %s GROUP BY situacao""", (envio_id,))}
         return {"envio_id": envio_id, "situacoes": contagem}
+
+    # ── #2169: os textos da OlivIA, congelados na aprovacao da Agenda do Marketing ───────────────
+    from . import textos_do_envio as T
+
+    @r.post("/pedido/onda")
+    def onda_aprovada(onda: Onda, x_axiaatende_chave: str | None = Header(default=None)):
+        """A onda aprovada (textos e lista prevista). Mesma referencia de novo troca tudo. Referencia que ja virou
+        envio: preenche os textos vazios do envio (o backfill das ondas que sairam antes do #2169)."""
+        conferir(x_axiaatende_chave)
+        with conexao(cfg) as con:
+            return T.gravar_onda(con, onda.model_dump(mode="json"))
+
+    @r.post("/pedido/onda/retirar")
+    def onda_retirada(pedido: Retirada, x_axiaatende_chave: str | None = Header(default=None)):
+        conferir(x_axiaatende_chave)
+        with conexao(cfg) as con:
+            return {"pedido_ref": pedido.pedido_ref, "retirada": T.retirar_onda(con, pedido.pedido_ref)}
+
+    @r.post("/pedido/parceria")
+    def parceria_corrigida(pedido: Parceria, x_axiaatende_chave: str | None = Header(default=None)):
+        """D6: o texto da parceria corrigido depois da aprovacao (ou do envio). As paginas nao se corrigem."""
+        conferir(x_axiaatende_chave)
+        with conexao(cfg) as con:
+            try:
+                return T.corrigir_parceria(con, pedido.pedido_ref, pedido.texto, pedido.por)
+            except LookupError as erro:
+                raise HTTPException(status_code=404, detail=str(erro)) from None
+            except ValueError as erro:
+                raise HTTPException(status_code=422, detail=str(erro)) from None
+
+    @r.get("/pedido/onda/{pedido_ref}")
+    def onda_guardada(pedido_ref: str, x_axiaatende_chave: str | None = Header(default=None)):
+        """Para o conferidor do Marketing: o texto que a OlivIA tem daquela onda."""
+        conferir(x_axiaatende_chave)
+        with conexao(cfg) as con:
+            o = T.ler_onda(con, pedido_ref)
+        if o is None:
+            raise HTTPException(status_code=404, detail="onda não encontrada")
+        return o
 
     @r.get("/pedido/modelos")
     def modelos(x_axiaatende_chave: str | None = Header(default=None)):

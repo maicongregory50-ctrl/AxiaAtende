@@ -30,7 +30,7 @@ import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import motor
+from . import motor, textos_do_envio
 from .envio import Envio, com_nove, janela_aberta, modelo_do_uso, nome_de_quem_atende, primeiro_nome
 
 AJUSTE = "olivia.atende_carteira"
@@ -109,8 +109,23 @@ def ligado(con) -> bool:
 
 
 def atende(con, caminho: Path | None = None) -> bool:
-    """A chave ligada E o texto da parceria aprovado."""
-    return ligado(con) and parceria(caminho)[0]
+    """A chave ligada E o texto da parceria aprovado. #2169: com `olivia.textos_do_envio` ligada, a parceria vem
+    das ondas aprovadas no Marketing (ha alguma), e nao do arquivo."""
+    if not ligado(con):
+        return False
+    if textos_do_envio.ligada(con):
+        return textos_do_envio.alguma_parceria(con)
+    return parceria(caminho)[0]
+
+
+def textos(con, d) -> dict:
+    """#2169 (D3): o que ela sabe da safra para o cliente `d` (linha do envio ou do cadastro). Chave desligada: os
+    dois arquivos de docs/olivia, como antes (caso "arquivo"). Ligada: A, B ou C de textos_do_envio.caso."""
+    if not textos_do_envio.ligada(con):
+        ok, boletim_txt = boletim()
+        return {"caso": "arquivo", "boletim": boletim_txt if ok else "", "parceria": parceria()[1],
+                "recebeu": not e_do_cadastro(d)}
+    return textos_do_envio.caso(con, com_nove((d or {}).get("whatsapp") or ""), d)
 
 
 def sempre_ligado(con) -> bool:
@@ -148,7 +163,8 @@ def grupo_do_numero(clientes: list) -> dict | None:
 # ── quem e ──────────────────────────────────────────────────────────────────
 
 def _destinatario(con, dest_id):
-    return con.execute("""SELECT d.*, e.imagens AS imagens_envio, e.peca, e.culturas, e.modelo
+    return con.execute("""SELECT d.*, e.imagens AS imagens_envio, e.peca, e.culturas, e.modelo,
+                                 e.pedido_ref, e.boletim_texto, e.parceria_texto
                             FROM atendimento.envio_destinatarios d JOIN atendimento.envios e ON e.id = d.envio_id
                            WHERE d.id = %s""", (dest_id,)).fetchone()
 
@@ -348,10 +364,20 @@ def primeiro_bloco(con, saida, pessoa, d, conversa, agora: datetime, caminho: Pa
     motor._registrar(con, conversa["id"], para, "texto", RESUMO_SAUDACAO, w)
     if tem:
         mandar_material(con, saida, d, conversa["id"], agora)
-    texto = parceria(caminho)[1]
+    texto = textos(con, d)["parceria"] if textos_do_envio.ligada(con) else parceria(caminho)[1]
     if texto:
         w = saida.texto(para, texto)
         motor._registrar(con, conversa["id"], para, "texto", RESUMO_PARCERIA, w)
+
+
+def bloco_feito(con, conversa_id, d) -> bool:
+    """O primeiro bloco ja saiu nesta conversa: a parceria registrada; ou, quando nao ha parceria para este
+    cliente (#2169, a onda sem texto), a saudacao. Sem isto, cada toque repetia o bloco inteiro."""
+    from .envio import motor_enviou
+    if motor_enviou(con, conversa_id, RESUMO_PARCERIA):
+        return True
+    sem_parceria = not (textos(con, d)["parceria"] if textos_do_envio.ligada(con) else parceria()[1])
+    return sem_parceria and motor_enviou(con, conversa_id, RESUMO_SAUDACAO)
 
 
 def passar_representante(con, saida, pessoa, d, conversa) -> bool:

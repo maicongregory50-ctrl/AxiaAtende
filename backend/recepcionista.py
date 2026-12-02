@@ -354,7 +354,9 @@ def criar_app(cfg: config.Config | None = None, saida=None, ia=None, envio=None,
                 carteira = {"chave": "ligada" if interesse.ligado(con) else "desligada",
                             "parceria_aprovada": interesse.parceria()[0], "atende": interesse.atende(con),
                             # #2129: o cliente do cadastro fala sempre com ela (ajuste `olivia.carteira_sempre`)
-                            "sempre": "ligada" if interesse.sempre_ligado(con) else "desligada"}
+                            "sempre": "ligada" if interesse.sempre_ligado(con) else "desligada",
+                            # #2169: o boletim e a parceria do envio (ajuste `olivia.textos_do_envio`)
+                            "textos_do_envio": "ligada" if interesse.textos_do_envio.ligada(con) else "desligada"}
                 from . import cooperante   # #1664: a resposta padrao a quem responde a um aviso de contrato
                 cooperante_ligada = cooperante.ligado(con)
                 from . import relatorio_erp   # #2147: a OlivIA oferece o relatorio de produtos (ajuste olivia.envia_relatorio)

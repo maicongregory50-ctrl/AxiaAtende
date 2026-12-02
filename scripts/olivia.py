@@ -23,6 +23,11 @@ configuracao das TELAS (o segredo do ERP mora no .env.secrets; rodar em janela e
 relatorio cobre so as unidades do numero (084). `ligar-grupo` RECUSA enquanto a agenda nao trouxer o grupo (o ERP
 sem o #2170, ou a agenda ainda nao relida) ou a porta do relatorio nao responder. Sem restart.
 
+#2169/#2264: `ligar-textos-do-envio|desligar-textos-do-envio`, a OlivIA le o texto do boletim e da parceria do
+ENVIO (congelado na aprovacao da Agenda do Marketing; casos A, B e C), e nao de docs/olivia (085). So o DONO liga;
+RECUSA enquanto nenhuma onda tiver parceria. `fatos <numero>` mostra, so lendo, o caso e o texto que ela teria com a
+chave ligada. Sem restart.
+
 `ligar-vaga` RECUSA ligar enquanto algum texto de cadastro da ficha ainda tiver a marca [TEXTO DO DONO]:
 o texto provisorio da 067 nao sai para candidato nenhum.
 """
@@ -33,7 +38,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend import config, erp, interesse, olivia, relatorio_erp  # noqa: E402
+from backend import config, erp, interesse, olivia, relatorio_erp, textos_do_envio  # noqa: E402
 from backend.banco import conexao  # noqa: E402
 
 MARCA = "[TEXTO DO DONO]"
@@ -75,14 +80,16 @@ def main() -> int:
                     "ligar-qualifica", "desligar-qualifica", "ligar-carteira", "desligar-carteira", "linha",
                     "espera-rajada", "filtro-fornecedor", "ligar-casa", "desligar-casa", "ligar-carteira-sempre",
                     "desligar-carteira-sempre", "ligar-relatorio", "desligar-relatorio", "ligar-grupo",
-                    "desligar-grupo"):
+                    "desligar-grupo", "ligar-textos-do-envio", "desligar-textos-do-envio", "fatos"):
         print("uso: olivia.py mostrar|ligar-vaga|desligar-vaga|ligar-venda|desligar-venda|"
               "ligar-qualifica|desligar-qualifica|ligar-carteira|desligar-carteira|linha [\"A;B;C\"]|"
               "espera-rajada [segundos]|filtro-fornecedor [ligar|desligar]|ligar-casa|desligar-casa|"
               "ligar-carteira-sempre|desligar-carteira-sempre|ligar-relatorio|desligar-relatorio|"
-              "ligar-grupo|desligar-grupo")
+              "ligar-grupo|desligar-grupo|ligar-textos-do-envio|desligar-textos-do-envio|fatos <numero>")
         return 2
     cfg = config.carregar()
+    if acao == "fatos":
+        return fatos(cfg, sys.argv[2] if len(sys.argv) > 2 else "")
     if acao == "filtro-fornecedor":
         # dono, 30/11/2026: quem quer VENDER a Renascer ouve que nao ha demanda aberta e a oferta nao segue
         # adiante. O ajuste nao tem migracao: ausente = ligado. Desligado, volta o botao de Fornecedores. Sem restart.
@@ -161,8 +168,8 @@ def main() -> int:
                 return 1
         if acao in ("ligar-carteira", "desligar-carteira"):
             # #1754 (D11): a chave nasce na 077. Ligar exige o texto da parceria aprovado pelo dono.
-            if acao == "ligar-carteira" and not interesse.parceria()[0]:
-                print("RECUSADO: o texto da parceria (%s) ainda nao esta APROVADO" % interesse.PARCERIA)
+            if acao == "ligar-carteira" and not _parceria_ok(con):
+                print("RECUSADO: o texto da parceria (%s) ainda nao esta APROVADO" % _de_onde(con))
                 return 1
             n = con.execute("""UPDATE atendimento.ajustes SET valor = %s::jsonb, atualizado_em = now()
                                 WHERE chave = %s""", ("true" if acao == "ligar-carteira" else "false",
@@ -210,8 +217,8 @@ def main() -> int:
                 print("RECUSADO: a carteira no boletim (%s) esta desligada; ligue-a antes (ligar-carteira)"
                       % interesse.AJUSTE)
                 return 1
-            if acao == "ligar-carteira-sempre" and not interesse.parceria()[0]:
-                print("RECUSADO: o texto da parceria (%s) ainda nao esta APROVADO" % interesse.PARCERIA)
+            if acao == "ligar-carteira-sempre" and not _parceria_ok(con):
+                print("RECUSADO: o texto da parceria (%s) ainda nao esta APROVADO" % _de_onde(con))
                 return 1
             n = con.execute("""UPDATE atendimento.ajustes SET valor = %s::jsonb, atualizado_em = now()
                                 WHERE chave = %s""", ("true" if acao == "ligar-carteira-sempre" else "false",
@@ -220,6 +227,23 @@ def main() -> int:
                 print("RECUSADO: o ajuste %s nao existe neste banco (a migracao 082 nao foi aplicada?)"
                       % interesse.AJUSTE_SEMPRE)
                 return 1
+        if acao in ("ligar-textos-do-envio", "desligar-textos-do-envio"):
+            # #2169 (passo 19): a chave nasce na 085. Ligar so com parceria em alguma onda (senao ela nao saberia nada).
+            if acao == "ligar-textos-do-envio" and not textos_do_envio.alguma_parceria(con):
+                print("RECUSADO: nenhuma onda aprovada tem o texto da parceria ainda (aprove uma onda na Agenda, ou "
+                      "rode o congelar_textos_olivia do Marketing)")
+                return 1
+            n = con.execute("""UPDATE atendimento.ajustes SET valor = %s::jsonb, atualizado_em = now()
+                                WHERE chave = %s""", ("true" if acao == "ligar-textos-do-envio" else "false",
+                                                      textos_do_envio.CHAVE)).rowcount
+            if n != 1:
+                print("RECUSADO: o ajuste %s nao existe neste banco (a migracao 085 nao foi aplicada?)"
+                      % textos_do_envio.CHAVE)
+                return 1
+        textos_ligada = textos_do_envio.ligada(con)
+        ondas = con.execute("""SELECT count(*) FILTER (WHERE envio_id IS NULL AND retirada_em IS NULL) AS previstas,
+                                      count(*) AS todas FROM atendimento.ondas_previstas""").fetchone()
+        parceria_ok = _parceria_ok(con)
         ligada = olivia.conduz_vaga(con)
         sempre = interesse.sempre_ligado(con)
         relatorio = relatorio_erp.ligado(con)
@@ -249,7 +273,10 @@ def main() -> int:
     for chave, nome in sorted(destinos.items()):
         print("  %s -> ficha e cartao para: %s" % (chave, nome or "SEM DESTINO"))
     print("a carteira no boletim (#1754): %s; texto da parceria: %s" % (
-        "LIGADA" if carteira else "desligada", "APROVADO" if interesse.parceria()[0] else "rascunho"))
+        "LIGADA" if carteira else "desligada", "APROVADO" if parceria_ok else "rascunho"))
+    print("os textos do envio (#2169): %s; ondas previstas no ar: %d (de %d recebidas)%s" % (
+        "LIGADA (o boletim e a parceria vem de cada envio)" if textos_ligada
+        else "desligada (o boletim e a parceria vem de docs/olivia)", ondas["previstas"], ondas["todas"], ""))
     print("o cliente do cadastro fala sempre com ela (#2129): %s (vale so com a carteira ligada e a parceria "
           "aprovada)" % ("LIGADA" if sempre else "desligada"))
     print("a conversa com quem e da casa (#2052): %s" % ("LIGADA" if casa_ligada else "desligada"))
@@ -257,6 +284,37 @@ def main() -> int:
           % ("LIGADO" if relatorio else "desligado"))
     print("o cliente de varias unidades pelo grupo (#2163): %s; linhas da agenda com grupo: %d (vale so com o #2170 "
           "no ar)" % ("LIGADO" if grupo else "desligado", com_grupo))
+    return 0
+
+
+def _parceria_ok(con) -> bool:
+    """#2169: com os textos do envio ligados, a parceria e a das ondas; desligados, o arquivo aprovado."""
+    return textos_do_envio.alguma_parceria(con) if textos_do_envio.ligada(con) else interesse.parceria()[0]
+
+
+def _de_onde(con) -> str:
+    return "das ondas aprovadas no Marketing" if textos_do_envio.ligada(con) else str(interesse.PARCERIA)
+
+
+def fatos(cfg, numero: str) -> int:
+    """#2169: SO LEITURA. O caso (A/B/C) e o texto que a OlivIA teria para este numero com a chave ligada."""
+    from datetime import datetime
+    from backend.envio import com_nove
+    if not numero.strip():
+        print("uso: olivia.py fatos <numero com DDI e DDD>")
+        return 2
+    agora = datetime.now().astimezone()
+    with conexao(cfg) as con:
+        d = interesse.do_boletim(con, numero, agora) or interesse.do_cadastro(con, numero, agora)
+        t = textos_do_envio.caso(con, com_nove("".join(c for c in numero if c.isdigit())), d)
+        chave = textos_do_envio.ligada(con)
+    print("numero %s: %s" % (numero, "veio pelo boletim (linha de envio)" if d and d.get("id") is not None
+                             else "cliente do cadastro" if d else "fora da carteira (ela nao o atende no modo carteira)"))
+    print("caso %s (%s); chave %s" % (t["caso"], {"A": "recebeu", "B": "onda prevista, sem prometer o envio",
+                                                  "C": "sem boletim e sem parceria"}[t["caso"]],
+                                      "LIGADA" if chave else "desligada: hoje ela le docs/olivia"))
+    print("--- parceria ---\n%s" % (t["parceria"] or "(nenhuma)"))
+    print("--- boletim ---\n%s" % (t["boletim"] or "(nenhum)"))
     return 0
 
 

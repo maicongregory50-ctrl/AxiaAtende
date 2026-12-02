@@ -2,6 +2,8 @@
 
 **Situação:** APROVADO — a chamada e as três páginas do Boletim de safra nº 2 (CAM-0008), na versão aprovada pelo dono em 02/12/2026 (sem a data de 15/12; transcritas pela sessão do AxiaMarketing, a pedido dele)
 **Quem escreve:** o dono, nas peças. A sessão só transcreve o que está nas artes, literal.
+**Desde o #2169 (02/12/2026):** este arquivo só vale com a chave `olivia.textos_do_envio` DESLIGADA. Ligada, a
+OlivIA sabe o texto de cada peça aprovada na Agenda do Marketing, por envio, e este arquivo não é lido.
 
 ## Para que serve
 

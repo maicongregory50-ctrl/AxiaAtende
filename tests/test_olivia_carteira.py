@@ -379,7 +379,8 @@ def test_parceria_le_so_o_aprovado_e_o_texto_entre_as_marcas(tmp_path):
     # #2162 (01/12/2026): o texto na linha do Boletim n. 2. O anterior fica no arquivo, FORA das marcas
     assert aprovado and texto_real.startswith("A colheita deste ano foi desafiadora")
     assert "veio curta" not in texto_real and "segurar estoque" not in texto_real
-    assert texto_real.endswith("Por onde prefere começar?")
+    # #2169: o fim do texto mudou tres vezes em 02/12 (copia a mao); o teste nao prende a frase do dia
+    assert "até 15/12" not in texto_real
 
 
 def test_a_instrucao_responde_a_pergunta_da_ia_e_oferece_o_contato_uma_vez(ligada):
@@ -462,7 +463,8 @@ def test_passei_o_seu_pedido_sem_ficha_vira_a_anotacao_de_fato(ligada, imagens):
 
 def test_2162_o_boletim_da_vez_e_lido_so_aprovado_e_vai_aos_fatos(tmp_path, monkeypatch):
     aprovado, texto_real = interesse.boletim()
-    assert aprovado and "DISPONIBILIDADE POR CULTURA" in texto_real and "até 15/12" in texto_real
+    # #2169: a versao de 02/12 tirou a data (dono: "de todas as pecas, vamos remover a data de 15/12")
+    assert aprovado and "DISPONIBILIDADE POR CULTURA" in texto_real and "até 15/12" not in texto_real
     assert "veio curta" not in texto_real and "segurar estoque" not in texto_real
     bloco = O._o_boletim_da_vez()
     assert bloco.startswith("\n\nO BOLETIM DE SAFRA DA VEZ") and "Azevém: análises em andamento" in bloco
@@ -479,7 +481,9 @@ def test_2162_a_instrucao_da_carteira_tem_o_tom_o_que_oferecer_e_o_que_nao_diz(l
     with conexao(ligada) as con:
         i = O.instrucao_da_carteira(con)
     assert "14. A SAFRA, O TOM E OS LIMITES" in i and "confiança na qualidade e no planejamento" in i
-    assert "conhecer melhor a situação da safra" in i and "organizar o planejamento do próximo inverno" in i
+    # #2162 (dono, 02/12): a oferta e UMA, o relatorio das compras; "cultura a cultura" ele ja recebeu no boletim
+    assert "organizar o planejamento do próximo inverno" in i and "UMA coisa só" in i
+    assert "NÃO ofereça \"a situação cultura a cultura\"" in i and "A oferta é feita UMA vez" in i
     for frase in ("não promete reserva", "não explica como o volume limitado é dividido",
                   "não compara a nossa semente", "nunca uma ameaça de falta",
                   "não afirma análise concluída onde o boletim não diz", "não fala em safra anterior"):

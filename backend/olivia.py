@@ -2110,11 +2110,15 @@ REGRA_DA_SAFRA = (
     "segurança e sem alarme. A colheita foi difícil, e isso é contexto, não assunto: não diga que a safra veio "
     "curta, que vai faltar, que é para garantir logo, nem que a casa está segurando estoque. Não pressione a "
     "comprar.\n"
-    "14a. O QUE OFERECER a quem veio pelo boletim, ou quer falar da safra, numa frase, e deixe ele escolher: "
-    "(1) conhecer melhor a situação da safra, cultura a cultura (qualidade e disponibilidade), só com O BOLETIM "
-    "DE SAFRA DA VEZ; ou (2) organizar o planejamento do próximo inverno, a partir do que ele comprou nas "
-    "últimas safras. Na (2), se a ferramenta enviar_relatorio_de_produtos estiver na sua lista, vale a regra "
-    "13; sem ela, diga que quem cuida dele ajuda nisso e ofereça o contato (regra 5a). Havendo interesse "
+    "14a. O QUE OFERECER a quem veio pelo boletim, ou quer falar da safra: UMA coisa só, o relatório das "
+    "compras dele nas últimas safras, produto a produto, para organizar o planejamento do próximo inverno. "
+    "Se a ferramenta enviar_relatorio_de_produtos estiver na sua lista, vale a regra 13; sem ela, diga que quem "
+    "cuida dele ajuda no planejamento e ofereça o contato (regra 5a). NÃO ofereça \"a situação cultura a "
+    "cultura\": ele já a recebeu nas páginas do boletim. Se ele PERGUNTAR de uma cultura, de disponibilidade ou "
+    "de qualidade, responda só com O BOLETIM DE SAFRA DA VEZ. A oferta é feita UMA vez: se ela já está na "
+    "conversa (no texto que ele recebeu depois das imagens, ou numa fala sua) e ele só cumprimentou (\"boa "
+    "tarde\", \"tudo bom\"), responda ao cumprimento em poucas palavras e pergunte em que pode ajudar, sem "
+    "repetir a oferta nem cobrar que ele escolha. Havendo interesse "
     "concreto, anote (regra 6) e a conversa segue com quem cuida dele. Fale do benefício para o cliente: não "
     "apresente a tecnologia nem diga que é um sistema ou uma assistente digital quem faz (a regra 5 continua "
     "valendo se ele PERGUNTAR).\n"
@@ -2196,8 +2200,9 @@ def fatos_da_carteira(con, conversa, d) -> str:
     culturas do boletim e o texto da parceria. Mais o estado do que ja saiu nesta conversa."""
     i = interesse_mod.da_conversa(con, conversa["id"]) if conversa else None
     if interesse_mod.e_do_cadastro(d):
-        return _fatos_do_cadastro(d, i)
+        return _fatos_do_cadastro(d, i, con)
     atual = interesse_mod._destinatario(con, d["id"])
+    t = interesse_mod.textos(con, atual)   # #2169 (D3): o arquivo (chave desligada) ou A/B/C
     culturas = list(atual["culturas"] or [])
     imagens = interesse_mod.imagens_do(atual)
     if not imagens:
@@ -2220,19 +2225,29 @@ def fatos_da_carteira(con, conversa, d) -> str:
             interesse_mod.PAPEL_DITO.get(atual["papel"] or "", "contato"), interesse_mod.quem_atende(atual),
             (", ".join(culturas) + " (o destaque; anote qualquer cultura da linha)") if culturas
             else "o boletim não destaca culturas (anote qualquer cultura da linha)",
-            material, ficha, entrada, interesse_mod.parceria()[1] or "—", _o_boletim_da_vez()))
+            material, ficha, entrada, t["parceria"] or "—",
+            _o_boletim_da_vez(t["recebeu"], t["boletim"], prevista=t["caso"] == "B")))
 
 
-def _o_boletim_da_vez(recebeu: bool = True) -> str:
-    """#2162: o que o boletim de safra da vez diz (docs/olivia/boletim-de-safra.md), quando APROVADO. Vai nos
-    fatos, fora do cache: o dono troca o arquivo e ela passa a saber, sem restart. `recebeu`: False para o
-    cliente do cadastro (#2129), que pode nao ter recebido a publicacao -- ela sabe o conteudo e nao diz "como
-    voce viu no boletim"."""
-    aprovado, texto = interesse_mod.boletim()
-    if not (aprovado and texto):
+#: #2169 (D3, caso B): a lista da onda muda ate o disparo; ela nao promete o envio
+NAO_PROMETA = (" ESTE cliente está na lista de uma onda que ainda não saiu: não diga que ele vai receber o boletim "
+               "nem quando.")
+
+
+def _o_boletim_da_vez(recebeu: bool = True, texto: str | None = None, prevista: bool = False) -> str:
+    """#2162: o que o boletim de safra da vez diz, que vai nos fatos, fora do cache. `texto` None: o arquivo
+    docs/olivia/boletim-de-safra.md, quando APROVADO (a chave olivia.textos_do_envio desligada); senao o texto do
+    envio ou da onda prevista (#2169), e vazio = nada. `recebeu`: False para quem pode nao ter recebido a
+    publicacao -- ela sabe o conteudo e nao diz "como voce viu no boletim". `prevista`: o caso B (#2169)."""
+    if texto is None:
+        aprovado, texto = interesse_mod.boletim()
+        if not aprovado:
+            texto = ""
+    if not texto:
         return ""
     nota = ("" if recebeu else " ESTE cliente pode NÃO ter recebido essa publicação: não diga \"como você viu\" nem "
             "\"no boletim que te mandamos\"; apresente como a situação da safra.")
+    nota += NAO_PROMETA if prevista else ""
     return ("\n\nO BOLETIM DE SAFRA DA VEZ (o que a Renascer publicou aos clientes da carteira; fale de "
             "disponibilidade e de qualidade SÓ com isto, com as suas palavras, sem acrescentar cultura, número nem "
             "promessa.%s):\n" % nota + texto)
@@ -2246,10 +2261,13 @@ def _ficha_dita(d, i) -> str:
             + "; o pedido dela está registrado e entregue")
 
 
-def _fatos_do_cadastro(d, i) -> str:
+def _fatos_do_cadastro(d, i, con=None) -> str:
     """#2129 (D4): o cliente do cadastro, sem boletim. O primeiro nome do contato (ou do cadastro), o cadastro
-    (ou "nao identificado"), o setor do contato e quem cuida dele (D7). Nada de pedido, nota ou historico."""
-    cadastro = (" ".join((d["nome"] or "").split())[:120] or "—") if d["erp_codigo"] is not None \
+    (ou "nao identificado"), o setor do contato e quem cuida dele (D7). Nada de pedido, nota ou historico.
+    #2169: com `con`, a parceria e o boletim vem de interesse.textos (o arquivo, ou o caso B/C da onda prevista)."""
+    t = (interesse_mod.textos(con, d) if con is not None
+         else {"caso": "arquivo", "boletim": None, "parceria": interesse_mod.parceria()[1], "recebeu": False})
+    cadastro =(" ".join((d["nome"] or "").split())[:120] or "—") if d["erp_codigo"] is not None \
         else "não identificado (o número está em mais de um cadastro; não diga de qual)"
     if d["erp_codigo"] is not None and d.get("grupo") and d.get("unidades"):
         # #2163 (D4): quantas unidades ESTE numero cobre; nunca o tamanho do grupo nem unidade em que ele nao esta
@@ -2267,7 +2285,8 @@ def _fatos_do_cadastro(d, i) -> str:
         "- Ficha: %s\n- Como chegou: escreveu ao número da empresa\n\n"
         "TEXTO DA PARCERIA (o que a Renascer diz da safra; você não acrescenta nada):\n%s%s" % (
             primeiro_nome_de(d.get("contato_nome") or d["nome"]), cadastro, d.get("contato_setor") or "não informado",
-            cuida, _ficha_dita(d, i), interesse_mod.parceria()[1] or "—", _o_boletim_da_vez(recebeu=False)))
+            cuida, _ficha_dita(d, i), t["parceria"] or "—",
+            _o_boletim_da_vez(False, t["boletim"], prevista=t["caso"] == "B")))
 
 
 def primeiro_nome_de(nome) -> str:
