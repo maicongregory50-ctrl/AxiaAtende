@@ -170,7 +170,11 @@ autenticado são os próximos degraus, em chamados próprios.
      com a empresa"** da tela Destinos (provisório até o #2133). Nesse caso ela fala da *nossa equipe
      comercial*, sem nome de pessoa, e a ficha e o contato vão a esse destino.
    - **O que ela sabe dele:** o primeiro nome do contato (ou do cadastro), o nome do cadastro, o setor do
-     contato (comercial ou financeiro) e quem cuida dele. O número que está **em mais de um cadastro** é
+     contato (comercial ou financeiro) e quem cuida dele. O número que está **em várias unidades do mesmo
+     grupo** (a mesma raiz de CNPJ no ERP), com a chave `olivia.reconhece_grupo` ligada (#2163), é tratado
+     pelo **nome do grupo**: ela sabe por quantas unidades ele fala, e a ficha diz *"<grupo> (N unidades;
+     código …)"*, com o nome de cada unidade quando são até cinco. O número em cadastros de **grupos
+     diferentes** (pessoa e empresa, duas empresas do mesmo dono, pessoas da família no mesmo número) é
      atendido como cliente, sem dizer de qual: a ficha diz *"cadastro não identificado"* e leva o número.
    - **Quem quer vender** (o fornecedor que também é cliente vindo oferecer produto ou frete): ela não anota
      interesse; diz que a oferta fica com a empresa e oferece *Falar com a empresa*.
@@ -198,18 +202,25 @@ autenticado são os próximos degraus, em chamados próprios.
    itens 8 e 8a.
    - **Para que serve.** O cliente recebe, na própria conversa, o resumo do que comprou nas últimas safras,
      sem esperar alguém montar e mandar. Serve para abrir a conversa da safra com o número na mão.
-   - **Quem recebe.** O cliente da carteira cujo número está em **um único cadastro** de cliente. Qualquer
-     contato do cadastro serve (comercial ou financeiro).
+   - **Quem recebe.** O cliente da carteira cujo número está em **um único cadastro** de cliente e, com a
+     chave `olivia.reconhece_grupo` ligada (#2163), também o que está em **várias unidades do mesmo grupo**.
+     Qualquer contato do cadastro serve (comercial ou financeiro). **Quem decide o que cada número recebe é
+     o cadastro do ERP:** o comprador cadastrado em todas as unidades recebe o grupo; o gerente cadastrado em
+     uma unidade recebe a dele; quem está em 12 de 19 recebe as 12.
    - **O caminho comum.**
      1. Quando o assunto é compra, planejamento de safra ou o que ele comprou antes, ou ao fechar uma
         conversa em que anotou interesse, a OlivIA oferece o relatório, uma vez.
      2. O cliente aceita.
      3. Ela diz que o arquivo chega em instantes.
-     4. Em um ou dois minutos chega o PDF na conversa, com a legenda *"Relatório de produtos · <cliente>"*.
+     4. Em um ou dois minutos chega o PDF na conversa, com a legenda *"Relatório de produtos · <cliente>"*
+        (o nome do grupo, quando ele fala por várias unidades).
      5. Quem cuida do cliente recebe a ficha de novo, dizendo que o relatório foi enviado, e o ERP mostra o
         envio no Relacionamento do cliente.
-   - **O arquivo** é o PDF resumido de Produto por cliente do **grupo** do cliente (todas as unidades do
-     mesmo CNPJ), como o ERP gera em Relacionamento › Análise: com faixa, responsável, quantidades e valores.
+   - **O arquivo**, com a chave `olivia.reconhece_grupo` ligada (#2163), cobre **só as unidades em que o
+     número de quem pediu está cadastrado**: o ERP confere na hora do pedido, então contato acrescentado no
+     ERP vale para o relatório no mesmo minuto (para ela reconhecer o grupo, no dia seguinte, depois da
+     leitura das 06:00). Com a chave desligada, é o PDF do **grupo** inteiro do cliente (todas as unidades do
+     mesmo CNPJ), como o ERP gera em Relacionamento › Análise.
      O atendimento não lê nem muda o conteúdo, e **o PDF não vai à IA**. Ele passa minutos no disco e é
      apagado depois do envio (em 24 h em qualquer caso).
 9. **Corrigir a base:** edite `C:\AxiaAtende\docs\olivia\base-da-empresa.md`. Cada afirmação traz a fonte
@@ -243,17 +254,21 @@ autenticado são os próximos degraus, em chamados próprios.
 | **Frase recusada: disse que nao anota** | na conversa do boletim, ela tentou dizer que não podia anotar. O sistema anotou o que o cliente escreveu, mandou a ficha e disse a ele *"Anotei o seu pedido e passei a …"* |
 | No seu WhatsApp, **"Interesse de cliente da carteira (conversa com a OlivIA)"** | a ficha de um cliente seu que escreveu **fora do boletim** (#2129). Fora das 24 h, numa linha só, como a do boletim |
 | A ficha chegando **ao destino de "Falar com a empresa"** | o cliente não tem responsável conhecido no atendimento. Não é erro: some quando o ERP passar a mandar quem cuida dele (#2133) |
-| Na ficha, **"cadastro não identificado"** | o número está em mais de um cadastro; ela não escolheu um |
+| Na ficha, **"cadastro não identificado"** | o número está em cadastros de grupos diferentes (ou em mais de um cadastro, com a chave `olivia.reconhece_grupo` desligada); ela não escolheu um |
+| Na ficha, **"<grupo> (N unidades; código …)"** | o número está em N unidades do mesmo grupo (#2163); o código é o da menor unidade ativa. Até cinco unidades, vem o nome de cada uma |
 | Cliente do cadastro que recebeu **o menu do cliente** em vez da OlivIA | a chave `olivia.carteira_sempre` estava desligada, ou ela não conseguiu responder e o portão assumiu |
 | No seu WhatsApp, **"Interesse no boletim (conversa com a OlivIA)"** | a ficha de um cliente seu. Fora das 24 h de você ter escrito ao número da empresa, ela vem numa linha só (*"Resumo da OlivIA: Interesse no boletim: …"*), com o telefone escrito |
 | No Relacionamento do ERP, **"Quis saber mais"** sem culturas | o cliente entrou na conversa e não indicou nenhuma. Enquanto a conversa corre, a linha mostra **tocou**; o texto com o interesse chega quando a ficha sai, a conversa fecha ou passam 24 h do toque |
 | Na ficha, **"Relatório de produtos: enviado em …"** | o cliente recebeu o PDF (#2147) |
 | Na ficha, **"pedido; não enviado: sem compra no período"** | não havia compra nas safras do relatório para mostrar, e o cliente ouviu isso |
 | Na ficha, **"pedido; não enviado: o ERP não respondeu"** | depois de três tentativas o ERP não deu o PDF; o cliente ouviu que não foi possível agora. Vale mandar à mão, pela tela do ERP |
+| Na ficha, **"pedido; não enviado: o número não está no cadastro das unidades"** | o ERP não achou o número em nenhuma unidade do grupo (#2163); o cliente ouviu que não foi possível agora. Corrige-se no ERP, pondo o número como contato na ficha da unidade |
+| Relatório que chegou **com menos unidades do que o cliente esperava** | o número dele não está no cadastro das outras unidades. Corrige-se no ERP, na ficha de cada unidade; para o relatório vale na hora |
 | Na ficha, **"pedido; não enviado: a janela de 24 h do cliente fechou…"** | o PDF não ficou pronto enquanto a janela estava aberta; o cliente não ouviu nada (fora da janela só sai mensagem paga) |
 | No resumo do vigia, **"relatórios: N enviados, N sem compra, N com erro"** | os relatórios de produtos do dia (#2147); o resumo também chega quando algum deu erro |
 | **Frase recusada: relatorio sem envio** | ela tentou dizer que enviou o relatório antes de ele sair. O sistema trocou a fala por *"O relatório está sendo gerado e chega aqui em instantes."* |
-| Cliente a quem ela **não ofereceu o relatório** | o número está em mais de um cadastro, a conversa era de outro assunto, ou a chave `olivia.envia_relatorio` está desligada |
+| Cliente a quem ela **não ofereceu o relatório** | o número está em cadastros de grupos diferentes (ou em mais de um, com `olivia.reconhece_grupo` desligada), a conversa era de outro assunto, ou a chave `olivia.envia_relatorio` está desligada |
+| No `/saude`, **"olivia_grupo": "ligada"** | o número em várias unidades do mesmo grupo é reconhecido pelo grupo, e o relatório cobre as unidades do número (#2163) |
 | No resumo do vigia, **"carteira: N conversas, N com interesse, N fichas com erro"** | as conversas da carteira no dia: as do boletim (#1754) e, com a chave ligada, as do cliente do cadastro (#2129). **Ficha com erro**: quem cuida do cliente não recebeu, e a OlivIA não disse ao cliente que ele foi avisado |
 | No `/saude`, **"olivia_carteira"** | `chave` (ligada ou desligada), `parceria_aprovada` e `atende`: ela só atende a carteira com as duas. `sempre`: a chave do cliente do cadastro (#2129) |
 | **Frase recusada: promessa** | numa conversa de vaga, ela tentou dizer que anotou ou encaminhou antes de a ficha ou o currículo estar gravado; saiu no lugar a frase do que ainda falta, e contou no resumo |
@@ -286,9 +301,12 @@ autenticado são os próximos degraus, em chamados próprios.
   conhece o histórico do cliente e não substitui o representante. Quem grava o interesse e manda a ficha é
   o código, não a fala dela; a ficha sai **uma vez por conversa**. Fora do boletim (#2129), não consulta
   pedido, boleto, carga nem lote (oferece a opção do setor) e não diz de qual cadastro é o número que está
-  em mais de um.
+  em cadastros de grupos diferentes. Do grupo (#2163), não diz quantas unidades ele tem ao todo nem cita
+  unidade em que o número não está, não escolhe unidade pela conversa ("é da filial de Xaxim") e não junta
+  grupos diferentes.
 - **Com o relatório de produtos** (#2147), não lê nem explica os números (quem explica é quem cuida do
-  cliente), não manda a quem não é do cadastro nem a número ligado a mais de um cadastro, não manda duas
+  cliente), não manda a quem não é do cadastro nem a número ligado a cadastros de grupos diferentes, não
+  manda o grupo inteiro a quem está em parte das unidades (com `olivia.reconhece_grupo` ligada), não manda duas
   vezes no mesmo dia, não manda fora da janela de 24 h e não tira nem muda coluna: o arquivo é o que o ERP
   gera.
 - **Não faz pré-triagem de currículo em foto**: a Fran olha.
@@ -439,3 +457,19 @@ das telas, por isso a janela elevada). `desligar-relatorio` volta na hora, sem r
 oferta somem, e os pedidos ainda não enviados expiram com a janela. Conferir em
 `http://127.0.0.1:8008/saude`: `"olivia_relatorio"`. No ERP, tirar CRM.REL do usuário ATENDIMENTO também
 desliga: todo pedido vira *"não foi possível gerar agora"*.
+
+**O cliente de várias unidades pelo grupo** (#2163) tem a chave `olivia.reconhece_grupo`, que nasce desligada.
+Ela **só serve com o #2170 no ar no ERP** (a agenda trazendo o grupo de cada cadastro, e a porta do relatório
+aceitando o número de quem pediu) e com a agenda relida depois dele (às 06:00, ou num restart das telas). Em
+janela elevada, em produção:
+
+```
+cd C:\AxiaAtende
+$env:AXIAATENDE_AMBIENTE = 'producao'; $env:AXIAATENDE_PROCESSO = 'recepcionista'
+.\.venv\Scripts\python.exe scripts\olivia.py ligar-grupo
+```
+
+`ligar-grupo` **recusa** enquanto nenhuma linha da agenda tiver o grupo, ou se a porta do relatório não
+responder. `desligar-grupo` volta na hora, sem restart: o número de várias unidades volta a *"cadastro não
+identificado"*, e o relatório volta ao grupo inteiro para quem está em um cadastro. `mostrar` diz a chave e
+quantas linhas da agenda já trazem o grupo. Conferir em `http://127.0.0.1:8008/saude`: `"olivia_grupo"`.

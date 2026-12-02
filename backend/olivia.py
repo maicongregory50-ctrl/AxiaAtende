@@ -2251,6 +2251,9 @@ def _fatos_do_cadastro(d, i) -> str:
     (ou "nao identificado"), o setor do contato e quem cuida dele (D7). Nada de pedido, nota ou historico."""
     cadastro = (" ".join((d["nome"] or "").split())[:120] or "—") if d["erp_codigo"] is not None \
         else "não identificado (o número está em mais de um cadastro; não diga de qual)"
+    if d["erp_codigo"] is not None and d.get("grupo") and d.get("unidades"):
+        # #2163 (D4): quantas unidades ESTE numero cobre; nunca o tamanho do grupo nem unidade em que ele nao esta
+        cadastro += " (fala por %d unidades)" % len(d["unidades"])
     if d.get("canal") == "empresa":
         cuida = "o canal Falar com a empresa (%s; não há uma pessoa definida para ele)" % interesse_mod.EQUIPE_COMERCIAL
     elif (d["responsavel_whatsapp"] or "").strip():
@@ -2328,9 +2331,12 @@ def ferramentas_da_carteira(con, estado) -> list[dict]:
         # #2147 (D2, D3): so com a chave e o numero em UM cadastro de cliente; o que nao e oferecido nao e chamado
         lista.append({"name": "enviar_relatorio_de_produtos",
                       "description": "Pede ao sistema o relatório de produtos do cliente (o resumo do que ele comprou "
-                                     "nas últimas safras, por produto, do grupo dele) e o sistema manda o PDF nesta "
+                                     "nas últimas safras, por produto, %s) e o sistema manda o PDF nesta "
                                      "conversa em instantes. Use SÓ quando a pessoa aceitar a oferta ou pedir o "
-                                     "relatório. A resposta diz o que falar.",
+                                     "relatório. A resposta diz o que falar." % (
+                                         # #2163 (D5): com a chave, o ERP recorta pelas unidades do numero
+                                         "das unidades em que o número dele está cadastrado"
+                                         if interesse_mod.reconhece_grupo(con) else "do grupo dele"),
                       "input_schema": vazio})
     lista.append({"name": "encerrar", "description": "Despede-se com a frase aprovada e fecha a conversa.",
                   "input_schema": vazio})

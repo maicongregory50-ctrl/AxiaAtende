@@ -8,6 +8,7 @@ SO O PROCESSO DAS TELAS le o ERP: o recepcionista, que a internet alcanca, nunca
 segredo (config.py). SEM A CHAVE, NEM TENTA. O segredo nunca entra em mensagem, `repr` nem log.
 """
 import json
+import unicodedata
 import urllib.error
 import urllib.request
 
@@ -554,10 +555,20 @@ def token_do_relatorio(cfg) -> str:
         raise ErpIndisponivel("o ERP respondeu algo inesperado") from None
 
 
-def relatorio_de_produtos(cfg, token: str, erp_codigo: int) -> tuple[str, bytes | None]:
+class NumeroForaDoGrupo(ErpIndisponivel):
+    """#2163 (D3 do #2170): o ERP diz que o numero de quem pediu nao esta em nenhuma unidade do grupo. Recusa: nao
+    adianta pedir de novo."""
+
+
+def relatorio_de_produtos(cfg, token: str, erp_codigo: int, numero: str | None = None) -> tuple[str, bytes | None]:
     """("pdf", bytes) ou ("sem_compra", None). Qualquer outra coisa: ErpIndisponivel com o motivo.
-    O ERP responde PDF, ou JSON {"motivo": "sem_compra"} quando o grupo nao tem compra nas safras do relatorio."""
+    O ERP responde PDF, ou JSON {"motivo": "sem_compra"} quando o grupo nao tem compra nas safras do relatorio.
+    #2163 (D5): com `numero`, o ERP recorta pelas unidades do grupo em que esse numero esta cadastrado (#2170); o
+    404 que fala do numero e `NumeroForaDoGrupo`."""
     url = cfg.erp_url.rstrip("/") + "/relacionamento/agente/produto-por-cliente/%d.pdf" % int(erp_codigo)
+    digitos = "".join(c for c in (numero or "") if c.isdigit())
+    if digitos:
+        url += "?numero=" + digitos
     pedido = urllib.request.Request(url, method="GET")
     pedido.add_header("Authorization", "Bearer " + token)
     try:
@@ -565,7 +576,11 @@ def relatorio_de_produtos(cfg, token: str, erp_codigo: int) -> tuple[str, bytes 
             tipo = (r.headers.get("Content-Type") or "").lower()
             dados = r.read()
     except urllib.error.HTTPError as e:
-        if e.code == 404 and "cliente" not in _frase(e):   # a rota nao existe: o ERP sem o #2148
+        frase = _frase(e) if e.code == 404 else ""
+        sem_acento = unicodedata.normalize("NFKD", frase.lower()).encode("ascii", "ignore").decode()
+        if digitos and e.code == 404 and "numero" in sem_acento:   # #2163: o numero nao esta no grupo
+            raise NumeroForaDoGrupo("o número não está em nenhuma unidade do cadastro") from None
+        if e.code == 404 and "cliente" not in frase:   # a rota nao existe: o ERP sem o #2148
             raise ErpIndisponivel("o ERP ainda não tem a porta do relatório (#2148)") from None
         raise ErpIndisponivel(_MOTIVOS_RELATORIO.get(e.code, "o ERP respondeu %d" % e.code)) from None
     except (urllib.error.URLError, TimeoutError, OSError):

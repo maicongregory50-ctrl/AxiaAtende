@@ -35,6 +35,8 @@ from .envio import Envio, com_nove, janela_aberta, modelo_do_uso, nome_de_quem_a
 
 AJUSTE = "olivia.atende_carteira"
 AJUSTE_SEMPRE = "olivia.carteira_sempre"   # #2129
+AJUSTE_GRUPO = "olivia.reconhece_grupo"    # #2163 (D9)
+UNIDADES_NA_FICHA = 5                      # #2163 (D7): ate cinco, a ficha lista as unidades
 FOLHA_DA_EMPRESA = "carteira.empresa"      # #2129 (D7): sem responsavel conhecido, o destino de "Falar com a empresa"
 TITULO_BOLETIM = "Interesse no boletim"
 TITULO_CADASTRO = "Interesse de cliente da carteira"
@@ -121,6 +123,28 @@ def sempre(con, caminho: Path | None = None) -> bool:
     return sempre_ligado(con) and atende(con, caminho)
 
 
+def reconhece_grupo(con) -> bool:
+    """#2163 (D9): o numero em varias unidades do mesmo grupo e reconhecido pelo grupo."""
+    return motor._ajuste(con, AJUSTE_GRUPO, False) is True
+
+
+def grupo_do_numero(clientes: list) -> dict | None:
+    """#2163 (D2, D3): os cadastros de cliente de um numero (linhas da agenda), quando sao MAIS DE UM e TODOS do
+    mesmo grupo (a chave do ERP, nao vazia). O nome e o do grupo (ou, sem ele, o do menor codigo); o codigo e o
+    menor entre os ativos (NULL = o ERP nao disse: vale como ativo); as unidades, pelo codigo. None: um cadastro so,
+    grupos diferentes ou o ERP sem o grupo (#2170)."""
+    if len(clientes) < 2:
+        return None
+    grupos = {(a["grupo"] or "").strip() for a in clientes}
+    if len(grupos) != 1 or "" in grupos:
+        return None
+    ordem = sorted(clientes, key=lambda a: a["codigo"])
+    ativos = [a for a in ordem if a["ativo"] is not False] or ordem
+    nomes = [n for n in ((a["grupo_nome"] or "").strip() for a in ordem) if n]
+    return {"grupo": grupos.pop(), "nome": nomes[0] if nomes else (ordem[0]["nome"] or "").strip(),
+            "codigo": ativos[0]["codigo"], "unidades": [" ".join((a["nome"] or "").split()) for a in ordem]}
+
+
 # ── quem e ──────────────────────────────────────────────────────────────────
 
 def _destinatario(con, dest_id):
@@ -195,11 +219,15 @@ def do_cadastro(con, wa_id: str, agora: datetime):
         return None
     clientes = [a for a in todos if "cliente" in (a["papeis"] or [])]
     um = clientes[0] if len(clientes) == 1 else None
+    # #2163 (D2): com a chave, o numero em varias unidades do MESMO grupo e o grupo; grupos diferentes, como hoje
+    g = grupo_do_numero(clientes) if um is None and reconhece_grupo(con) else None
     contatos = {(a["contato_nome"] or "").strip() for a in clientes} - {""}
     setores = {(a["contato_setor"] or "").strip() for a in clientes} - {""}
     nome, whats, canal = quem_cuida(con, numero, clientes)
-    return {"id": None, "origem": "cadastro", "nome": (um["nome"] if um else "") or "",
-            "erp_codigo": um["codigo"] if um else None, "cadastros": len(clientes),
+    return {"id": None, "origem": "cadastro",
+            "nome": (um["nome"] if um else g["nome"] if g else "") or "",
+            "erp_codigo": um["codigo"] if um else g["codigo"] if g else None, "cadastros": len(clientes),
+            "grupo": g["nome"] if g else "", "unidades": g["unidades"] if g else [],
             "contato_nome": contatos.pop() if len(contatos) == 1 else "",
             "contato_setor": setores.pop() if len(setores) == 1 else "",
             "papel": None, "whatsapp": numero, "cidade": "", "uf": "",
@@ -390,8 +418,13 @@ def _culturas_ditas(d, interesse) -> str:
 def _quem(d) -> str:
     local = " · ".join(x for x in ((d["cidade"] or "").strip(), (d["uf"] or "").strip()) if x)
     nome = (d["nome"] or "").strip() or (d.get("contato_nome") or "").strip() or "sem nome"
-    if d["erp_codigo"] is None:   # #2129 (D4): o numero esta em mais de um cadastro
+    if d["erp_codigo"] is None:   # #2129 (D4): o numero esta em cadastros de grupos diferentes
         return "%s (cadastro não identificado%s)" % (nome, (", " + local) if local else "")
+    unidades = list(d.get("unidades") or []) if d.get("grupo") else []
+    if unidades:   # #2163 (D7): o numero esta em N unidades do mesmo grupo
+        lista = (" — unidades: %s" % "; ".join(unidades)) if len(unidades) <= UNIDADES_NA_FICHA else ""
+        return "%s (%d unidades; código %s%s)%s" % (nome, len(unidades), d["erp_codigo"],
+                                                    (", " + local) if local else "", lista)
     return "%s (código %s%s)" % (nome, d["erp_codigo"], (", " + local) if local else "")
 
 

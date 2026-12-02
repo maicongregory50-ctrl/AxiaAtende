@@ -19,6 +19,9 @@ DONO liga; RECUSA com `olivia.atende_carteira` desligada ou o texto da parceria 
 #2147: `ligar-relatorio|desligar-relatorio`, ela oferece o relatorio de produtos e o sistema manda o PDF (083).
 `ligar-relatorio` RECUSA se a porta do ERP (#2148) nao responder a uma chamada de conferencia, feita com a
 configuracao das TELAS (o segredo do ERP mora no .env.secrets; rodar em janela elevada). Sem restart.
+#2163: `ligar-grupo|desligar-grupo`, o numero em varias unidades do mesmo grupo e reconhecido pelo grupo e o
+relatorio cobre so as unidades do numero (084). `ligar-grupo` RECUSA enquanto a agenda nao trouxer o grupo (o ERP
+sem o #2170, ou a agenda ainda nao relida) ou a porta do relatorio nao responder. Sem restart.
 
 `ligar-vaga` RECUSA ligar enquanto algum texto de cadastro da ficha ainda tiver a marca [TEXTO DO DONO]:
 o texto provisorio da 067 nao sai para candidato nenhum.
@@ -71,11 +74,13 @@ def main() -> int:
     if acao not in ("mostrar", "ligar-vaga", "desligar-vaga", "ligar-venda", "desligar-venda",
                     "ligar-qualifica", "desligar-qualifica", "ligar-carteira", "desligar-carteira", "linha",
                     "espera-rajada", "filtro-fornecedor", "ligar-casa", "desligar-casa", "ligar-carteira-sempre",
-                    "desligar-carteira-sempre", "ligar-relatorio", "desligar-relatorio"):
+                    "desligar-carteira-sempre", "ligar-relatorio", "desligar-relatorio", "ligar-grupo",
+                    "desligar-grupo"):
         print("uso: olivia.py mostrar|ligar-vaga|desligar-vaga|ligar-venda|desligar-venda|"
               "ligar-qualifica|desligar-qualifica|ligar-carteira|desligar-carteira|linha [\"A;B;C\"]|"
               "espera-rajada [segundos]|filtro-fornecedor [ligar|desligar]|ligar-casa|desligar-casa|"
-              "ligar-carteira-sempre|desligar-carteira-sempre|ligar-relatorio|desligar-relatorio")
+              "ligar-carteira-sempre|desligar-carteira-sempre|ligar-relatorio|desligar-relatorio|"
+              "ligar-grupo|desligar-grupo")
         return 2
     cfg = config.carregar()
     if acao == "filtro-fornecedor":
@@ -180,6 +185,25 @@ def main() -> int:
                 print("RECUSADO: o ajuste %s nao existe neste banco (a migracao 083 nao foi aplicada?)"
                       % relatorio_erp.AJUSTE)
                 return 1
+        if acao in ("ligar-grupo", "desligar-grupo"):
+            # #2163 (D9): a chave nasce na 084. Ligar so com o grupo na agenda e a porta do relatorio no ar (#2170).
+            if acao == "ligar-grupo":
+                n = con.execute("SELECT count(*) AS n FROM atendimento.agenda WHERE grupo <> ''").fetchone()["n"]
+                if not n:
+                    print("RECUSADO: a agenda ainda nao traz o grupo (o ERP sem o #2170, ou a agenda nao foi relida "
+                          "depois dele)")
+                    return 1
+                motivo = erp.conferir_relatorio(_cfg_das_telas())
+                if motivo:
+                    print("RECUSADO: a porta do relatorio no ERP nao respondeu: %s" % motivo)
+                    return 1
+            n = con.execute("""UPDATE atendimento.ajustes SET valor = %s::jsonb, atualizado_em = now()
+                                WHERE chave = %s""", ("true" if acao == "ligar-grupo" else "false",
+                                                      interesse.AJUSTE_GRUPO)).rowcount
+            if n != 1:
+                print("RECUSADO: o ajuste %s nao existe neste banco (a migracao 084 nao foi aplicada?)"
+                      % interesse.AJUSTE_GRUPO)
+                return 1
         if acao in ("ligar-carteira-sempre", "desligar-carteira-sempre"):
             # #2129 (D10): a chave nasce na 082 e so vale com a carteira ligada e a parceria aprovada
             if acao == "ligar-carteira-sempre" and not interesse.ligado(con):
@@ -199,6 +223,8 @@ def main() -> int:
         ligada = olivia.conduz_vaga(con)
         sempre = interesse.sempre_ligado(con)
         relatorio = relatorio_erp.ligado(con)
+        grupo = interesse.reconhece_grupo(con)
+        com_grupo = con.execute("SELECT count(*) AS n FROM atendimento.agenda WHERE grupo <> ''").fetchone()["n"]
         venda = olivia.conduz_venda(con)
         carteira = interesse.ligado(con)
         from backend import casa as casa_mod
@@ -229,6 +255,8 @@ def main() -> int:
     print("a conversa com quem e da casa (#2052): %s" % ("LIGADA" if casa_ligada else "desligada"))
     print("o relatorio de produtos ao cliente da carteira (#2147): %s (vale so com a porta do ERP no ar)"
           % ("LIGADO" if relatorio else "desligado"))
+    print("o cliente de varias unidades pelo grupo (#2163): %s; linhas da agenda com grupo: %d (vale so com o #2170 "
+          "no ar)" % ("LIGADO" if grupo else "desligado", com_grupo))
     return 0
 
 

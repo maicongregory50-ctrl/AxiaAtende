@@ -38,10 +38,13 @@ def atualizar(cfg, buscar=erp.agenda, agora: datetime | None = None) -> dict:
             with con.cursor() as cur:
                 cur.executemany(
                     """INSERT INTO atendimento.agenda (numero, codigo, nome, papeis, contato_setor, contato_nome,
-                                                       responsavel_nome, responsavel_whatsapp, responsavel_canal)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (numero, codigo) DO NOTHING""",
+                                                       responsavel_nome, responsavel_whatsapp, responsavel_canal,
+                                                       grupo, grupo_nome, grupo_unidades, ativo)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                       ON CONFLICT (numero, codigo) DO NOTHING""",
                     [(com_nove(l["numero"]), int(l["codigo"]), l.get("nome") or "", list(l.get("papeis") or []),
-                      l.get("contato_setor") or "", l.get("contato_nome") or "", *_responsavel(l)) for l in linhas])
+                      l.get("contato_setor") or "", l.get("contato_nome") or "", *_responsavel(l), *_grupo(l))
+                     for l in linhas])
             con.execute("INSERT INTO atendimento.agenda_leitura (lida_em, linhas, erro) VALUES (%s, %s, '')",
                         (agora, len(linhas)))
     return {"linhas": len(linhas)}
@@ -53,6 +56,18 @@ def _responsavel(l: dict) -> tuple[str, str, str]:
     whats = "".join(c for c in str(l.get("responsavel_whatsapp") or "") if c.isdigit())
     return ((l.get("responsavel_nome") or "").strip(), com_nove(whats) if whats else "",
             (l.get("responsavel_canal") or "").strip())
+
+
+def _grupo(l: dict) -> tuple[str, str, int, bool | None]:
+    """#2163 (D8): o grupo do cadastro, quando o ERP mandar (#2170). A resposta de hoje nao traz as chaves: grava
+    vazio, 0 e NULL (o ERP nao disse se esta ativo; vale como ativo), e o atendimento se comporta como hoje."""
+    try:
+        unidades = max(int(l.get("grupo_unidades") or 0), 0)
+    except (TypeError, ValueError):
+        unidades = 0
+    ativo = l.get("ativo")
+    return (str(l.get("grupo") or "").strip(), " ".join(str(l.get("grupo_nome") or "").split()), unidades,
+            ativo if isinstance(ativo, bool) else None)
 
 
 def proxima_leitura(agora: datetime) -> datetime:

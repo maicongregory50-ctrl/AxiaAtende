@@ -39,7 +39,7 @@ Manual legal: não se aplica (a spec diz por quê). Conformidade com a casa: nen
    e sem a chave, do 404 do número e do boletim. — reversão: o commit.
 7. **A chave** (D9) — `scripts/olivia.py`: `ligar-grupo | desligar-grupo`; `ligar-grupo` recusa se a agenda não
    tem nenhuma linha com grupo (o ERP sem o #2170) ou se a porta do relatório não responde; a linha no estado; o
-   `/saude` (`backend/main.py`) diz `reconhece_grupo`. — verificação: teste do script e do `/saude`. —
+   `/saude` do recepcionista (`backend/recepcionista.py`) diz `olivia_grupo`. — verificação: teste do script e do `/saude`. —
    reversão: o commit.
 8. **A bateria inteira** — `AXIAATENDE_BANCO_TESTE=axiaatende_teste_2163`. — verificação: verde, ou a falha
    alheia conferida em `reference_achados_sem_chamado`. — reversão: nada.
@@ -57,8 +57,12 @@ Manual legal: não se aplica (a spec diz por quê). Conformidade com a casa: nen
 Depois do #2170 no ar (a agenda passa a trazer o grupo e a porta aceita o número), e da leitura das 06:00 do
 dia seguinte, ou de um restart das telas:
 
+Em janela elevada:
+
 ```
-cd C:\AxiaAtende; python scripts\olivia.py ligar-grupo
+cd C:\AxiaAtende
+$env:AXIAATENDE_AMBIENTE = 'producao'; $env:AXIAATENDE_PROCESSO = 'recepcionista'
+.\.venv\Scripts\python.exe scripts\olivia.py ligar-grupo
 ```
 
 Desligar, na hora: `python scripts\olivia.py desligar-grupo`.

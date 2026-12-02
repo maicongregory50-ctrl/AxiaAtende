@@ -55,29 +55,40 @@ PROMETEU = re.compile(
 FICHA_ENVIADO = "enviado em %s"
 FICHA_NAO = {"sem_compra": "pedido; não enviado: sem compra no período",
              "falhou": "pedido; não enviado: o ERP não respondeu",
-             "expirou": "pedido; não enviado: a janela de 24 h do cliente fechou antes de ficar pronto"}
+             "expirou": "pedido; não enviado: a janela de 24 h do cliente fechou antes de ficar pronto",
+             # #2163: o ERP disse que o numero nao esta em nenhuma unidade do grupo (corrige-se no cadastro do ERP)
+             "fora_do_cadastro": "pedido; não enviado: o número não está no cadastro das unidades"}
 
 
 def ligado(con) -> bool:
     return motor._ajuste(con, AJUSTE, False) is True
 
 
+def por_numero(con) -> bool:
+    """#2163 (D5, D9): com a chave do grupo, o pedido ao ERP leva o numero de quem pediu, e o ERP devolve so as
+    unidades em que ele esta cadastrado. Desligada: sem o numero, o grupo inteiro (como no #2147)."""
+    return interesse_mod.reconhece_grupo(con)
+
+
 def codigo_do_relatorio(con, d) -> int | None:
-    """D2: o codigo do cadastro do cliente da conversa. O do cadastro (sem boletim), so quando o numero esta em UM
-    cadastro de cliente da agenda; o do boletim, o codigo do envio (a ponte abaixo)."""
+    """D2: o codigo do cadastro do cliente da conversa. O do cadastro (sem boletim), quando o numero esta em UM
+    cadastro de cliente da agenda, ou (#2163, D2, com a chave) em varias unidades do MESMO grupo; o do boletim, o
+    codigo do envio (a ponte abaixo)."""
     if d is None or d.get("erp_codigo") is None:
         return None
     if d.get("id") is not None:
         # PONTE ate o #2163 e o #2170 (dono, 02/12/2026, com o Boletim 2 ja na rua): quem veio pelo boletim traz o
         # cadastro que o Marketing escolheu, e o ERP devolve o grupo dele. Vale mesmo com o numero em mais de um
         # cadastro -- 5 dos 15 do primeiro lote estavam assim, todos em todas as unidades do grupo convidado. O que
-        # a ponte NAO confere: numero que esta so em parte das unidades recebe o grupo inteiro.
+        # a ponte NAO confere: numero que esta so em parte das unidades recebe o grupo inteiro. #2163 (D10): com a
+        # chave do grupo, o pedido leva o numero e o ERP recorta pelas unidades dele DENTRO do grupo do envio -- o
+        # buraco da ponte fecha, e o numero em mais de um grupo continua recebendo o do grupo que o convidou.
         return int(d["erp_codigo"])
     numero = com_nove(d.get("whatsapp") or "")
     if numero:
-        n = con.execute("""SELECT count(DISTINCT codigo) AS n FROM atendimento.agenda
-                            WHERE numero = %s AND 'cliente' = ANY(papeis)""", (numero,)).fetchone()["n"]
-        if n > 1:
+        clientes = con.execute("""SELECT * FROM atendimento.agenda WHERE numero = %s AND 'cliente' = ANY(papeis)
+                                   ORDER BY codigo""", (numero,)).fetchall()
+        if len(clientes) > 1 and not (interesse_mod.reconhece_grupo(con) and interesse_mod.grupo_do_numero(clientes)):
             return None
     return int(d["erp_codigo"])
 
@@ -131,12 +142,14 @@ def volta(cfg, buscar=erp.relatorio_de_produtos, devolver=erp.relatorio_enviado,
     expirados = _expirar(cfg, agora)
     apagados = limpar(cfg, pasta, agora)
     with conexao(cfg) as con:
+        com_numero = por_numero(con)
         pedidos = [dict(x) for x in con.execute(
             "SELECT * FROM atendimento.relatorios_pedidos WHERE estado = 'pedido' ORDER BY id LIMIT 20").fetchall()]
         a_devolver = [dict(x) for x in con.execute(
             """SELECT * FROM atendimento.relatorios_pedidos WHERE estado = 'enviado' AND devolvido_em IS NULL
                 ORDER BY id LIMIT 20""").fetchall()]
-    conta = {"pedidos": len(pedidos), "prontos": 0, "sem_compra": 0, "falharam": 0, "devolvidos": 0,
+    conta = {"pedidos": len(pedidos), "prontos": 0, "sem_compra": 0, "falharam": 0, "fora_do_cadastro": 0,
+             "devolvidos": 0,
              "expirados": expirados, "apagados": apagados}
     if not pedidos and not a_devolver:
         return conta
@@ -150,7 +163,13 @@ def volta(cfg, buscar=erp.relatorio_de_produtos, devolver=erp.relatorio_enviado,
         return {**conta, "erro": str(e)}
     for p in pedidos:
         try:
-            tipo, dados = buscar(cfg, tk, p["erp_codigo"])
+            tipo, dados = buscar(cfg, tk, p["erp_codigo"], **({"numero": p["numero"]} if com_numero else {}))
+        except erp.NumeroForaDoGrupo as e:   # #2163: recusa; nao se tenta de novo
+            with conexao(cfg) as con:
+                con.execute("""UPDATE atendimento.relatorios_pedidos SET estado = 'fora_do_cadastro', erro = %s
+                                WHERE id = %s AND estado = 'pedido'""", (str(e)[:300], p["id"]))
+            conta["fora_do_cadastro"] += 1
+            continue
         except erp.ErpIndisponivel as e:
             print("relatorio: pedido %s: %s" % (p["id"], e), flush=True)
             conta["falharam"] += _tentou(cfg, p, str(e), agora)
@@ -270,7 +289,8 @@ def mandar(con, saida, agora: datetime | None = None) -> int:
             con.execute("""UPDATE atendimento.relatorios_pedidos SET estado = 'falhou', erro = %s WHERE id = %s""",
                         (("Não saiu: %s" % (str(falha)[:250] or type(falha).__name__)), p["id"]))
     for p in con.execute("""SELECT * FROM atendimento.relatorios_pedidos
-                             WHERE estado IN ('sem_compra', 'falhou', 'expirou') AND dito_em IS NULL
+                             WHERE estado IN ('sem_compra', 'falhou', 'expirou', 'fora_do_cadastro')
+                               AND dito_em IS NULL
                              ORDER BY id LIMIT 10""").fetchall():
         con.execute("UPDATE atendimento.relatorios_pedidos SET dito_em = %s WHERE id = %s", (agora, p["id"]))
         avisado = _na_ficha(con, saida, p, FICHA_NAO[p["estado"]], agora)
@@ -320,7 +340,8 @@ def _na_ficha(con, saida, p, texto: str, agora: datetime) -> bool:
 def do_dia(con, desde: datetime) -> dict:
     r = con.execute("""SELECT count(*) FILTER (WHERE estado = 'enviado') AS enviados,
                               count(*) FILTER (WHERE estado = 'sem_compra') AS sem_compra,
-                              count(*) FILTER (WHERE estado IN ('falhou', 'expirou')) AS com_erro
+                              count(*) FILTER (WHERE estado IN ('falhou', 'expirou', 'fora_do_cadastro'))
+                                  AS com_erro
                          FROM atendimento.relatorios_pedidos WHERE pedido_em > %s""", (desde,)).fetchone()
     return {k: r[k] for k in ("enviados", "sem_compra", "com_erro")}
 

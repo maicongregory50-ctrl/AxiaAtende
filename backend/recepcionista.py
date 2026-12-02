@@ -359,6 +359,7 @@ def criar_app(cfg: config.Config | None = None, saida=None, ia=None, envio=None,
                 cooperante_ligada = cooperante.ligado(con)
                 from . import relatorio_erp   # #2147: a OlivIA oferece o relatorio de produtos (ajuste olivia.envia_relatorio)
                 relatorio_ligado = relatorio_erp.ligado(con)
+                grupo_ligado = interesse.reconhece_grupo(con)   # #2163 (D9): ajuste `olivia.reconhece_grupo`
         except Exception as erro:  # noqa: BLE001
             return JSONResponse({"de_pe": False, "ambiente": cfg.ambiente, "erro": type(erro).__name__},
                                 status_code=503)
@@ -377,6 +378,8 @@ def criar_app(cfg: config.Config | None = None, saida=None, ia=None, envio=None,
                 "olivia_carteira": carteira,
                 # #2147: o relatorio de produtos ao cliente da carteira (ajuste `olivia.envia_relatorio`)
                 "olivia_relatorio": "ligada" if relatorio_ligado else "desligada",
+                # #2163: o numero em varias unidades do mesmo grupo e reconhecido pelo grupo (ajuste `olivia.reconhece_grupo`)
+                "olivia_grupo": "ligada" if grupo_ligado else "desligada",
                 # #1664: a resposta padrao ao cooperante (ajuste `cooperante.resposta_padrao`, scripts/cooperante.py)
                 "cooperante_resposta": "ligada" if cooperante_ligada else "desligada",
                 "pendentes": r["pendentes"], "ultimo_aviso": r["ultimo"].isoformat() if r["ultimo"] else None,
