@@ -2,7 +2,7 @@
 
 **Data:** 2026-12-02
 **Chamado:** #2163 — a metade do AxiaAtende; a do ERP é o #2170, com spec própria no AxiaGestão
-**Status:** PROPOSTO
+**Status:** APROVADO (dono, 02/12/2026)
 
 ## Contexto
 
@@ -183,4 +183,4 @@ Para quem cuida: a chave `olivia.reconhece_grupo`, e que ela só serve com o #21
 
 ## Próximo passo
 
-Aprovação do dono; depois `/writing-plans` em sessão própria, e a execução em outra.
+Aprovada pelo dono em 02/12/2026; plano e execução na mesma sessão, a pedido dele.
