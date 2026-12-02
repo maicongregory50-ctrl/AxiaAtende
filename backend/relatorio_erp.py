@@ -63,10 +63,16 @@ def ligado(con) -> bool:
 
 
 def codigo_do_relatorio(con, d) -> int | None:
-    """D2: o codigo do cadastro do cliente da conversa, so quando o numero esta em UM cadastro de cliente da agenda
-    (o do boletim traz o codigo do envio, e o numero pode estar em outro cadastro: confere tambem)."""
+    """D2: o codigo do cadastro do cliente da conversa. O do cadastro (sem boletim), so quando o numero esta em UM
+    cadastro de cliente da agenda; o do boletim, o codigo do envio (a ponte abaixo)."""
     if d is None or d.get("erp_codigo") is None:
         return None
+    if d.get("id") is not None:
+        # PONTE ate o #2163 e o #2170 (dono, 02/12/2026, com o Boletim 2 ja na rua): quem veio pelo boletim traz o
+        # cadastro que o Marketing escolheu, e o ERP devolve o grupo dele. Vale mesmo com o numero em mais de um
+        # cadastro -- 5 dos 15 do primeiro lote estavam assim, todos em todas as unidades do grupo convidado. O que
+        # a ponte NAO confere: numero que esta so em parte das unidades recebe o grupo inteiro.
+        return int(d["erp_codigo"])
     numero = com_nove(d.get("whatsapp") or "")
     if numero:
         n = con.execute("""SELECT count(DISTINCT codigo) AS n FROM atendimento.agenda

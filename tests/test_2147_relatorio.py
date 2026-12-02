@@ -182,6 +182,18 @@ def test_numero_em_dois_cadastros_ou_chave_desligada_a_ferramenta_nao_existe(com
 
 # ── passo 4: a instrucao e a trava ──────────────────────────────────────────
 
+def test_quem_veio_pelo_boletim_recebe_mesmo_com_o_numero_em_dois_cadastros(com_relatorio):
+    """A ponte de 02/12/2026 (ate o #2163): o do boletim traz o cadastro do envio; o do cadastro continua barrado."""
+    na_agenda(com_relatorio, "5549911112222", codigo=1, nome="UM")
+    na_agenda(com_relatorio, "5549911112222", codigo=2, nome="DOIS")
+    with conexao(com_relatorio) as con:
+        do_boletim = {"id": 7, "erp_codigo": 2, "whatsapp": "5549911112222"}
+        do_cadastro = {"id": None, "erp_codigo": 2, "whatsapp": "5549911112222"}
+        assert relatorio_erp.codigo_do_relatorio(con, do_boletim) == 2
+        assert relatorio_erp.codigo_do_relatorio(con, do_cadastro) is None
+        assert relatorio_erp.codigo_do_relatorio(con, {"id": 7, "erp_codigo": None, "whatsapp": "5549911112222"}) is None
+
+
 def test_a_regra_do_relatorio_so_com_a_chave(sempre):
     with conexao(sempre) as con:
         assert "RELATÓRIO DE PRODUTOS" not in O.instrucao_da_carteira(con)
