@@ -528,7 +528,9 @@ def test_resposta_automatica_a_pergunta_das_4h30_nao_e_respondida(ligado):
 
 
 @pytest.mark.parametrize("corpo", ["Copermap Compras Como posso lhe ajudar?", "Olá! Em que podemos ajudar?",
-                                   "Bem-vindo à Agro X. Como posso te ajudar?"])
+                                   "Bem-vindo à Agro X. Como posso te ajudar?",
+                                   # a Agro Simil, 03/12/2026
+                                   "‎Juciane Perotti 🌺 agradece seu contato. Retornarei assim que possível. Grata."])
 def test_1204_a_saudacao_do_whatsapp_business_depois_do_nosso_envio_nao_e_respondida(ligado, corpo):
     """A COPERMAP, 28/10: a saudacao automatica deles respondeu ao nosso envio e levou o menu."""
     s = SaidaFalsa()

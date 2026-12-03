@@ -1078,6 +1078,12 @@ AUTOMATICA = ("mensagem automatica", "resposta automatica", "nao estou disponive
               "agradeco sua mensagem", "agradecemos sua mensagem", "agradecemos o contato", "agradecemos seu contato",
               "obrigado por entrar em contato", "obrigada por entrar em contato", "obrigado pelo contato",
               "obrigada pelo contato",
+              # 03/12/2026, a Agro Simil: "Juciane Perotti agradece seu contato. Retornarei assim que possível."
+              # ("assim que possivel" sozinho continua de fora; com o verbo de quem promete retorno, e ausencia)
+              "agradece seu contato", "agradece o seu contato", "agradece o contato", "agradece sua mensagem",
+              "agradece a sua mensagem", "retornarei assim que possivel", "retornaremos assim que possivel",
+              "responderei assim que possivel", "responderemos assim que possivel", "retorno assim que possivel",
+              "respondo assim que possivel", "no momento nao posso responder", "no momento nao podemos responder",
               # #1204: a SAUDACAO do WhatsApp Business ("Copermap Compras Como posso lhe ajudar?", 28/10),
               # que responde ao nosso envio -- e quem pede algo a nos nao pergunta como pode nos ajudar
               "como posso ajudar", "como posso lhe ajudar", "como posso te ajudar", "como posso ajuda-lo",
@@ -1096,6 +1102,14 @@ FECHA = {"ta bom", "ta bem", "ta otimo", "ta certo", "esta bom", "esta bem", "tu
 #: depois do nosso "Por nada" (ou da despedida), a segunda cortesia em seguida fica sem resposta: sao duas pessoas
 #: se despedindo, e responder de novo e o vaivem que o Alex e o Flavio viram (02 e 03/12/2026)
 SEM_SEGUNDO_POR_NADA = timedelta(minutes=30)
+
+
+def _enderecos(pessoa: Pessoa) -> list[str]:
+    """Os enderecos sob os quais uma mensagem NOSSA a esta pessoa pode estar gravada: o numero como a Meta o manda
+    (sem o 9), o mesmo com o 9 (como o envio do Marketing o grava) e o BSUID. Ate 03/12/2026 a procura era so pelo
+    numero da Meta, e a resposta automatica a um CONVITE nunca achava o convite: a Copermap (02/12) e a Agro Simil
+    (03/12) responderam com a ausencia automatica e receberam as paginas do boletim e a oferta do relatorio."""
+    return sorted({x for x in (pessoa.wa_id, pessoa.bsuid, com_nove(pessoa.wa_id or "")) if x})
 
 
 def e_automatica(texto: str) -> bool:
@@ -1120,7 +1134,7 @@ def depois_do_atendimento(con, saida: Saida, pessoa: Pessoa, texto: str, agora: 
     desde = agora - DEPOIS_DO_ATENDIMENTO
     if e_automatica(texto):
         if con.execute("SELECT 1 FROM atendimento.enviadas WHERE para = ANY(%s) AND enviada_em > %s LIMIT 1",
-                       ([x for x in (pessoa.wa_id, pessoa.bsuid) if x], desde)).fetchone():
+                       (_enderecos(pessoa), desde)).fetchone():
             print("motor: resposta automatica de %s: sem resposta" % pessoa.para, flush=True)
             return True
         return False
@@ -1136,7 +1150,7 @@ def depois_do_atendimento(con, saida: Saida, pessoa: Pessoa, texto: str, agora: 
     if con.execute("""SELECT 1 FROM atendimento.enviadas
                        WHERE para = ANY(%s) AND enviada_em > %s
                          AND (resumo LIKE 'por nada:%%' OR resumo LIKE 'olivia: ferramenta encerrar%%') LIMIT 1""",
-                   ([x for x in (pessoa.wa_id, pessoa.bsuid, pessoa.para) if x], agora - SEM_SEGUNDO_POR_NADA)).fetchone():
+                   (_enderecos(pessoa), agora - SEM_SEGUNDO_POR_NADA)).fetchone():
         print("motor: segunda cortesia de %s depois da despedida: sem resposta" % pessoa.para, flush=True)
         return True
     w = saida.texto(pessoa.para, _ajuste(con, "agradecimento", POR_NADA))

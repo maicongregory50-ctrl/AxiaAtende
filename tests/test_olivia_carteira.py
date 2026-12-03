@@ -198,6 +198,24 @@ def test_texto_em_7_dias_vai_a_ela_no_modo_carteira(ligada, imagens):
     assert ler(ligada, "SELECT entrada FROM atendimento.interesses")[0]["entrada"] == "texto"
 
 
+@pytest.mark.parametrize("corpo", ["Copermap Compras Como posso lhe ajudar?",
+                                   "Juciane Perotti 🌺 agradece seu contato. Retornarei assim que possível. Grata."])
+def test_a_resposta_automatica_ao_convite_nao_e_respondida_nem_vira_voltou(ligada, imagens, corpo):
+    """Copermap (02/12/2026) e Agro Simil (03/12): a ausencia automatica do cliente respondeu ao CONVITE e recebeu as
+    paginas e a oferta do relatorio. A Meta manda o numero SEM o 9 e o convite e gravado COM o 9: a procura do
+    "mandamos algo nas ultimas 24 h" nao achava o convite."""
+    s, env, numero = mandar(ligada, imagens)
+    sem_nove = numero[:4] + numero[5:]
+    assert len(numero) == 13 and len(sem_nove) == 12
+    n = len(s.enviadas)
+    ia = IAFalsa()
+    ia.conversa = [{"texto": "Oi!"}]
+    escrever(ligada, s, env, sem_nove, corpo, ia, agora=QUINTA_10H + timedelta(minutes=1))
+    assert len(s.enviadas) == n and not getattr(ia, "chamadas", [])
+    assert ler(ligada, "SELECT count(*) AS n FROM atendimento.conversas")[0]["n"] == 0
+    assert destinatarios(ligada)[1]["resposta"] is None
+
+
 @pytest.mark.parametrize("quando,chave", [(timedelta(days=8), True), (timedelta(days=1), False)])
 def test_fora_dos_7_dias_ou_com_a_chave_desligada_e_o_portao(base, imagens, quando, chave):
     if chave:
