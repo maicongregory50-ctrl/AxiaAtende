@@ -194,6 +194,21 @@ def test_quem_veio_pelo_boletim_recebe_mesmo_com_o_numero_em_dois_cadastros(com_
         assert relatorio_erp.codigo_do_relatorio(con, {"id": 7, "erp_codigo": None, "whatsapp": "5549911112222"}) is None
 
 
+def test_quem_escreve_em_resposta_ao_boletim_tem_a_ferramenta_do_relatorio(com_relatorio, imagens):
+    """Vigia do Boletim 2 (03/12/2026, Copermap e Verdes Campos): o cliente que ESCREVE em vez de tocar ouviu a
+    oferta do contato, e nao a do relatorio. A ferramenta tem de estar na lista dele tambem."""
+    from tests.test_olivia_carteira import QUINTA_10H, mandar
+    s, env, numero = mandar(com_relatorio, imagens)
+    ia = IAFalsa()
+    ia.conversa = [{"ferramentas": [("mandar_material", {})]}, {"texto": "Oi! Mandei as páginas."}]
+    escrever(com_relatorio, s, env, numero, "Oi", ia, agora=QUINTA_10H + timedelta(hours=7))
+    assert "enviar_relatorio_de_produtos" in ia.chamadas[0]["ferramentas"]
+    assert "13. RELATÓRIO DE PRODUTOS" in ia.chamadas[0]["sistema"]
+    assert "RELATÓRIO VEM ANTES DO CONTATO" in ia.chamadas[0]["sistema"]
+    volta = ia.chamadas[1]["mensagens"][-1]["content"][0]["content"]   # o que a ferramenta mandou dizer
+    assert "ofereça o RELATÓRIO" in volta and "NÃO ofereça o contato" in volta
+
+
 def test_a_regra_do_relatorio_so_com_a_chave(sempre):
     with conexao(sempre) as con:
         assert "RELATÓRIO DE PRODUTOS" not in O.instrucao_da_carteira(con)

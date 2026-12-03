@@ -2112,7 +2112,9 @@ REGRA_DA_SAFRA = (
     "comprar.\n"
     "14a. O QUE OFERECER a quem veio pelo boletim, ou quer falar da safra: UMA coisa só, o relatório das "
     "compras dele nas últimas safras, produto a produto, para organizar o planejamento do próximo inverno. "
-    "Se a ferramenta enviar_relatorio_de_produtos estiver na sua lista, vale a regra 13; sem ela, diga que quem "
+    "Se a ferramenta enviar_relatorio_de_produtos estiver na sua lista, vale a regra 13, e o RELATÓRIO VEM ANTES "
+    "DO CONTATO: não ofereça o contato de quem cuida dele (regra 5a) na mesma mensagem nem antes de ele responder "
+    "à oferta do relatório, a não ser que ele peça uma pessoa. Só SEM a ferramenta na lista: diga que quem "
     "cuida dele ajuda no planejamento e ofereça o contato (regra 5a). NÃO ofereça \"a situação cultura a "
     "cultura\": ele já a recebeu nas páginas do boletim. Se ele PERGUNTAR de uma cultura, de disponibilidade ou "
     "de qualidade, responda só com O BOLETIM DE SAFRA DA VEZ. A oferta é feita UMA vez: se ela já está na "
@@ -2371,6 +2373,14 @@ def _executar_da_carteira(con, saida, estado, nome: str, entrada: dict, agora: d
         n = interesse_mod.mandar_material(con, saida, d, c["id"], agora)
         if n:
             estado["falou"] = True
+            from . import relatorio_erp
+            if relatorio_erp.ligado(con) and relatorio_erp.codigo_do_relatorio(con, d) is not None:
+                # vigia do Boletim 2 (03/12/2026, Copermap e Verdes Campos): quem ESCREVEU em vez de tocar recebeu as
+                # paginas e ouviu a oferta do contato de quem cuida dele; a do relatorio, que o toque recebe, nao veio
+                return ("%d imagem(ns) do material completo foram mandadas agora. Na sua frase, diga que mandou as "
+                        "páginas do boletim e ofereça o RELATÓRIO das compras dele nas últimas safras, produto a "
+                        "produto, para planejar o próximo inverno (regra 14a). NÃO ofereça o contato de quem cuida "
+                        "dele nesta mensagem." % n)
             return "%d imagem(ns) do material completo foram mandadas agora." % n
         return "O material não pôde ser mandado agora. Diga que ele chega em seguida, sem insistir."
     if nome == "oferecer_opcao_da_carteira":
