@@ -45,7 +45,8 @@ campanha. Quem cuida do atendimento abre as guias **Equipes** (os avisos à equi
 
 1. Abra **Envios**. A guia **Clientes** mostra a fila inteira dos últimos 180 dias, a rajada mais recente
    primeiro. A tela lembra a última guia que você abriu.
-2. Escolha a **campanha** no primeiro filtro (por exemplo, **CAM-0008**).
+2. Escolha a **campanha** no primeiro filtro (por exemplo, **CAM-0008**). A lista mostra o código com o nome
+   ("CAM-0009 · Bom te ver de novo / Relacionamento permanente."): não precisa ir ao Marketing.
 3. Escolha a **faixa** e a **situação** (por exemplo: CAM-0008, A−, na fila) para ver quem falta receber.
    Cada opção mostra entre parênteses quantas linhas há com os outros filtros que você já escolheu.
 4. Troque a situação para **entregue** ou **lido** para ver quem já recebeu, ou **voltou** para ver quem
