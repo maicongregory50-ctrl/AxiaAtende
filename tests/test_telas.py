@@ -120,6 +120,12 @@ def test_um_contato_por_numero_com_a_ultima_mensagem_em_qualquer_sentido(ligado,
     with conexao(ligado) as con:
         con.execute("UPDATE atendimento.eventos_meta SET processado_em = now() WHERE processado_em IS NULL")
     assert "5511933157031" not in [l["pessoa"] for l in tela.get("/api/recepcao", params={"dias": 7}).json()["linhas"]]
+    # #2284 (D1, dono, 03/12): quem SO recebeu mensagem nossa (nao tocou, nao escreveu) nao e da Recepcao
+    with conexao(ligado) as con:
+        con.execute("""INSERT INTO atendimento.enviadas (wamid, para, tipo, resumo)
+                       VALUES ('wamid.so_nossa', '554999880001', 'texto', 'envio sem volta')""")
+    so_nossa = [_sem_nove(l["pessoa"]) for l in tela.get("/api/recepcao", params={"dias": 7}).json()["linhas"]]
+    assert "554999880001" not in so_nossa and so_nossa.count("554999570001") == 1
 
 
 def test_envios_lista_detalhe_e_religar(ligado, tela, tmp_path):

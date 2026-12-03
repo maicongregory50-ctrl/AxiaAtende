@@ -61,7 +61,7 @@ const ESTADO = {
   curriculo: ['currículo recebido', 'v'], sem_curriculo: ['sem currículo', ''],   // #1098, o Trabalhe conosco
   imagem: ['imagem recebida', 'v'], logo: ['logo recebida', 'v'],                  // #1097, a equipe pelo Foto do campo
   equipe: ['equipe', ''],                                                          // #1249, quem e da casa falou
-  contato: ['só mensagem, sem atendimento', ''],                                   // #1249, numero sem atendimento no periodo
+  contato: ['mandou mensagem, sem atendimento', ''],                               // #1249/#2284: escreveu ou tocou, sem virar atendimento
 }
 
 // a nota da pesquisa, em tres botoes (#969, 11/10/2026): o Ruim tambem avisa o gestor
@@ -148,8 +148,9 @@ export default function Recepcao() {
   return (
     <section className="atende">
       <h1>Recepção</h1>
-      <p className="sub">Um contato por número: quem falou com o 49 3664 0121 ou recebeu mensagem dele, pela última
-        mensagem em qualquer sentido, com o último atendimento e o que ficou pendente. O clique abre o histórico
+      <p className="sub">Um contato por número: quem falou com o 49 3664 0121 (chamou, respondeu ou tocou num botão),
+        pela última mensagem em qualquer sentido, com o último atendimento e o que ficou pendente. Quem só
+        recebeu mensagem nossa não aparece aqui: está na tela de Envios. O clique abre o histórico
         inteiro da pessoa, atualizando sozinho enquanto a janela está aberta.</p>
       <div className="filtros">
         <select value={dias} onChange={(e) => setDias(Number(e.target.value))}>

@@ -12,6 +12,11 @@ assunto e manda o cartão de contato de quem resolve. Esta tela mostra o que aco
 pessoa: se chegou ao link, se parou no meio e, quatro horas e meia depois, se disse que foi atendida.
 É onde você vê se alguém ficou sem resposta e em que ponto as pessoas desistem.
 
+**Quem aparece (#2284, 03/12/2026): só quem falou com a gente** — chamou por conta própria, respondeu
+um envio (um "bom dia", um toque em "Quero saber mais") ou tocou num botão. Quem só **recebeu** uma
+mensagem nossa e não fez nada não aparece aqui: o lugar dele é a tela **Envios**. A linha começa na
+volta da pessoa.
+
 Quando quem chamou já está no **cadastro do ERP**, a tela mostra quem é: o nome, o código, o papel
 (cliente, fornecedor, produtor, representante, equipe) e por qual contato do cadastro o número foi
 achado.
@@ -95,6 +100,10 @@ Você, no computador, quando quiser acompanhar o atendimento — por exemplo, um
 | **Fotos do campo (equipe)** | quantas fotos e vídeos colaboradores e representantes do cadastro mandaram pelo **canal de campo** no período, e quantas já estão no catálogo do marketing (#970). Não são conversas: a OlivIA responde "Recebi", lê a frase e pergunta só o que faltou para classificar (o que mostra, o produto, a fase, a data; no máximo três perguntas), e o marketing busca para a Caixa. O cartão só aparece quando houve alguma; o canal se liga na tela **Destinos** |
 
 ## 5. O que a tela NÃO faz
+
+- **Não mostra quem só recebeu mensagem nossa** (#2284): o envio que não teve volta está na tela
+  **Envios**. Aqui, "mandou mensagem, sem atendimento" é quem escreveu ou tocou e não chegou a virar
+  atendimento.
 
 - **Não mostra a conversa** da pessoa com o atendente: ela acontece no WhatsApp de quem recebeu o link.
   A conversa dela com a **OlivIA** aparece na janela (*Ler a conversa*, abaixo).

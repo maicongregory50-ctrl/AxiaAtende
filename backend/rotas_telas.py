@@ -189,7 +189,10 @@ def _contatos(con, desde, conversas) -> list[dict]:
         l = x["conversa"]
         # dono, 04/11/2026: "vamos remover o robo, se for a unica movimentacao". O numero de quem so mandou
         # mensagem sem tipo (ou reacao) e nao teve atendimento nao e contato: e maquina batendo na porta.
-        if l is None and x["recebidas"] and x["uteis"] == 0:
+        # #2284 (D1; dono, 03/12/2026): "na recepcao o registro comeca na volta". Sem atendimento e sem
+        # nenhuma mensagem util DELE no periodo (toque, texto, foto), o numero so recebeu o que mandamos:
+        # nao abriu a janela de 24 h, nao houve interacao. O lugar dele e a tela de Envios.
+        if l is None and x["uteis"] == 0:
             continue
         quando = max(q for q in (x["recebida"], x["enviada"], l["ultimo_toque_em"] if l else None,
                                  l["iniciada_em"] if l else None) if q is not None)
