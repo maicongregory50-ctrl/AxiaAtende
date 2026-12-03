@@ -36,36 +36,47 @@ a OlivIA, na ordem — ver *Ler a conversa* no fim deste manual (#1205, 30/10/20
 
 ## 2. Quem usa e quando
 
-Você, no computador, quando quiser acompanhar o atendimento — por exemplo, uma vez por dia.
+Você, durante o dia, para acompanhar o atendimento e a OlivIA; e depois de um envio do Marketing, para
+ver o que aconteceu com quem voltou (#2284, 03/12/2026).
 
 ## 3. O caminho comum
 
-1. Abra **Recepção**.
-2. Escolha o período (hoje e ontem, 7 ou 30 dias) e, se quiser, o motivo (Comercial, Fretes…) e a
-   situação.
-3. Para ver só quem já é da casa, escolha **"Só quem está no cadastro"** no último filtro; para ver
-   os contatos novos (os leads), **"Só quem não está"**.
-4. Leia os cartões.
-5. Na lista, olhe primeiro as linhas **"parou no meio"** e **"Não · você foi avisado"**.
-6. Para chamar alguém de volta, clique na coluna **Quem**: no botão **Conversar no WhatsApp** (quando
-   a pessoa está no nosso cadastro) ou no **próprio número** (quando não está). Abre uma aba nova com
-   a conversa dela no seu WhatsApp Web — **a primeira mensagem é você que escreve**, o sistema não
-   manda nada. Depois volte para a aba da Recepção, que continua como estava.
-7. Para **ler** a conversa de alguém, clique em qualquer lugar da linha **menos** a coluna **Quem**.
-   Abre a janela com a conversa; feche no **✕** ou com **Esc**.
+1. Abra **Recepção**: os últimos 7 dias, a conversa mais recente em cima, todos os filtros em "Todo".
+2. Olhe a coluna **Atenção**, ou toque no cartão **Pedem atenção** (ele liga o filtro; tocar de novo
+   desliga).
+3. Clique na linha para **ler** a conversa inteira (em qualquer lugar **menos** a coluna **Quem**).
+   Feche no **✕** ou com **Esc**.
+4. Para falar com a pessoa, clique em **Conversar no WhatsApp** (quem está no cadastro) ou no **próprio
+   número** (quem não está), na coluna **Quem**. Abre uma aba com a conversa dela no seu WhatsApp Web —
+   **a primeira mensagem é você que escreve**, o sistema não manda nada.
+5. Para achar alguém, digite o nome da pessoa, da empresa ou o código na busca.
+6. Os filtros (tipo de pessoa, assunto, quem atendeu, como terminou, atenção, faixa) somam: cada opção
+   mostra entre parênteses quantas linhas ficam com ela, já contando os outros filtros.
 
 ## 4. O que significa cada sinal
 
+**Uma linha por pessoa** (por número): o **último** atendimento dela no período; "3 atendimentos" embaixo
+da hora diz quantos ela teve. Duas pessoas da mesma empresa são duas linhas.
+
 | Sinal | Quer dizer |
 |---|---|
-| **Chegaram** | quantas conversas começaram no período |
-| **Receberam o link** | chegaram ao fim do menu e receberam o WhatsApp de quem atende |
-| **Pararam no meio** | começaram a escolher e ficaram 30 minutos sem tocar em nada, sem chegar ao link. A conversa do **Trabalhe conosco** não entra aqui: ela termina como *currículo recebido* ou *sem currículo* (#1098). A da equipe que tocou **📸 Foto do campo** e mandou a foto ou a logo também não: termina como *imagem recebida* ou *logo recebida* (#1097) |
-| **Disseram que foram atendidos / que não** | a resposta à pergunta "recebeu o atendimento?". Ela vai **uma vez por dia** para cada pessoa, 4h30 depois da **última** mensagem dela, e só em horário comercial (segunda a sábado, das 8h às 11h e das 14h às 17h: fora disso, espera a próxima faixa). Logo depois do "Sim" vem a nota, em três botões na própria mensagem (Bom, Normal, Ruim); se no mesmo dia ela foi mandada a mais de um atendente, a resposta vale para todas as conversas do dia (e cada uma conta no cartão) |
-| **IA acertou / errou** | quem escreveu em vez de tocar recebeu a proposta da IA ("Entendi que você quer… É isso?"): **Sim** é acerto, **Ver todas as opções** é erro. Com a OlivIA ligada (#1520), quem é de fora **conversa** com ela em vez de receber só essa proposta; o "Sim" dos botões que ela oferece conta igual |
-| **OlivIA falou** (cartão, etiqueta e filtro) | a OlivIA conversou com texto próprio com essa pessoa de fora (#1520, manual `olivia.md`) |
-| **OlivIA · sem saída** (cartão, etiqueta vermelha e filtro) | o vigia das 23:40 viu que a conversa dela não terminou em currículo, opção do menu escolhida ou despedida. É a lista para ler e ajustar a base ou as instruções |
-| **Do nosso cadastro** | quantos dos que chegaram no período estão no cadastro do ERP |
+| Cartão **Pessoas atendidas** | quantas linhas (com o filtro de agora) tiveram atendimento, pelo menu ou pela OlivIA |
+| Cartão **Atendidas pela OlivIA** | dessas, em quantas a OlivIA conversou |
+| Cartão **Terminaram bem** | receberam o contato de alguém, ficha ou relatório, currículo, imagem, ou encerraram, e não têm nenhum sinal de atenção. **Não** quer dizer que a pessoa ficou satisfeita |
+| Cartão **Pedem atenção** | quantas têm pelo menos um sinal vermelho ou laranja (o "parou no meio" cinza não conta) |
+| **Assunto** | vaga, carteira, compra, fornecedor, frete, campo (a foto ou a logo da equipe) ou outro. **"carteira · CAM-0008"**: a pessoa voltou desse envio. Passe o mouse para ver o caminho que ela tocou no menu |
+| **Quem atendeu** | **Menu** ou **OlivIA**; **"OlivIA → Benedito"** quando ela passou o contato ou a ficha a alguém. **"—"**: não houve atendimento (a equipe que mandou foto, ou quem escreveu e não virou conversa) |
+| **Como terminou** | recebeu o contato de <pessoa>; ficha enviada a <pessoa>; relatório enviado; currículo recebido; sem currículo; imagem ou logo recebida; encerrou; parou no meio; **em andamento** (a última mensagem tem menos de 30 minutos: ainda não há desfecho). Ao lado, a resposta da pesquisa quando houver: Sim, Não, Bom, Normal, Ruim |
+| Atenção: **OlivIA sem saída** (vermelho) | ela conversou e a pessoa ficou sem contato, sem ficha e sem resposta final. Aparece **na hora**, depois de 30 minutos parada, sem esperar o resumo das 23:40 — a conta é a mesma do resumo. Vale ler a conversa |
+| Atenção: **fala recusada** | a OlivIA ia dizer algo que não pode, e o sistema trocou a frase |
+| Atenção: **algo não saiu** | uma mensagem, uma ficha ou um relatório nosso não chegou |
+| Atenção: **não foi atendido** | a pessoa respondeu Não à pesquisa, ou avaliou Ruim (você já recebeu o aviso no WhatsApp) |
+| Atenção: **voltou e parou** (laranja) | cliente da carteira que respondeu a um envio e não continuou, sem ficha e sem relatório. É a hora de ligar |
+| Atenção: **parou no meio** (cinza) | entrou no menu e não escolheu até o fim. A maioria é desistência |
+| **Sem selo** na Atenção | terminou bem ou ainda está em andamento: nenhum dos seis sinais apareceu |
+| **"faixa A"** em Quem | a faixa de hoje do cliente no ERP (A+, A, A−, Recuperar), lida às 06:00. **Faixa em branco:** não é cliente, não tem faixa, ou a leitura do dia ainda não trouxe |
+| **"grupo …"** em Quem | o número é de uma unidade de um grupo com mais de um cadastro de cliente |
+| **"candidato · fora do cadastro"** | fora do cadastro e conversou de vaga |
 | **Quem: "Agro Real Insumos · 5475"** e as etiquetas | o número está no cadastro: o nome e o código dele. As etiquetas verdes (Cliente, Fornecedor, Produtor) e azuis (Equipe, Representante) dizem o papel; "contato comercial: João" diz de qual contato do cadastro o número veio |
 | O botão **Conversar no WhatsApp** (contorno violeta), ao lado do nome | abre a conversa com essa pessoa no seu WhatsApp Web, pelo número por onde ela chamou. É um atalho: nada é mandado, e nada é registrado |
 | **"fora do cadastro"** | o número não está em nenhum cadastro. Pode ser um contato novo, ou alguém da casa cujo celular não foi cadastrado; aparece o número com o meio escondido e o nome do perfil do WhatsApp |
@@ -86,24 +97,15 @@ Você, no computador, quando quiser acompanhar o atendimento — por exemplo, um
 | **"parou no meio"** de alguém da equipe, depois de **Foto do campo** | tocou e não mandou nada em 30 minutos. A OlivIA não tenta retomar essa conversa |
 | **"sem currículo"** | conversa do Trabalhe conosco em que a pessoa conversou, ou tocou **Encerrar**, e não mandou o PDF |
 | *"Recebi, mas por aqui eu entendo texto e os botões"* | continua valendo para **figurinha, localização e contato** — o que não é arquivo |
-| **Caminho** | o que a pessoa tocou, na ordem ("Comercial › Produtor rural › PR › Cascavel") |
-| **"— só chegou"** | mandou mensagem e ainda não escolheu nada |
-| **Mandado para** | quem recebeu a pessoa pelo link (a tela Destinos diz quem é quem) |
-| **"pergunta às 14:30"** | a pergunta "recebeu o atendimento?" ainda vai sair, nesse horário (se for de manhã cedo, é do dia seguinte) |
-| **"perguntado, sem resposta"** | a pergunta saiu e a pessoa não respondeu |
-| **"já perguntado hoje, em outra conversa"** | a pessoa já tinha recebido a pergunta do dia por outra conversa; nesta não se perguntou de novo |
-| **"não perguntado (mais de 24h sem mensagem)"** | a próxima faixa de horário chegou quase um dia depois da última mensagem da pessoa, e o WhatsApp não deixa mais mandar a pergunta (acontece com quem chama sábado à tarde ou domingo cedo) |
-| **"Não · você foi avisado 15:41"** | a pessoa disse que não foi atendida; você recebeu um aviso no WhatsApp nesse horário |
-| **"Sim" seguido de "Bom" ou "Normal"** | a pessoa foi atendida e deu essa nota. Só "Sim", sem nota: ela confirmou o atendimento e não tocou na nota |
-| **"Sim" seguido de "Ruim · você foi avisado"** | a pessoa foi atendida e saiu insatisfeita; você recebeu um aviso no WhatsApp, como no "Não" |
-| **"—"** | ainda não aconteceu (não é zero) |
-| **Fotos do campo (equipe)** | quantas fotos e vídeos colaboradores e representantes do cadastro mandaram pelo **canal de campo** no período, e quantas já estão no catálogo do marketing (#970). Não são conversas: a OlivIA responde "Recebi", lê a frase e pergunta só o que faltou para classificar (o que mostra, o produto, a fase, a data; no máximo três perguntas), e o marketing busca para a Caixa. O cartão só aparece quando houve alguma; o canal se liga na tela **Destinos** |
 
 ## 5. O que a tela NÃO faz
 
 - **Não mostra quem só recebeu mensagem nossa** (#2284): o envio que não teve volta está na tela
   **Envios**. Aqui, "mandou mensagem, sem atendimento" é quem escreveu ou tocou e não chegou a virar
   atendimento.
+- **Não sabe se quem cuida do cliente falou com ele depois** da ficha ou do contato: o atendimento não
+  enxerga o WhatsApp de ninguém.
+- **Não junta as pessoas de uma empresa numa linha só:** cada número é uma linha.
 
 - **Não mostra a conversa** da pessoa com o atendente: ela acontece no WhatsApp de quem recebeu o link.
   A conversa dela com a **OlivIA** aparece na janela (*Ler a conversa*, abaixo).

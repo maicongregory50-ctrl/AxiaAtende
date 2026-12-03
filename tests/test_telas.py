@@ -126,6 +126,13 @@ def test_um_contato_por_numero_com_a_ultima_mensagem_em_qualquer_sentido(ligado,
                        VALUES ('wamid.so_nossa', '554999880001', 'texto', 'envio sem volta')""")
     so_nossa = [_sem_nove(l["pessoa"]) for l in tela.get("/api/recepcao", params={"dias": 7}).json()["linhas"]]
     assert "554999880001" not in so_nossa and so_nossa.count("554999570001") == 1
+    # #2284 (D2 a D8): cada linha leva assunto, quem atendeu, como terminou, os sinais, o tipo e quantos atendimentos
+    d = tela.get("/api/recepcao", params={"dias": 7}).json()
+    menu = next(l for l in d["linhas"] if _sem_nove(l["pessoa"]) == "554999990000")
+    assert menu["atendimentos"] == 2 and menu["assunto"]["codigo"] == "compra" and menu["atendeu"]["quem"] == "Menu"
+    assert menu["tipo"] == "fora do cadastro" and isinstance(menu["sinais"], list) and menu["terminou"]["codigo"]
+    dj = next(l for l in d["linhas"] if l["pessoa"] == "554999570001")
+    assert dj["tipo"] == "representante" and dj["terminou"]["codigo"] == "sem_atendimento" and dj["atendeu"]["quem"] == ""
 
 
 def test_envios_lista_detalhe_e_religar(ligado, tela, tmp_path):

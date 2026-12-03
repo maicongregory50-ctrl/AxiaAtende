@@ -12,8 +12,9 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from . import agenda, leitura
+from . import agenda, leitura, recepcao_linhas as RL
 from .banco import conexao
+from .olivia import RECUSADA
 
 PRECO_CONVITE = 0.07   # US$ por mensagem paga, por cima (A2 do plano)
 WHATS = re.compile(r"^55[1-9][0-9]9?[0-9]{8}$")
@@ -157,14 +158,39 @@ def _estado_da_conversa(l) -> str:
             "imagem_recebida": "imagem", "logo_recebida": "logo"}.get(l["situacao"], "em_curso")
 
 
-def _contatos(con, desde, conversas) -> list[dict]:
+def _colunas_2284(con, l, x, cadastro, cadastros, interno, agora) -> dict:
+    """#2284 (D2 a D8): o que a Recepcao nova mostra na linha, pelas regras puras de `recepcao_linhas`.
+    Sem atendimento (a equipe que mandou foto, quem escreveu e nao virou conversa): sem assunto nem desfecho."""
+    extra = {}
+    if cadastro:
+        a = con.execute("""SELECT faixa, grupo_nome, grupo_unidades FROM atendimento.agenda
+                            WHERE numero = %s AND codigo = %s LIMIT 1""",
+                        (agenda.com_nove(x["wa_id"] or ""), cadastro["codigo"])).fetchone()
+        if a:
+            extra = {"faixa": a["faixa"] or "",
+                     "grupo": a["grupo_nome"] if (a["grupo_unidades"] or 0) > 1 else ""}
+    base = {"tipo": RL.tipo(cadastro, cadastros, x["vaga"]), "faixa": extra.get("faixa", ""), "grupo": extra.get("grupo", ""),
+            "atendimentos": x["atendimentos"]}
+    if l is None:
+        sinais = ["nao_saiu"] if x["falhas"] else []
+        return {**base, "assunto": {"codigo": "campo" if interno else "outro", "rotulo": "campo" if interno else "outro"},
+                "atendeu": {"quem": "", "pessoa": "", "rotulo": ""},
+                "terminou": {"codigo": "sem_atendimento", "rotulo": "mandou mensagem, sem atendimento"},
+                "pesquisa": "", "sinais": sinais}
+    return {**base, "assunto": RL.assunto(l), "atendeu": RL.atendeu(l), "terminou": RL.terminou(l, agora),
+            "pesquisa": RL.pesquisa(l), "sinais": RL.sinais(l, agora, x["falhas"])}
+
+
+def _contatos(con, desde, conversas, agora=None) -> list[dict]:
     """Um contato por numero: a ultima mensagem recebida, a ultima enviada, o ultimo atendimento
     (de `conversas`, ja ordenadas da mais nova para a mais velha) e as pendencias."""
+    agora = agora or datetime.now(timezone.utc)
     contatos: dict[str, dict] = {}
 
     def c(chave):
         return contatos.setdefault(chave, {"recebida": None, "enviada": None, "recebidas": 0, "enviadas": 0,
-                                           "uteis": 0, "perfil": None, "wa_id": None, "conversa": None})
+                                           "uteis": 0, "perfil": None, "wa_id": None, "conversa": None,
+                                           "falhas": 0, "atendimentos": 0, "vaga": False})
 
     for e in con.execute("""SELECT corpo->'msg'->>'from' AS de, max(recebido_em) AS em, count(*) AS n,
                                    count(*) FILTER (WHERE coalesce(corpo->'msg'->>'type', '') NOT IN ('unsupported', 'reaction')) AS uteis,
@@ -174,12 +200,15 @@ def _contatos(con, desde, conversas) -> list[dict]:
                              GROUP BY 1""", (desde,)).fetchall():
         x = c(_sem_nove(e["de"]))
         x.update(recebida=e["em"], recebidas=e["n"], uteis=e["uteis"], perfil=e["perfil"] or x["perfil"], wa_id=e["de"])
-    for s in con.execute("""SELECT para, max(enviada_em) AS em, count(*) AS n FROM atendimento.enviadas
+    for s in con.execute("""SELECT para, max(enviada_em) AS em, count(*) AS n,
+                                   count(*) FILTER (WHERE status = 'falhou') AS falhas FROM atendimento.enviadas
                              WHERE enviada_em >= %s AND para ~ '^[0-9]+$' GROUP BY 1""", (desde,)).fetchall():
         x = c(_sem_nove(s["para"]))
-        x.update(enviada=s["em"], enviadas=s["n"])
+        x.update(enviada=s["em"], enviadas=s["n"], falhas=s["falhas"])
     for l in conversas:   # a mais nova de cada numero
         x = c(_sem_nove(l["wa_id"] or l["bsuid"]))
+        x["atendimentos"] += 1                  # #2284 (D2): quantos atendimentos a pessoa teve no periodo
+        x["vaga"] = x["vaga"] or bool(l["trabalhe"])
         if x["conversa"] is None:
             x["conversa"] = l
             x["perfil"] = x["perfil"] or l["nome_perfil"]
@@ -220,7 +249,8 @@ def _contatos(con, desde, conversas) -> list[dict]:
                        "aviso_nao_em": l["aviso_nao_em"].isoformat() if l and l["aviso_nao_em"] else None,
                        "satisfacao": l["satisfacao"] if l else None, "ia": l["ia_confirmou"] if l else None,
                        # #1520: a marca "OlivIA falou" e o que o vigia das 23:40 viu (bem | sem_saida | None)
-                       "olivia": bool(l and l["olivia_falou"]), "saida": l["saida"] if l else None})
+                       "olivia": bool(l and l["olivia_falou"]), "saida": l["saida"] if l else None,
+                       **_colunas_2284(con, l, x, cadastro, cadastros, interno, agora)})
     linhas.sort(key=lambda r: r["quando"], reverse=True)
     return linhas
 
@@ -240,12 +270,45 @@ def rotas(cfg, usuario) -> APIRouter:
                           (c.conduzida_por = 'olivia' OR EXISTS (SELECT 1 FROM atendimento.enviadas e
                               WHERE e.conversa_id = c.id AND e.resumo LIKE 'olivia:%%')) AS olivia_falou,
                           (SELECT m.chave FROM atendimento.menu m WHERE m.rotulo = c.caminho[1]
-                              AND m.pai_id = (SELECT id FROM atendimento.menu WHERE chave = 'raiz') LIMIT 1) AS motivo
+                              AND m.pai_id = (SELECT id FROM atendimento.menu WHERE chave = 'raiz') LIMIT 1) AS motivo,
+                          -- #2284: o que o assunto, o desfecho e os sinais leem (recepcao_linhas.py)
+                          ramo.ramo, ramo.raiz,
+                          EXISTS (SELECT 1 FROM atendimento.candidaturas k WHERE k.conversa_id = c.id) AS curriculo,
+                          i.enviada_em IS NOT NULL AS ficha_da_carteira_, i.id AS interesse_id,
+                          i.enviada_em AS interesse_enviada_em, i.erro AS interesse_erro,
+                          i.responsavel_nome AS interesse_responsavel, cardinality(i.culturas) AS interesse_culturas,
+                          ev.campanha, ld.id AS lead_id, ld.enviada_em AS lead_enviada_em, ld.erro AS lead_erro,
+                          dl.nome AS lead_destino, rp.estado AS relatorio_estado, rp.enviado_em AS relatorio_enviado_em,
+                          EXISTS (SELECT 1 FROM atendimento.enviadas e WHERE e.conversa_id = c.id
+                                     AND e.resumo LIKE %s) AS recusada,
+                          EXISTS (SELECT 1 FROM atendimento.enviadas e WHERE e.conversa_id = c.id
+                                     AND e.status = 'falhou') AS falhou
                      FROM atendimento.conversas c
                      LEFT JOIN atendimento.destinos d ON d.id = c.destino_id
+                     LEFT JOIN LATERAL (SELECT * FROM atendimento.interesses x WHERE x.conversa_id = c.id
+                                         ORDER BY x.id DESC LIMIT 1) i ON true
+                     LEFT JOIN atendimento.envio_destinatarios ed ON ed.id = i.destinatario_id
+                     LEFT JOIN atendimento.envios ev ON ev.id = ed.envio_id
+                     LEFT JOIN LATERAL (SELECT * FROM atendimento.leads x WHERE x.conversa_id = c.id
+                                         ORDER BY x.id DESC LIMIT 1) ld ON true
+                     LEFT JOIN atendimento.destinos dl ON dl.id = ld.destino_id
+                     LEFT JOIN LATERAL (SELECT * FROM atendimento.relatorios_pedidos x WHERE x.conversa_id = c.id
+                                         ORDER BY x.id DESC LIMIT 1) rp ON true
+                     LEFT JOIN LATERAL (
+                          WITH RECURSIVE sobe AS (
+                              SELECT m.id, m.pai_id, m.chave, 0 AS n FROM atendimento.menu m WHERE m.id = c.no_atual_id
+                              UNION ALL
+                              SELECT m.id, m.pai_id, m.chave, s.n + 1 FROM atendimento.menu m JOIN sobe s ON m.id = s.pai_id
+                               WHERE s.n < 10)
+                          SELECT (SELECT s.chave FROM sobe s JOIN atendimento.menu p ON p.id = s.pai_id
+                                   WHERE p.pai_id IS NULL LIMIT 1) AS ramo,
+                                 (SELECT s.chave FROM sobe s WHERE s.pai_id IS NULL LIMIT 1) AS raiz) ramo ON true
                     WHERE c.iniciada_em >= %s
                       AND c.origem = 'mensagem'   -- #1204 (dono, 30/10): a que nos abrimos nao aparece aqui
-                    ORDER BY c.iniciada_em DESC LIMIT 500""", (desde,)).fetchall()
+                    ORDER BY c.iniciada_em DESC LIMIT 500""", (RECUSADA + "%", desde)).fetchall()
+            # `ficha_da_carteira` e a do vigia: None sem ficha da carteira (desfecho.terminou_bem)
+            conversas = [{**l, "ficha_da_carteira": l["ficha_da_carteira_"] if l["interesse_id"] else None}
+                         for l in conversas]
             motivos = [dict(m) for m in con.execute(
                 """SELECT chave, rotulo FROM atendimento.menu
                     WHERE pai_id = (SELECT id FROM atendimento.menu WHERE chave = 'raiz') AND ativo

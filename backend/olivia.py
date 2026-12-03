@@ -1958,14 +1958,10 @@ def fechar_dia(con, agora: datetime) -> dict:
                                         WHERE e.conversa_id = c.id AND e.resumo LIKE 'olivia:%%'))
                                   AND c.iniciada_em > %s AND c.ultimo_toque_em <= %s
                                 ORDER BY c.id""", (desde - timedelta(hours=24), agora - timedelta(minutes=30))).fetchall()
+    from .desfecho import terminou_bem   # #2284 (D9): a mesma conta que a Recepcao faz na hora
     bem, sem = [], []
     for c in conversas:
-        ok = (c["curriculo"] or c["situacao"] in ("com_link", "encerrada", "curriculo_recebido")
-              or c["ia_confirmou"] is True or c["link_em"] is not None)
-        if c["trabalhe"] and c["conduzida_por"] == "olivia":
-            ok = bool(c["curriculo"])   # #1525: a conversa de vaga dela so termina bem com ficha ou curriculo
-        if c["ficha_da_carteira"] is not None:
-            ok = ok or c["ficha_da_carteira"]   # #1754: a da carteira termina bem tambem com a ficha a quem atende
+        ok = terminou_bem(c)
         (bem if ok else sem).append(c["id"])
         con.execute("UPDATE atendimento.conversas SET saida = %s WHERE id = %s", ("bem" if ok else "sem_saida", c["id"]))
     recusadas = [r["conversa_id"] for r in con.execute(
