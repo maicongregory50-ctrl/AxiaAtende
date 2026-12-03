@@ -105,3 +105,4 @@
 .atende .guia.aberta { color: var(--at-titulo); border-bottom-color: var(--at-violeta); font-weight: 600; }
 .atende .guias-fim { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .atende .busca-envios { flex: 0 1 260px; border: 1px solid var(--at-borda); border-radius: 6px; padding: 6px 9px; }
+.atende .filtro-campanha { max-width: 26em; }   /* #2279: o nome inteiro vai na lista aberta e no title */

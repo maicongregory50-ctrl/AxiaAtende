@@ -27,6 +27,13 @@ const FILTROS = [
   ['responsavel', 'Todo responsável', (l) => l.responsavel || '(sem responsável)'],
 ]
 
+// No filtro, a campanha vem com o nome (o dono nao precisa ir ao Marketing para saber o que e a CAM-0009): o texto da
+// rajada sem o codigo; rajadas da mesma campanha com nomes diferentes aparecem juntas, separadas por " / ".
+function nomeSemCodigo(nome) {
+  const t = (nome || '').replace(/^.*?CAM-\d+\s*[·:-]?\s*/i, '').replace(/^avulsa:\s*/i, '').trim()
+  return t.length > 70 ? t.slice(0, 69) + '…' : t
+}
+
 function semAcento(t) { return (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase() }
 
 export default function EnviosClientes({ segurado, aoMudar }) {
@@ -71,6 +78,18 @@ export default function EnviosClientes({ segurado, aoMudar }) {
     return r
   }, [fila, filtro, busca])
 
+  const nomes = useMemo(() => {
+    const r = {}
+    for (const l of fila ? fila.linhas : []) {
+      const n = nomeSemCodigo(l.campanha.nome)
+      if (!n || n === l.campanha.rotulo) continue
+      r[l.campanha.chave] = r[l.campanha.chave] || []
+      if (!r[l.campanha.chave].includes(n)) r[l.campanha.chave].push(n)
+    }
+    return r
+  }, [fila])
+  const rotuloOpcao = (k, v) => (k === 'campanha' && nomes[v] ? `${v} · ${nomes[v].join(' / ')}` : v)
+
   // D8: os cartoes somam o que esta filtrado
   const c = { enviados: 0, entregues: 0, lidos: 0, voltaram: 0, nao_querem: 0, nao_entregues: 0, na_fila: 0 }
   for (const l of linhas) {
@@ -109,9 +128,11 @@ export default function EnviosClientes({ segurado, aoMudar }) {
       {erro && <p className="aviso erro">{erro}</p>}
       <div className="filtros">
         {FILTROS.map(([k, todos]) => (
-          <select key={k} value={filtro[k]} onChange={(e) => setFiltro((f) => ({ ...f, [k]: e.target.value }))}>
+          <select key={k} value={filtro[k]} className={k === 'campanha' ? 'filtro-campanha' : undefined}
+            title={k === 'campanha' && filtro.campanha ? rotuloOpcao(k, filtro.campanha) : undefined}
+            onChange={(e) => setFiltro((f) => ({ ...f, [k]: e.target.value }))}>
             <option value="">{todos}</option>
-            {opcoes[k].map(([v, n]) => <option key={v} value={v}>{v} ({n})</option>)}
+            {opcoes[k].map(([v, n]) => <option key={v} value={v}>{rotuloOpcao(k, v)} ({n})</option>)}
           </select>))}
         <input className="busca-envios" type="search" placeholder="Cliente, código ou comprador" value={busca}
           onChange={(e) => setBusca(e.target.value)} />
