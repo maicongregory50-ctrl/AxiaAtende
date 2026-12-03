@@ -1084,9 +1084,18 @@ AUTOMATICA = ("mensagem automatica", "resposta automatica", "nao estou disponive
               "em que posso ajudar", "em que posso lhe ajudar", "em que posso te ajudar",
               "como podemos ajudar", "como podemos lhe ajudar", "em que podemos ajudar", "em que podemos lhe ajudar")
 AGRADECE = {"obrigado", "obrigada", "obrigadao", "obg", "obgd", "brigado", "brigada", "valeu", "vlw", "ok", "okay",
-            "blz", "beleza", "show", "top", "certo", "perfeito", "otimo", "grato", "grata", "agradeco", "joia", "tmj"}
+            "blz", "beleza", "show", "top", "certo", "perfeito", "otimo", "grato", "grata", "agradeco", "joia", "tmj",
+            # 03/12/2026 (o Alex): "Obrigado igualmente" e "Tá bom" abriram conversa nova, e cada uma levou a despedida
+            "igualmente", "combinado", "fechado", "entendido", "tranquilo"}
 ACOMPANHA = {"muito", "mt", "mto", "muitissimo", "de", "nada", "boa", "bom", "tarde", "noite", "dia", "entao", "ta",
-             "tudo", "sim", "e", "a", "o", "pela", "pelo", "ajuda", "atencao", "abraco", "abs", "att", "deus", "abencoe"}
+             "tudo", "sim", "e", "a", "o", "pela", "pelo", "ajuda", "atencao", "abraco", "abs", "att", "deus", "abencoe",
+             "tambem", "tmb", "tbm", "voce", "vc", "pra", "para", "mesmo", "esta", "bem", "amem"}
+#: frases inteiras de quem so esta fechando a conversa, sem nenhuma palavra de AGRADECE ("Tá bom", 03/12/2026).
+#: Com "?" nao vale: "tudo bem?" e cumprimento de quem vai pedir algo.
+FECHA = {"ta bom", "ta bem", "ta otimo", "ta certo", "esta bom", "esta bem", "tudo bem", "tudo certo"}
+#: depois do nosso "Por nada" (ou da despedida), a segunda cortesia em seguida fica sem resposta: sao duas pessoas
+#: se despedindo, e responder de novo e o vaivem que o Alex e o Flavio viram (02 e 03/12/2026)
+SEM_SEGUNDO_POR_NADA = timedelta(minutes=30)
 
 
 def e_automatica(texto: str) -> bool:
@@ -1101,6 +1110,8 @@ def e_agradecimento(texto: str) -> bool:
     palavras = "".join(c if c.isalnum() else " " for c in _sem_acento(texto)).split()
     if not palavras:   # so emoji: pelo menos um simbolo fora do ASCII ("?" sozinho nao e joinha)
         return any(ord(c) > 0x2000 for c in texto or "")
+    if " ".join(palavras) in FECHA and "?" not in (texto or ""):
+        return True
     return all(w in AGRADECE or w in ACOMPANHA for w in palavras) and any(w in AGRADECE for w in palavras)
 
 
@@ -1122,6 +1133,12 @@ def depois_do_atendimento(con, saida: Saida, pessoa: Pessoa, texto: str, agora: 
     if not c:
         return False
     _empurrar_a_pergunta(con, pessoa, agora)
+    if con.execute("""SELECT 1 FROM atendimento.enviadas
+                       WHERE para = ANY(%s) AND enviada_em > %s
+                         AND (resumo LIKE 'por nada:%%' OR resumo LIKE 'olivia: ferramenta encerrar%%') LIMIT 1""",
+                   ([x for x in (pessoa.wa_id, pessoa.bsuid, pessoa.para) if x], agora - SEM_SEGUNDO_POR_NADA)).fetchone():
+        print("motor: segunda cortesia de %s depois da despedida: sem resposta" % pessoa.para, flush=True)
+        return True
     w = saida.texto(pessoa.para, _ajuste(con, "agradecimento", POR_NADA))
     _registrar(con, c["id"], pessoa.para, "texto", "por nada: %s" % texto, w)
     return True

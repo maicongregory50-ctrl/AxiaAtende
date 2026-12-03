@@ -472,7 +472,9 @@ def _quantas(cfg):
         return con.execute("SELECT count(*) AS n FROM atendimento.conversas").fetchone()["n"]
 
 
-@pytest.mark.parametrize("corpo", ["👍🏻", "🙏🙏", "Obrigado!", "ok, obrigada", "valeu, boa tarde", "Muito obrigado pela ajuda"])
+@pytest.mark.parametrize("corpo", ["👍🏻", "🙏🙏", "Obrigado!", "ok, obrigada", "valeu, boa tarde", "Muito obrigado pela ajuda",
+                                   # 03/12/2026, o Alex: as duas abriram conversa nova e levaram a despedida
+                                   "Tá bom", "Obrigado igualmente", "Tudo certo", "Combinado, obrigado pra você também"])
 def test_agradecimento_depois_do_link_recebe_uma_linha_e_nao_abre_conversa(ligado, corpo):
     s = SaidaFalsa()
     _com_link(ligado, s)
@@ -484,7 +486,23 @@ def test_agradecimento_depois_do_link_recebe_uma_linha_e_nao_abre_conversa(ligad
         assert con.execute("SELECT count(*) AS n FROM atendimento.conversas WHERE situacao = 'parou_no_meio'").fetchone()["n"] == 0
 
 
-@pytest.mark.parametrize("corpo", ["boa tarde", "?", "obrigado, mas preciso falar com o financeiro", "ok quero comprar soja"])
+def test_a_segunda_cortesia_depois_do_por_nada_fica_sem_resposta(ligado):
+    """03/12/2026, o Alex: "Obrigado" -> Por nada; "Tá bom" e "Obrigado igualmente" levaram, cada uma, uma conversa
+    nova e a despedida. Depois do Por nada, a cortesia seguinte nao e respondida nem abre conversa."""
+    s = SaidaFalsa()
+    _com_link(ligado, s)
+    passo(ligado, s, texto("wamid.3", "Obrigado"), agora=QUINTA_14H + timedelta(minutes=2))
+    n = len(s.enviadas)
+    for k, corpo in enumerate(["Tá bom", "Obrigado igualmente", "👍"]):
+        passo(ligado, s, texto("wamid.4%d" % k, corpo), agora=QUINTA_14H + timedelta(minutes=3 + k))
+    assert len(s.enviadas) == n and _quantas(ligado) == 1
+    # passada a meia hora, o agradecimento volta a receber a linha
+    tipo, _, saiu, _ = passo(ligado, s, texto("wamid.5", "obrigado"), agora=QUINTA_14H + timedelta(minutes=50))
+    assert tipo == "texto" and saiu.startswith("Por nada!")
+
+
+@pytest.mark.parametrize("corpo", ["boa tarde", "?", "obrigado, mas preciso falar com o financeiro", "ok quero comprar soja",
+                                   "tudo bem?", "tá bom, mas e o preço"])
 def test_o_que_nao_e_so_agradecimento_segue_o_caminho_de_sempre(ligado, corpo):
     s = SaidaFalsa()
     _com_link(ligado, s)
