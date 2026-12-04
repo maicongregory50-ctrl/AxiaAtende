@@ -240,8 +240,9 @@ DDD_DISTANTE = {"68": "AC", "96": "AP", "92": "AM", "97": "AM", "91": "PA", "93"
 TEXTO_DA_LOGISTICA = (
     "Para a sua região a gente só consegue atender em carga fechada, a partir de 12 toneladas. Não temos envio "
     "fracionado: pela distância, a semente passa por várias transportadoras até chegar, o frete fica alto e a "
-    "carga pode chegar incompleta ou danificada. Por isso, nesse volume, não conseguimos te atender. Agradecemos o "
-    "seu contato!")
+    "carga pode chegar incompleta ou danificada. Por isso, nesse volume, não conseguimos te atender.")
+# dono, 04/12/2026: sem "Agradecemos o seu contato" no fim -- "e meio fechar a porta; o cliente ja sabe que esta
+# fechada, nao precisa avisar, e se ele quiser adicionar algo tem algum espaco"
 LOGISTICA = "olivia: logistica distante"
 FICHA_DE_FORA = "fora da região"
 
