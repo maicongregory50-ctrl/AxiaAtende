@@ -4,6 +4,7 @@
 · **O cliente da carteira no boletim:** #1754, `C:\AxiaAtende\docs\specs\2026-11-24-olivia-atende-a-carteira-no-boletim.md`
 · **O cliente do cadastro fala sempre com ela:** #2129, `C:\AxiaAtende\docs\specs\2026-12-01-o-cliente-do-cadastro-fala-sempre-com-a-olivia.md`
 · **Os fretes liberados:** #2128, `C:\AxiaAtende\docs\specs\2026-12-04-olivia-le-os-fretes-liberados.md`
+· **A proposta de frete:** #2128 etapa 2, `C:\AxiaAtende\docs\specs\2026-12-04-olivia-colhe-a-proposta-de-frete.md`
 · **Código:** `C:\AxiaAtende\backend\olivia.py`
 
 ## 1. Para que serve
@@ -360,6 +361,31 @@ autenticado são os próximos degraus, em chamados próprios.
   **nunca diz o cliente** e não negocia: isso é com quem atende. A lista chega em até 1 minuto; se o ERP
   ficar mais de 10 minutos sem responder, ela não confirma nem nega e passa o botão. Quem só se apresenta
   ou oferece frete continua ouvindo que não há demanda aberta.
+- **Colhe a proposta do transportador, e não negocia** (#2128 etapa 2, com a chave `olivia.proposta_frete`):
+  quem **procura carga** ("tem carga?", "bitruck por casa?", oferece o caminhão) deixa de ouvir "não temos
+  demanda aberta". Ela confere os fretes liberados:
+  - **sem carga liberada:** diz que no momento não há carga aberta, que quando houver anunciamos, e encerra;
+  - **com carga:** apresenta cada uma pela referência curta (**"carga 189"** para o FRT-2026-0189), com as cidades,
+    a data, o peso, as entregas, os bags ou paletes e o caminhão sugerido, e pergunta qual interessa;
+  - **colhe, uma pergunta por vez:** qual carga, **o valor que ele pede**, o caminhão, quando pode carregar e o nome
+    ou a empresa; e manda a **ficha ao WhatsApp de quem cuida dos fretes** (o destino da opção Fretes na tela
+    Destinos, hoje o Benedito). Depois diz que passou a proposta, que ele retorna, e manda o contato de Fretes.
+  - **Nunca** diz valor (nem repete o que ele pediu), aceita, recusa, contrapropõe ou promete a carga, e não entra
+    em brincadeira ou política.
+
+  **A ficha que chega ao Benedito:**
+  ```
+  *Proposta de frete da OlivIA*
+  Carga: FRT-2026-0189 · Cunha Porã/SC → Itapeva/SP, 05/12
+  Transportador: Rodrigo (RPK Transportes)
+  Pede: 2.800
+  Caminhão: bitruck
+  Carrega: amanhã cedo
+  Responder a ele: https://wa.me/55...
+  ```
+  Fora da janela de 24 h do Benedito, ela chega numa linha só, pelo modelo do resumo da OlivIA. Quem responde ao
+  transportador, aceita ou contrapropõe é o Benedito, pelo link. Uma proposta por conversa e carga: se o
+  transportador mudar o valor, ela manda de novo com o valor novo.
 - **Sabe quem atende cada setor, e não a negociação** (30/11/2026): ela conhece o primeiro nome de quem
   atende Fretes, Financeiro, Qualidade e Fornecedores, o mesmo da tela **Destinos**. Se a pessoa disser
   "estou negociando com o Benedito", ela confirma que é ele quem cuida de fretes e oferece o botão, para a
@@ -538,6 +564,17 @@ elevada). Ligada, as telas copiam a lista do ERP a cada minuto. `desligar-fretes
 restart: a ferramenta e a regra somem e a cópia para. No ERP, tirar LOG.OFR do usuário ATENDIMENTO também
 desliga: a cópia envelhece e, depois de 10 minutos, ela só passa o botão. **Quem decide o que ela confirma
 é a Logística**, pelo botão **Liberar / Retirar** da tela Fretes do ERP.
+
+**A proposta de frete** (#2128 etapa 2) tem a chave `olivia.proposta_frete`, que nasce desligada e **só vale com
+`olivia.ve_fretes` ligada**. Em janela elevada, em produção, depois do `ligar-fretes`:
+
+```
+.\.venv\Scripts\python.exe scripts\olivia.py ligar-proposta-frete
+```
+
+`desligar-proposta-frete` volta na hora, sem restart: quem procura carga volta a ouvir "não temos demanda aberta",
+e as cargas liberadas continuam sendo confirmadas a quem fala de uma carga nossa (etapa 1). O boletim do dia conta
+as propostas passadas e as que não saíram.
 
 **O cliente de várias unidades pelo grupo** (#2163) tem a chave `olivia.reconhece_grupo`, que nasce desligada.
 Ela **só serve com o #2170 no ar no ERP** (a agenda trazendo o grupo de cada cadastro, e a porta do relatório

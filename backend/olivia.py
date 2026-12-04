@@ -646,6 +646,26 @@ REGRA_DOS_FRETES = (
     "continua com a regra de quem quer vender, sem a lista.\n")
 
 
+# #2128 etapa 2 (dono, 04/12/2026, depois de ler as conversas do Benedito com os transportadores): "quem pergunta
+# tem carga e o objetivo"; "ela so colhe a proposta e passa ao Benedito"; "por hora so a ficha no WhatsApp".
+REGRA_DA_PROPOSTA = (
+    "PROPOSTA DE FRETE (vale ANTES da regra de quem quer vender): o transportador ou motorista que PROCURA CARGA "
+    "(\"tem carga?\", \"caminhão disponível\", \"truck/bitruck por casa\", oferece o caminhão ou o frete) ou fala de uma "
+    "carga nossa NÃO é fornecedor a filtrar: use ver_fretes. Se não houver carga liberada, diga que no momento não "
+    "temos carga aberta, que quando houver anunciamos, e use encerrar, sem botão. Se houver, apresente as cargas pela "
+    "referência da lista (\"carga 189\"), com as cidades, a data, o peso, as entregas, os volumes e o caminhão, e "
+    "pergunte qual interessa. Depois colha, UMA pergunta por vez: qual carga, o valor que ele pede pelo frete, o "
+    "caminhão (o tipo e, se ele disser, a placa), quando pode carregar e o nome ou a empresa. Se ele tiver pressa, "
+    "anote com o que tiver. Use anotar_proposta_frete para mandar a proposta a quem cuida dos fretes. Você NUNCA diz "
+    "valor (nem repete o que ele pediu), não aceita, não recusa, não contrapropõe e não promete a carga: diga que "
+    "passou a proposta e que quem cuida dos fretes retorna. Conversa de política ou brincadeira: não entre.\n")
+
+
+def _colhe_proposta(con) -> bool:
+    from . import proposta_frete
+    return proposta_frete.ligado(con)
+
+
 def _ve_fretes(con) -> bool:
     from . import fretes_erp
     return fretes_erp.ligado(con)
@@ -857,6 +877,7 @@ def instrucao(con) -> str:
            else "Fornecedores é para quem quer oferecer produto ou serviço.\n")
         # #2128: com `olivia.ve_fretes` ligada, ela confere a lista dos fretes liberados antes do botao de Fretes
         + (REGRA_DOS_FRETES if _ve_fretes(con) else "")
+        + (REGRA_DA_PROPOSTA if _colhe_proposta(con) else "")
         # #1952 (D7): com `boletos.receber` ligada, o boleto em PDF de fornecedor e recebido AQUI e vai ao ERP
         # (lido por codigo, sem modelo). Desligada, a regra nao aparece e nada muda.
         + (REGRA_DO_BOLETO if _recebe_boleto(con) else "") +
@@ -911,7 +932,7 @@ def quem_atende_os_setores(con) -> dict:
 FERRAMENTAS_NOMES = ("ver_vagas", "ler_arquivo_recebido", "oferecer_opcao_do_menu", "encaminhar_curriculo", "encerrar")
 # #2128: `ver_fretes` nao e das cinco de sempre: so aparece com olivia.ve_fretes ligada (_as_cinco)
 # As que NAO mandam nada a pessoa: a fala que vem junto delas espera o resultado (#1543).
-FERRAMENTAS_MUDAS = ("ver_vagas", "ver_fretes", "ler_arquivo_recebido", "encaminhar_curriculo", "escolher_vaga", "anotar_ficha",
+FERRAMENTAS_MUDAS = ("ver_vagas", "ver_fretes", "anotar_proposta_frete", "ler_arquivo_recebido", "encaminhar_curriculo", "escolher_vaga", "anotar_ficha",
                      "marcar_visita",
                      # #1754: a ficha sai antes da fala; a linha de quem cuida do cliente, depois dela
                      "anotar_interesse", "passar_representante",
@@ -1040,6 +1061,20 @@ def _as_cinco(con) -> list[dict]:
                 "description": "As cargas que a Logística liberou para negociar agora: cidades, data do carregamento, "
                                "produto e peso. Sem valor e sem cliente.", "input_schema": vazio}]
               if _ve_fretes(con) else [])   # #2128
+    if fretes and _colhe_proposta(con):   # #2128 etapa 2: o enum fechado das cargas da copia
+        from . import fretes_erp
+        refs = list(fretes_erp.referencias(con)) or ["nenhuma"]
+        texto_livre = {"type": "string"}
+        fretes.append({
+            "name": "anotar_proposta_frete",
+            "description": "Manda a quem cuida dos fretes a proposta do transportador para uma carga da lista de "
+                           "ver_fretes: o valor que ELE pede, o caminhão, quando carrega e quem é. Só o que ele disse; "
+                           "deixe vazio o que não disse.",
+            "input_schema": {"type": "object",
+                             "properties": {"carga": {"type": "string", "enum": refs},
+                                            "nome": texto_livre, "empresa": texto_livre, "valor_pedido": texto_livre,
+                                            "caminhao": texto_livre, "quando": texto_livre, "observacao": texto_livre},
+                             "required": ["carga"], "additionalProperties": False}})
     return fretes + [
         {"name": "ver_vagas", "description": "As vagas abertas agora: título, região e requisitos.",
          "input_schema": vazio},
@@ -1837,6 +1872,8 @@ def _executar(con, saida, ia, estado, nome: str, entrada: dict, agora: datetime)
         return _executar_do_lead(con, saida, estado, nome, entrada, agora)
     if nome == "ver_vagas":
         return _vagas(con)
+    if nome == "anotar_proposta_frete":   # #2128 etapa 2
+        return _executar_da_proposta(con, saida, estado, entrada, agora)
     if nome == "ver_fretes":   # #2128: a copia das telas; sem valor ANTT e sem o numero do frete
         from . import fretes_erp
         return fretes_erp.texto(con, agora) if fretes_erp.ligado(con) else fretes_erp.SEM_LISTA
@@ -1977,6 +2014,54 @@ def _executar_do_lead(con, saida, estado, nome: str, entrada: dict, agora: datet
                 "dele. O cartão sai logo depois da sua frase." % (quem, quem))
     return ("A ficha NÃO saiu. Apresente %s como quem atende a região e diga que segue o contato dele, SEM dizer "
             "que ele foi avisado ou está recebendo algo. O cartão sai logo depois da sua frase." % quem)
+
+
+# ── a proposta de frete (#2128 etapa 2) ─────────────────────────────────────
+
+def _executar_da_proposta(con, saida, estado, entrada: dict, agora: datetime) -> str:
+    from . import fretes_erp
+    from . import proposta_frete as pf
+    e, c = estado["e"], estado["conversa"]
+    if not pf.ligado(con):
+        return "Não dá para anotar proposta agora. Ofereça o botão do setor de Fretes."
+    carga = fretes_erp.referencias(con).get(str(entrada.get("carga") or ""))
+    if carga is None:
+        return ("Essa carga não está na lista de agora. Use ver_fretes de novo; se ela saiu, diga que essa carga não "
+                "está mais aberta e ofereça o botão do setor de Fretes.")
+    valores = {k: lead_mod.limpo(entrada.get(k)) for k in pf.CAMPOS}
+    p = con.execute(
+        """INSERT INTO atendimento.propostas_frete (conversa_id, frete_numero, frete_resumo, nome, empresa,
+                                                   valor_pedido, caminhao, quando, observacao, criado_em)
+           VALUES (%(c)s, %(numero)s, %(resumo)s, %(nome)s, %(empresa)s, %(valor_pedido)s, %(caminhao)s, %(quando)s,
+                   %(observacao)s, %(agora)s)
+           ON CONFLICT (conversa_id, frete_numero) DO UPDATE SET
+               nome = CASE WHEN EXCLUDED.nome <> '' THEN EXCLUDED.nome ELSE propostas_frete.nome END,
+               empresa = CASE WHEN EXCLUDED.empresa <> '' THEN EXCLUDED.empresa ELSE propostas_frete.empresa END,
+               valor_pedido = CASE WHEN EXCLUDED.valor_pedido <> '' THEN EXCLUDED.valor_pedido
+                                   ELSE propostas_frete.valor_pedido END,
+               caminhao = CASE WHEN EXCLUDED.caminhao <> '' THEN EXCLUDED.caminhao ELSE propostas_frete.caminhao END,
+               quando = CASE WHEN EXCLUDED.quando <> '' THEN EXCLUDED.quando ELSE propostas_frete.quando END,
+               observacao = CASE WHEN EXCLUDED.observacao <> '' THEN EXCLUDED.observacao
+                                 ELSE propostas_frete.observacao END
+           RETURNING *""", dict(valores, c=c["id"], numero=carga["numero"], resumo=fretes_erp.resumo(carga),
+                                agora=agora)).fetchone()
+    if p["enviada_em"] is not None and not any(valores.values()):
+        return "A proposta desta carga já foi a quem cuida dos fretes. Não mande de novo."
+    no = motor._no(con, pf.FOLHA)
+    d = con.execute("SELECT * FROM atendimento.destinos WHERE id = %s", (no["destino_id"],)).fetchone() \
+        if no is not None and no["destino_id"] else None
+    numero = c["wa_id"] or e.pessoa.wa_id or ""
+    saiu = pf.mandar(con, saida, p, d, numero, agora)
+    quem = motor.primeiro_nome(d["nome"]) if d is not None else "quem cuida dos fretes"
+    if no is not None:
+        estado["cartao"] = no
+        estado["falou_depois_do_lead"] = False
+    if saiu:
+        return ("A proposta SAIU: %s está recebendo agora. Diga à pessoa, numa mensagem curta, que passou a proposta "
+                "a %s, que cuida dos fretes, e que ele retorna; NÃO repita o valor. O contato dele sai logo depois da "
+                "sua frase." % (quem, quem))
+    return ("A proposta NÃO saiu. Diga só que %s cuida dos fretes e que segue o contato dele, SEM dizer que ele "
+            "recebeu algo. O contato sai logo depois da sua frase." % quem)
 
 
 # ── a vaga: as quatro ferramentas (#1525) ───────────────────────────────────
@@ -2170,13 +2255,16 @@ def fechar_dia(con, agora: datetime) -> dict:
     carteira = {k: carteira[k] for k in ("conversas", "interesses", "fichas_com_erro")}
     from . import relatorio_erp   # #2147 (D12): os relatorios de produtos do dia
     relatorios = relatorio_erp.do_dia(con, desde)
+    from . import proposta_frete   # #2128 etapa 2: as propostas de frete do dia
+    propostas = proposta_frete.do_dia(con, desde)
     numeros = {"conversas": len(conversas), "bem": len(bem), "sem_saida": sem, "recusadas": recusadas,
                "n_recusadas": n_recusadas, "incompletas": incompletas, "leads": leads, "carteira": carteira,
-               "relatorios": relatorios, "avisou": False}
-    if sem or n_recusadas or leads["com_erro"] or carteira["fichas_com_erro"] or relatorios["com_erro"]:
+               "relatorios": relatorios, "propostas": propostas, "avisou": False}
+    if (sem or n_recusadas or leads["com_erro"] or carteira["fichas_com_erro"] or relatorios["com_erro"]
+            or propostas["com_erro"]):
         from .vigia import _avisar
         texto = resumo_do_dia(len(conversas), len(bem), sem, n_recusadas, recusadas, incompletas, leads, carteira,
-                              relatorios)
+                              relatorios, propostas)
         _avisar(con, "olivia_resumo", [texto])
         numeros["avisou"] = True
     local = agora.astimezone(motor.FUSO).date().isoformat()
@@ -2192,7 +2280,8 @@ def _ids(ids: list) -> str:
 
 
 def resumo_do_dia(n: int, bem: int, sem: list, n_recusadas: int, recusadas: list, incompletas: int = 0,
-                  leads: dict | None = None, carteira: dict | None = None, relatorios: dict | None = None) -> str:
+                  leads: dict | None = None, carteira: dict | None = None, relatorios: dict | None = None,
+                  propostas: dict | None = None) -> str:
     partes = ["Hoje a OlivIA falou em %d conversa%s: %d terminaram bem" % (n, "" if n == 1 else "s", bem)]
     partes.append("%d sem saída%s" % (len(sem), (" (%s)" % _ids(sem)) if sem else ""))
     partes.append("%d frase%s recusada%s%s" % (n_recusadas, "" if n_recusadas == 1 else "s",
@@ -2216,6 +2305,10 @@ def resumo_do_dia(n: int, bem: int, sem: list, n_recusadas: int, recusadas: list
         partes.append("relatórios: %d enviado%s, %d sem compra, %d com erro" % (
             relatorios["enviados"], "" if relatorios["enviados"] == 1 else "s", relatorios["sem_compra"],
             relatorios["com_erro"]))
+    if propostas and any(propostas.values()):
+        # #2128 etapa 2: as propostas de frete passadas a quem cuida dos fretes
+        partes.append("propostas de frete: %d passada%s, %d sem envio" % (
+            propostas["enviadas"], "" if propostas["enviadas"] == 1 else "s", propostas["com_erro"]))
     return ", ".join(partes) + "."
 
 

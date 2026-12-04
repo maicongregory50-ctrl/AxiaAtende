@@ -10,7 +10,7 @@ Cunha Pora?"), entao em vez de pedido e volta ha uma COPIA.
    que a internet alcanca, nao le o ERP (#971): le so esta tabela.
 
 O VALOR ANTT NAO VAI AO MODELO (decisao do dono, 04/12: "pode ler o valor para deixar pronto o degrau, mas nao pode
-falar na etapa 1"). Ele e copiado e fica fora de `texto`. O numero do frete tambem nao vai: o filtro de saida
+falar na etapa 1"). Ele e copiado e fica fora de `texto`. O numero inteiro do frete tambem nao vai (vai "carga 189", etapa 2): o filtro de saida
 recusaria "FRT-2026-0189" (numero de 5+ digitos) e o transportador nao precisa dele.
 """
 from __future__ import annotations
@@ -45,11 +45,14 @@ def _trocar(con, fretes: list[dict]) -> None:
     for f in fretes:
         con.execute(
             """INSERT INTO atendimento.fretes_liberados (numero, origem, paradas, destino, data_frete, distancia_km,
-                                                         produtos, peso_kg, valor_antt, liberado_em)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                                                         produtos, peso_kg, valor_antt, liberado_em,
+                                                         entregas, bags, paletes, granel, caminhao)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
             (f["numero"], f.get("origem") or "", list(f.get("paradas") or []), f.get("destino") or "",
              f.get("data_frete"), f.get("distancia_km"), list(f.get("produtos") or []), f.get("peso_kg"),
-             f.get("valor_antt"), f["liberado_em"]))
+             f.get("valor_antt"), f["liberado_em"],
+             # #2423 (etapa 2): a carga em numeros; o ERP sem ela manda nada, e fica nulo
+             f.get("entregas"), f.get("bags"), f.get("paletes"), bool(f.get("granel")), f.get("caminhao") or ""))
     con.execute("""INSERT INTO atendimento.ajustes (chave, valor) VALUES (%s, to_jsonb(now()::text))
                    ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor, atualizado_em = now()""", (AJUSTE_COPIA,))
 
@@ -106,6 +109,27 @@ def _peso(kg) -> str:
     return "cerca de %d kg" % round(kg)
 
 
+def referencia(numero: str) -> str:
+    """#2128 etapa 2: "carga 189" para FRT-2026-0189 -- o numero sem o ano e sem zeros. Estavel entre as copias, e
+    passa no filtro de saida (menos de 5 digitos). A ficha ao Benedito leva o numero inteiro."""
+    final = (numero or "").rsplit("-", 1)[-1].lstrip("0") or (numero or "?")
+    return "carga %s" % final
+
+
+def referencias(con) -> dict:
+    """{"carga 189": linha da copia} -- o enum fechado da ferramenta anotar_proposta_frete."""
+    return {referencia(f["numero"]): dict(f) for f in con.execute(
+        "SELECT * FROM atendimento.fretes_liberados ORDER BY data_frete NULLS LAST, liberado_em").fetchall()}
+
+
+def resumo(f: dict) -> str:
+    """A rota e a data, para a ficha (congeladas na proposta)."""
+    r = "%s → %s" % (f.get("origem") or "?", f.get("destino") or "?")
+    if f.get("data_frete"):
+        r += ", %s" % f["data_frete"].strftime("%d/%m")
+    return r
+
+
 def _linha(i: int, f: dict) -> str:
     rota = "de %s para %s" % (f["origem"] or "(origem não informada)", f["destino"] or "(destino não informado)")
     meio = [c for c in (f["paradas"] or []) if c and c not in (f["destino"], f["origem"])]
@@ -119,9 +143,20 @@ def _linha(i: int, f: dict) -> str:
         partes.append(", ".join(produtos[:MAX_PRODUTOS]) + (" e outros" if len(produtos) > MAX_PRODUTOS else ""))
     if f["peso_kg"] is not None:
         partes.append(_peso(f["peso_kg"]))
+    # #2423 (etapa 2): a carga em numeros, quando o ERP a manda
+    if f.get("entregas"):
+        partes.append("%d entrega%s" % (f["entregas"], "" if f["entregas"] == 1 else "s"))
+    volumes = [("%d big bag%s" % (f["bags"], "" if f["bags"] == 1 else "s")) if f.get("bags") else "",
+               ("%d palete%s de sacaria" % (f["paletes"], "" if f["paletes"] == 1 else "s")) if f.get("paletes") else "",
+               "granel" if f.get("granel") else ""]
+    if any(volumes):
+        partes.append(" e ".join(v for v in volumes if v))
+    if f.get("caminhao"):
+        partes.append("caminhão sugerido: %s" % f["caminhao"])
     if f["distancia_km"]:
         partes.append("cerca de %d km em linha reta" % round(float(f["distancia_km"])))
-    return "- Carga %d: %s." % (i, "; ".join(partes))
+    return "- %s: %s." % (referencia(f["numero"]).capitalize() if f.get("numero") else "Carga %d" % i,
+                           "; ".join(partes))
 
 
 def texto(con, agora: datetime | None = None) -> str:
@@ -132,7 +167,8 @@ def texto(con, agora: datetime | None = None) -> str:
     if not copia or agora - copia["atualizado_em"] > VELHA:
         return SEM_LISTA
     fretes = con.execute(
-        """SELECT origem, paradas, destino, data_frete, distancia_km, produtos, peso_kg
+        """SELECT numero, origem, paradas, destino, data_frete, distancia_km, produtos, peso_kg,
+                  entregas, bags, paletes, granel, caminhao
              FROM atendimento.fretes_liberados ORDER BY data_frete NULLS LAST, liberado_em""").fetchall()
     if not fretes:
         return NENHUMA

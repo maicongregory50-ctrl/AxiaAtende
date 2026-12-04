@@ -102,7 +102,7 @@ def test_sem_copia_ou_copia_velha_nao_confirma_nada(cfg):
     _ligar(cfg)
     assert _texto(cfg) == fretes_erp.SEM_LISTA
     _copia(cfg, [CARGA])
-    assert "Carga 1" in _texto(cfg)
+    assert "Carga 189" in _texto(cfg)
     assert _texto(cfg, datetime.now(timezone.utc) + timedelta(minutes=11)) == fretes_erp.SEM_LISTA
 
 
@@ -120,7 +120,7 @@ def test_o_texto_tem_rota_data_produto_e_peso_e_nao_tem_valor_nem_numero(cfg):
     assert "carregamento em 05/12" in t
     assert "sementes de centeio IPR 89" in t and "25/25" not in t
     assert "cerca de 26 toneladas" in t and "cerca de 812 km em linha reta" in t
-    assert "Carga 2: de Cunha Porã/SC para Erechim/RS." in t
+    assert "Carga 200: de Cunha Porã/SC para Erechim/RS." in t
     # o valor ANTT e o numero do frete NUNCA vao ao modelo
     assert "4321" not in t and "4.321" not in t and "R$" not in t and "FRT" not in t and "2026-0189" not in t
     # cada linha passaria pelo filtro de saida se o modelo a repetisse
@@ -165,7 +165,7 @@ def test_o_transportador_pergunta_e_ela_ve_a_lista_sem_valor(ligada):
     passo(ligada, s, texto("w1", "vi no fretebras o frete de cunha pora pra itapeva, ainda ta aberto?"), ia=ia,
           agora=datetime.now(timezone.utc))
     visto = str(ia.chamadas[1]["mensagens"])
-    assert "Carga 1: de Cunha Porã/SC para Itapeva/SP" in visto
+    assert "Carga 189: de Cunha Porã/SC para Itapeva/SP" in visto
     assert "4321" not in visto and "FRT-2026-0189" not in visto
     assert "ver_fretes" in ia.chamadas[0]["ferramentas"]
     assert s.enviadas[-1][2].startswith("Sim, temos essa carga")

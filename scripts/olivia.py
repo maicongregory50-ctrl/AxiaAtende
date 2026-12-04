@@ -26,6 +26,9 @@ sem o #2170, ou a agenda ainda nao relida) ou a porta do relatorio nao responder
 #2128: `ligar-fretes|desligar-fretes`, a OlivIA confere os fretes que a Logistica liberou para carga no ERP (#2416)
 quando um transportador fala de uma carga nossa (087). `ligar-fretes` RECUSA se a porta do ERP nao responder (com a
 configuracao das TELAS: janela elevada). Desligar tira a ferramenta e para a copia, sem restart.
+#2128 etapa 2: `ligar-proposta-frete|desligar-proposta-frete`, quem procura carga sai do filtro de fornecedor e ela
+colhe a proposta (valor pedido, caminhao, quando carrega) e manda a ficha a quem cuida dos fretes (088). Ligar
+RECUSA sem `olivia.ve_fretes` ligada. Sem restart.
 
 #2169/#2264: `ligar-textos-do-envio|desligar-textos-do-envio`, a OlivIA le o texto do boletim e da parceria do
 ENVIO (congelado na aprovacao da Agenda do Marketing; casos A, B e C), e nao de docs/olivia (085). So o DONO liga;
@@ -42,7 +45,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend import config, erp, fretes_erp, interesse, olivia, relatorio_erp, textos_do_envio  # noqa: E402
+from backend import config, erp, fretes_erp, interesse, olivia, proposta_frete, relatorio_erp, textos_do_envio  # noqa: E402
 from backend.banco import conexao  # noqa: E402
 
 MARCA = "[TEXTO DO DONO]"
@@ -85,14 +88,15 @@ def main() -> int:
                     "espera-rajada", "filtro-fornecedor", "ligar-casa", "desligar-casa", "ligar-carteira-sempre",
                     "desligar-carteira-sempre", "ligar-relatorio", "desligar-relatorio", "ligar-grupo",
                     "desligar-grupo", "ligar-textos-do-envio", "desligar-textos-do-envio", "fatos",
-                    "ligar-fretes", "desligar-fretes", "sonda-distante"):
+                    "ligar-fretes", "desligar-fretes", "sonda-distante", "ligar-proposta-frete",
+                    "desligar-proposta-frete"):
         print("       sonda-distante [ligar|desligar]")
         print("uso: olivia.py mostrar|ligar-vaga|desligar-vaga|ligar-venda|desligar-venda|"
               "ligar-qualifica|desligar-qualifica|ligar-carteira|desligar-carteira|linha [\"A;B;C\"]|"
               "espera-rajada [segundos]|filtro-fornecedor [ligar|desligar]|ligar-casa|desligar-casa|"
               "ligar-carteira-sempre|desligar-carteira-sempre|ligar-relatorio|desligar-relatorio|"
               "ligar-grupo|desligar-grupo|ligar-textos-do-envio|desligar-textos-do-envio|fatos <numero>|"
-              "ligar-fretes|desligar-fretes")
+              "ligar-fretes|desligar-fretes|ligar-proposta-frete|desligar-proposta-frete")
         return 2
     cfg = config.carregar()
     if acao == "fatos":
@@ -213,6 +217,18 @@ def main() -> int:
             if n != 1:
                 print("RECUSADO: o ajuste %s nao existe neste banco (a migracao 087 nao foi aplicada?)"
                       % fretes_erp.AJUSTE)
+                return 1
+        if acao in ("ligar-proposta-frete", "desligar-proposta-frete"):
+            # #2128 etapa 2: a chave nasce na 088. Ligar exige a etapa 1 (olivia.ve_fretes) ligada.
+            if acao == "ligar-proposta-frete" and not fretes_erp.ligado(con):
+                print("RECUSADO: ligue antes os fretes liberados (ligar-fretes)")
+                return 1
+            n = con.execute("""UPDATE atendimento.ajustes SET valor = %s::jsonb, atualizado_em = now()
+                                WHERE chave = %s""", ("true" if acao == "ligar-proposta-frete" else "false",
+                                                      proposta_frete.AJUSTE)).rowcount
+            if n != 1:
+                print("RECUSADO: o ajuste %s nao existe neste banco (a migracao 088 nao foi aplicada?)"
+                      % proposta_frete.AJUSTE)
                 return 1
         if acao in ("ligar-relatorio", "desligar-relatorio"):
             # #2147 (D11): a chave nasce na 083. Ligar confere antes a porta do ERP (#2148), com o segredo das telas.
