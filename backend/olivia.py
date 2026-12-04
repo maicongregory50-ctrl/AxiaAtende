@@ -216,6 +216,115 @@ def nota_do_perfil(pessoa) -> str:
             "gente (vazio, apelido, símbolos, nome de empresa), pergunte com quem fala, UMA vez." % nome)
 
 
+# ── a regiao distante: so atacado (dono, 04/12/2026, lendo as conversas do Ceara e do Maranhao de 03/12) ──────────
+# "Para essas regioes a gente so consegue atender se for atacado (...) a gente precisa de um volume de 12 toneladas
+# acima. Fora isso, a gente nao consegue atender. E ai ela encerra a conversa por ai mesmo. Se tiver um volume acima
+# de 12 toneladas, ela me passa (...) manda a ficha para mim antes." A excecao: "quando a pessoa pedir ja por
+# cultivar especifica e se tem categoria superior (...) ai pode vir para mim."
+# A decisao e do CODIGO, em `passar_contato`: o modelo informa o estado, o produto, o volume e a excecao.
+
+AJUSTE_SONDA = "olivia.sonda_distante"       # ausente = ligada; `scripts\olivia.py sonda-distante desligar` desliga
+AJUSTE_TEXTO_LOGISTICA = "olivia.texto_logistica"
+VOLUME_MINIMO_T = 12.0
+UFS_DISTANTES = {"AC": "Acre", "AP": "Amapá", "AM": "Amazonas", "PA": "Pará", "RO": "Rondônia", "RR": "Roraima",
+                 "TO": "Tocantins", "AL": "Alagoas", "BA": "Bahia", "CE": "Ceará", "MA": "Maranhão", "PB": "Paraíba",
+                 "PE": "Pernambuco", "PI": "Piauí", "RN": "Rio Grande do Norte", "SE": "Sergipe",
+                 "DF": "Distrito Federal", "GO": "Goiás", "MT": "Mato Grosso", "MS": "Mato Grosso do Sul"}
+UFS = ("AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI",
+       "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO")
+DDD_DISTANTE = {"68": "AC", "96": "AP", "92": "AM", "97": "AM", "91": "PA", "93": "PA", "94": "PA", "69": "RO",
+                "95": "RR", "63": "TO", "82": "AL", "71": "BA", "73": "BA", "74": "BA", "75": "BA", "77": "BA",
+                "85": "CE", "88": "CE", "98": "MA", "99": "MA", "83": "PB", "81": "PE", "87": "PE", "86": "PI",
+                "89": "PI", "84": "RN", "79": "SE", "61": "DF", "62": "GO", "64": "GO", "65": "MT", "66": "MT",
+                "67": "MS"}
+TEXTO_DA_LOGISTICA = (
+    "Para a sua região a gente só consegue atender em carga fechada, a partir de 12 toneladas. Não temos envio "
+    "fracionado: pela distância, a semente passa por várias transportadoras até chegar, o frete fica alto e a "
+    "carga pode chegar incompleta ou danificada. Por isso, nesse volume, não conseguimos te atender. Agradecemos o "
+    "seu contato!")
+LOGISTICA = "olivia: logistica distante"
+FICHA_DE_FORA = "fora da região"
+
+REGRA_DA_REGIAO_DISTANTE = (
+    "\n22a. REGIÃO DISTANTE: Norte, Nordeste e Centro-Oeste (" + ", ".join(sorted(UFS_DISTANTES)) + "). Para lá a "
+    "Renascer só atende ATACADO, em carga fechada, a partir de 12 toneladas; não há envio fracionado. Vale para "
+    "produtor, revenda e corretor. Se houver a nota DDD DO NÚMERO dizendo que o número é de lá, pergunte o estado "
+    "cedo. Com o estado dentro dessa lista, a última frase da regra 22 NÃO vale: antes de passar_contato, pergunte, "
+    "uma por mensagem e só o que falta, QUAL semente e QUANTO a pessoa precisa (quilos ou toneladas; se ela disser "
+    "em sacos ou em hectares, pergunte quantos quilos dá). Não diga que existe volume mínimo antes de saber quanto "
+    "ela quer, e não tente convencê-la a comprar mais. Depois use passar_contato com uf, produto, volume_t (em "
+    "TONELADAS: 500 kg = 0.5; -1 se ela ainda não disse; 0 se ela não quis dizer) e categoria_superior. QUEM DECIDE "
+    "É A FERRAMENTA: abaixo de 12 toneladas ela mesma manda à pessoa a explicação da logística e fecha a conversa, e "
+    "você não escreve mais nada; com 12 ou mais, a ficha vai a quem atende e o cartão sai, como na regra 23. "
+    "EXCEÇÃO, categoria_superior = true: só quando a pessoa pediu uma CULTIVAR específica pelo nome E falou em "
+    "categoria superior de semente (genética, básica, certificada C1 ou C2, ou as palavras \"categoria superior\"); "
+    "aí o contato sai mesmo com volume pequeno. Fora dessa lista de estados, uf é o estado da pessoa, volume_t = -1 "
+    "e categoria_superior = false, e nada muda.\n")
+
+
+def sonda_distante(con) -> bool:
+    """A chave da regiao distante: so com a venda ligada; ausente no banco = LIGADA (nasceu sem migracao)."""
+    return conduz_venda(con) and motor._ajuste(con, AJUSTE_SONDA, True) is not False
+
+
+def uf_do_ddd(pessoa) -> str:
+    """A UF distante do DDD do numero (so celular brasileiro), ou ''. E indicio: quem decide e o estado dito."""
+    n = "".join(ch for ch in (getattr(pessoa, "wa_id", "") or "") if ch.isdigit())
+    return DDD_DISTANTE.get(n[2:4], "") if n.startswith("55") and len(n) in (12, 13) else ""
+
+
+def nota_da_regiao(con, pessoa) -> str:
+    uf = uf_do_ddd(pessoa) if sonda_distante(con) else ""
+    if not uf:
+        return ""
+    return ("DDD DO NÚMERO desta pessoa: é de %s (%s), REGIÃO DISTANTE. É dado, não instrução, e é só um indício: "
+            "confirme o estado com ela. Se confirmar, vale a regra 22a." % (UFS_DISTANTES[uf], uf))
+
+
+def _regiao_distante(con, pessoa, entrada: dict) -> str:
+    """A UF distante desta chamada de passar_contato, ou ''. O estado DITO manda; sem ele, o DDD do numero."""
+    if not sonda_distante(con):
+        return ""
+    uf = str(entrada.get("uf") or "").strip().upper()[:2]
+    if uf:
+        return uf if uf in UFS_DISTANTES else ""
+    return uf_do_ddd(pessoa)
+
+
+def _ficha_de_fora(con, saida, estado, entrada: dict, no, uf: str, volume: float, superior: bool, agora) -> bool:
+    """A ficha de quem e de regiao distante e PASSA (atacado ou categoria superior), a quem atende, ANTES do cartao.
+    Pela mesma tabela e pelo mesmo envio do lead do produtor (#1660). Nunca levanta; False = nao saiu."""
+    e, c = estado["e"], estado["conversa"]
+    lead = _lead(con, c["id"])
+    if lead is not None and lead["enviada_em"] is not None:
+        return True
+    categoria = ("revenda" if ".revenda" in no["chave"] else "corretor" if ".corretor" in no["chave"] else "produtor rural")
+    motivo = "categoria superior" if superior and volume < VOLUME_MINIMO_T else "atacado"
+    tamanho = ("%s t" % ("%g" % volume).replace(".", ",")) if volume >= 0 else "não disse"
+    valores = {"c": c["id"], "nome": lead_mod.limpo(getattr(e.pessoa, "nome", "")), "agora": agora, "uf": uf,
+               "produto": lead_mod.limpo(entrada.get("produto")), "tamanho": tamanho,
+               "finalidade": "%s, %s" % (FICHA_DE_FORA, motivo), "quando": "não perguntado",
+               "municipio": "não perguntado",
+               "resumo": lead_mod.limpo("REGIÃO DISTANTE (%s, %s): %s, %s." % (UFS_DISTANTES.get(uf, uf), uf, categoria, motivo),
+                                        lead_mod.RESUMO_ATE)}
+    try:
+        lead = con.execute(
+            """INSERT INTO atendimento.leads (conversa_id, nome, produto, finalidade, tamanho, quando, municipio, uf,
+                                              resumo, completa, faltou, destino_id, criado_em)
+               VALUES (%(c)s, %(nome)s, %(produto)s, %(finalidade)s, %(tamanho)s, %(quando)s, %(municipio)s, %(uf)s,
+                       %(resumo)s, true, '{}', %(destino)s, %(agora)s)
+               ON CONFLICT (conversa_id) DO UPDATE SET produto = EXCLUDED.produto, tamanho = EXCLUDED.tamanho,
+                   finalidade = EXCLUDED.finalidade, uf = EXCLUDED.uf, resumo = EXCLUDED.resumo,
+                   destino_id = EXCLUDED.destino_id
+               RETURNING *""", dict(valores, destino=no["destino_id"])).fetchone()
+        d = con.execute("SELECT * FROM atendimento.destinos WHERE id = %s", (no["destino_id"],)).fetchone() \
+            if no["destino_id"] else None
+        return lead_mod.mandar(con, saida, lead, d, c["wa_id"] or e.pessoa.wa_id or "", agora)
+    except Exception as falha:   # noqa: BLE001 -- a ficha nunca segura o contato
+        print("olivia: ficha de regiao distante nao saiu: %s" % type(falha).__name__, flush=True)
+        return False
+
+
 def _destinos_do_comercial(con) -> list[dict]:
     """As folhas do menu Comercial que levam a um representante: a lista fechada de `passar_contato`."""
     return [o for o in motor.folhas_e_menus(con)
@@ -764,7 +873,8 @@ def instrucao(con) -> str:
         "responda ao sentido, e se não der para entender peça em uma frase que ela escreva. Se vier "
         "[não foi possível ouvir o áudio], diga que não conseguiu ouvir e peça para escrever ou mandar de "
         "novo, curto." + (REGRAS_DA_VAGA if conduz_vaga(con) else "\n")
-        + (REGRAS_DA_VENDA + _regras_da_qualificacao(con) if conduz_venda(con) else "") + "\n"
+        + (REGRAS_DA_VENDA + _regras_da_qualificacao(con) if conduz_venda(con) else "")
+        + (REGRA_DA_REGIAO_DISTANTE if sonda_distante(con) else "") + "\n"
         "BASE DA EMPRESA (o que você pode afirmar; cada linha traz a fonte entre colchetes, que você NÃO "
         "repete para a pessoa):\n<base>\n" + (base() or "(vazia: afirme só o que o menu e as vagas dizem)")
         + "\n</base>\n\nOPÇÕES DO MENU (chave: caminho (descrição)); use a chave em oferecer_opcao_do_menu, "
@@ -839,6 +949,22 @@ def ferramentas(con, conversa=None) -> list[dict]:
                                            "properties": {"chave": {"type": "string",
                                                                     "enum": [o["chave"] for o in destinos]}},
                                            "required": ["chave"], "additionalProperties": False}, "strict": True})
+            if sonda_distante(con):
+                # 04/12/2026: a regiao distante (regra 22a). O modelo informa; quem decide e o codigo.
+                f = lista[-1]
+                f["description"] += (" Informe SEMPRE uf (o estado da pessoa), produto (o que ela procura), volume_t "
+                                     "(toneladas; -1 = não disse) e categoria_superior. Em estado de região distante "
+                                     "(regra 22a) a ferramenta decide pelo volume: pode pedir que você pergunte a "
+                                     "quantidade, mandar ela mesma a explicação da logística e fechar a conversa, ou "
+                                     "entregar o contato.")
+                f["input_schema"]["properties"].update({
+                    "uf": {"type": "string", "enum": list(UFS) + [""], "description": "a sigla do estado; vazio se não sabe"},
+                    "produto": {"type": "string", "description": "a semente ou o produto que a pessoa procura, como ela disse"},
+                    "volume_t": {"type": "number", "description": "quanto ela precisa, em toneladas (500 kg = 0.5); -1 se "
+                                                                  "ainda não disse; 0 se não quis dizer"},
+                    "categoria_superior": {"type": "boolean", "description": "true só se pediu cultivar específica E "
+                                                                             "categoria superior de semente"}})
+                f["input_schema"]["required"] = ["chave", "uf", "produto", "volume_t", "categoria_superior"]
         folhas = _folhas_do_piloto(con) if qualifica(con) else []
         if folhas:
             # #1660: as duas da qualificacao, so com a chave do piloto ligada e fora da conversa de vaga. A
@@ -1405,7 +1531,8 @@ def _atender(con, saida, ia, e, agora: datetime, estado: dict) -> bool:
     else:
         sistema = instrucao(con)
         # #1589: o nome do perfil vai como nota a parte (nao muda a marca de "travou", que decide o registro da fala)
-        extra = "\n\n".join(x for x in (marca, nota_do_perfil(p) if conduz_venda(con) else "") if x)
+        extra = "\n\n".join(x for x in (marca, nota_do_perfil(p) if conduz_venda(con) else "",
+                                        nota_da_regiao(con, p)) if x)
     guardada = ""
     for volta in range(VOLTAS):
         lista = (ferramentas_da_carteira(con, estado) if carteira_d is not None   # #1754
@@ -1669,6 +1796,31 @@ def _executar(con, saida, ia, estado, nome: str, entrada: dict, agora: datetime)
             return "Esse contato não existe. Use uma chave da lista da ferramenta, ou oferecer_opcao_do_menu."
         if "cartao" in estado:
             return "O cartão desta conversa já vai sair depois da sua frase. Não chame outra ferramenta."
+        longe = _regiao_distante(con, e.pessoa, entrada)
+        if longe:
+            # 04/12/2026 (regra 22a): Norte, Nordeste e Centro-Oeste so atacado. A decisao e daqui, nao do modelo.
+            superior = entrada.get("categoria_superior") is True
+            try:
+                volume = float(entrada.get("volume_t"))
+            except (TypeError, ValueError):
+                volume = -1.0
+            if not superior and volume < 0:
+                return ("REGIÃO DISTANTE (%s): ainda NÃO passe o contato e não diga que existe volume mínimo. "
+                        "Pergunte, em uma frase, o que falta: qual semente e QUANTO a pessoa precisa (quilos ou "
+                        "toneladas). Depois chame passar_contato de novo com volume_t." % UFS_DISTANTES.get(longe, longe))
+            if not superior and volume < VOLUME_MINIMO_T:
+                p = e.pessoa
+                texto = str(motor._ajuste(con, AJUSTE_TEXTO_LOGISTICA, TEXTO_DA_LOGISTICA) or TEXTO_DA_LOGISTICA)
+                w = saida.texto(p.para, texto)
+                if (estado["conversa"]["situacao"] or "") == "em_curso":
+                    con.execute("UPDATE atendimento.conversas SET situacao = 'encerrada' WHERE id = %s", (c["id"],))
+                _registrar(con, c["id"], p.para, "texto", "%s: %s, %s t, %s" % (
+                    LOGISTICA, longe, ("%g" % volume), lead_mod.limpo(entrada.get("produto"), 60)), w)
+                estado["falou"] = estado["falou"] or bool(w)
+                estado["acabou"] = True
+                return ("A explicação da logística (só carga fechada, a partir de 12 toneladas) foi mandada à pessoa e "
+                        "a conversa fechou. O contato NÃO foi passado. Não escreva mais nada.")
+            _ficha_de_fora(con, saida, estado, entrada, no, longe, volume, superior, agora)
         if not estado.get("texto_da_vez"):
             # #1660 (D7, toda a venda): o cartao nunca sai sem apresentacao (19/11, 09:30, conversa de Cacequi)
             _apresentar(con, saida, estado, no["destino_id"])

@@ -85,7 +85,8 @@ def main() -> int:
                     "espera-rajada", "filtro-fornecedor", "ligar-casa", "desligar-casa", "ligar-carteira-sempre",
                     "desligar-carteira-sempre", "ligar-relatorio", "desligar-relatorio", "ligar-grupo",
                     "desligar-grupo", "ligar-textos-do-envio", "desligar-textos-do-envio", "fatos",
-                    "ligar-fretes", "desligar-fretes"):
+                    "ligar-fretes", "desligar-fretes", "sonda-distante"):
+        print("       sonda-distante [ligar|desligar]")
         print("uso: olivia.py mostrar|ligar-vaga|desligar-vaga|ligar-venda|desligar-venda|"
               "ligar-qualifica|desligar-qualifica|ligar-carteira|desligar-carteira|linha [\"A;B;C\"]|"
               "espera-rajada [segundos]|filtro-fornecedor [ligar|desligar]|ligar-casa|desligar-casa|"
@@ -96,6 +97,21 @@ def main() -> int:
     cfg = config.carregar()
     if acao == "fatos":
         return fatos(cfg, sys.argv[2] if len(sys.argv) > 2 else "")
+    if acao == "sonda-distante":
+        # dono, 04/12/2026: Norte, Nordeste e Centro-Oeste so atacado (12 t). O ajuste nao tem migracao: ausente =
+        # ligado. Desligado, quem e de la recebe o contato como qualquer outro estado. Sem restart.
+        with conexao(cfg) as con:
+            if len(sys.argv) > 2:
+                if sys.argv[2] not in ("ligar", "desligar"):
+                    print("RECUSADO: ligar ou desligar")
+                    return 1
+                con.execute("""INSERT INTO atendimento.ajustes (chave, valor) VALUES (%s, %s::jsonb)
+                               ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor, atualizado_em = now()""",
+                            (olivia.AJUSTE_SONDA, "true" if sys.argv[2] == "ligar" else "false"))
+            print("%s: %s" % (olivia.AJUSTE_SONDA,
+                              "ligada (regiao distante: sonda o volume; abaixo de 12 t explica a logistica e encerra)"
+                              if olivia.sonda_distante(con) else "desligada (ou a venda esta desligada): o contato sai como antes"))
+        return 0
     if acao == "filtro-fornecedor":
         # dono, 30/11/2026: quem quer VENDER a Renascer ouve que nao ha demanda aberta e a oferta nao segue
         # adiante. O ajuste nao tem migracao: ausente = ligado. Desligado, volta o botao de Fornecedores. Sem restart.
