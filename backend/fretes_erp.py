@@ -1,0 +1,140 @@
+"""#2128: os FRETES LIBERADOS do ERP para a OlivIA. Spec e plano: docs/specs/2026-12-04-olivia-le-os-fretes-liberados*.md.
+A porta do ERP e o #2416 (GET /logistica/agente/fretes-liberados, atividade LOG.OFR).
+
+No molde do relatorio de produtos (#2147), com uma diferenca: a pergunta e de conversa ("tem carga de Buri pra
+Cunha Pora?"), entao em vez de pedido e volta ha uma COPIA.
+
+1. **As TELAS** (`volta`, a cada minuto, so com `olivia.ve_fretes` ligada): buscam a lista no ERP e trocam a
+   copia inteira numa transacao. O ERP fora mantem a copia anterior, com a hora.
+2. **O RECEPCIONISTA** (a ferramenta `ver_fretes`): le a copia e devolve o TEXTO que vai ao modelo. O recepcionista,
+   que a internet alcanca, nao le o ERP (#971): le so esta tabela.
+
+O VALOR ANTT NAO VAI AO MODELO (decisao do dono, 04/12: "pode ler o valor para deixar pronto o degrau, mas nao pode
+falar na etapa 1"). Ele e copiado e fica fora de `texto`. O numero do frete tambem nao vai: o filtro de saida
+recusaria "FRT-2026-0189" (numero de 5+ digitos) e o transportador nao precisa dele.
+"""
+from __future__ import annotations
+
+import re
+from datetime import datetime, timedelta, timezone
+
+from . import erp
+from . import motor
+from .banco import conexao
+
+AJUSTE = "olivia.ve_fretes"
+AJUSTE_COPIA = "fretes.copiado_em"
+INTERVALO_SEGUNDOS = 60
+VELHA = timedelta(minutes=10)
+MAX_PRODUTOS = 4
+
+SEM_LISTA = ("Não consigo conferir a lista de cargas agora. Não confirme nem negue a carga: ofereça o botão do "
+             "setor de Fretes para a pessoa falar com quem atende.")
+NENHUMA = ("Nenhuma carga liberada agora. Diga que essa carga não está aberta conosco agora e ofereça o botão do "
+           "setor de Fretes do mesmo jeito: quem atende confere.")
+
+
+def ligado(con) -> bool:
+    return motor._ajuste(con, AJUSTE, False) is True
+
+
+# ── as TELAS ─────────────────────────────────────────────────────────────────
+
+def _trocar(con, fretes: list[dict]) -> None:
+    con.execute("DELETE FROM atendimento.fretes_liberados")
+    for f in fretes:
+        con.execute(
+            """INSERT INTO atendimento.fretes_liberados (numero, origem, paradas, destino, data_frete, distancia_km,
+                                                         produtos, peso_kg, valor_antt, liberado_em)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+            (f["numero"], f.get("origem") or "", list(f.get("paradas") or []), f.get("destino") or "",
+             f.get("data_frete"), f.get("distancia_km"), list(f.get("produtos") or []), f.get("peso_kg"),
+             f.get("valor_antt"), f["liberado_em"]))
+    con.execute("""INSERT INTO atendimento.ajustes (chave, valor) VALUES (%s, to_jsonb(now()::text))
+                   ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor, atualizado_em = now()""", (AJUSTE_COPIA,))
+
+
+def volta(cfg, buscar=erp.fretes_liberados, token=erp.token_do_relatorio) -> dict:
+    """Uma volta das TELAS. {"fretes": n} ou {"erro": motivo}; desligada, {"desligada": True} e nada muda."""
+    with conexao(cfg) as con:
+        if not ligado(con):
+            return {"desligada": True}
+    if not cfg.erp_segredo:
+        return {"erro": "a ligação com o ERP não está ligada"}
+    try:
+        fretes = buscar(cfg, token(cfg))
+    except erp.ErpIndisponivel as e:
+        return {"erro": str(e)}
+    with conexao(cfg) as con:
+        _trocar(con, fretes)
+    return {"fretes": len(fretes)}
+
+
+def laco(cfg, parar) -> None:
+    """O laco das TELAS (main.py), a cada minuto. Nunca derruba as telas."""
+    while True:
+        try:
+            r = volta(cfg)
+            if "erro" in r:
+                print("fretes: %s" % r["erro"], flush=True)
+        except Exception as falha:  # noqa: BLE001
+            print("fretes: %s" % type(falha).__name__, flush=True)
+        if parar.wait(INTERVALO_SEGUNDOS):
+            return
+
+
+# ── o RECEPCIONISTA: o texto da ferramenta ───────────────────────────────────
+
+_CLASSE = re.compile(r"\s+S\d\b.*$|\s+\d{2}/\d{2}\s*$", re.IGNORECASE)   # "... S2 25/25": a classe e a safra
+
+
+def _produto(nome: str) -> str:
+    """"SEMENTES DE CENTEIO IPR 89 S2 25/25" -> "sementes de centeio IPR 89": sem a classe e a safra (o transportador
+    nao precisa, e "25/25" so confunde)."""
+    n = _CLASSE.sub("", (nome or "").strip())
+    return " ".join(p if any(c.isdigit() for c in p) or len(p) <= 3 and p.isupper() and p not in ("DE", "DA", "DO")
+                    else p.lower() for p in n.split())
+
+
+def _peso(kg) -> str:
+    if kg is None:
+        return ""
+    kg = float(kg)
+    if kg >= 1000:
+        t = round(kg / 1000)
+        return "cerca de %d tonelada%s" % (t, "" if t == 1 else "s")
+    return "cerca de %d kg" % round(kg)
+
+
+def _linha(i: int, f: dict) -> str:
+    rota = "de %s para %s" % (f["origem"] or "(origem não informada)", f["destino"] or "(destino não informado)")
+    meio = [c for c in (f["paradas"] or []) if c and c not in (f["destino"], f["origem"])]
+    if meio:
+        rota += ", passando por " + ", ".join(meio)
+    partes = [rota]
+    if f["data_frete"]:
+        partes.append("carregamento em %s" % f["data_frete"].strftime("%d/%m"))
+    produtos = [_produto(p) for p in (f["produtos"] or [])]
+    if produtos:
+        partes.append(", ".join(produtos[:MAX_PRODUTOS]) + (" e outros" if len(produtos) > MAX_PRODUTOS else ""))
+    if f["peso_kg"] is not None:
+        partes.append(_peso(f["peso_kg"]))
+    if f["distancia_km"]:
+        partes.append("cerca de %d km em linha reta" % round(float(f["distancia_km"])))
+    return "- Carga %d: %s." % (i, "; ".join(partes))
+
+
+def texto(con, agora: datetime | None = None) -> str:
+    """O que `ver_fretes` devolve ao modelo. Sem valor ANTT e sem numero do frete (ver o cabecalho)."""
+    agora = agora or datetime.now(timezone.utc)
+    copia = con.execute("SELECT atualizado_em FROM atendimento.ajustes WHERE chave = %s AND valor <> 'null'::jsonb",
+                        (AJUSTE_COPIA,)).fetchone()
+    if not copia or agora - copia["atualizado_em"] > VELHA:
+        return SEM_LISTA
+    fretes = con.execute(
+        """SELECT origem, paradas, destino, data_frete, distancia_km, produtos, peso_kg
+             FROM atendimento.fretes_liberados ORDER BY data_frete NULLS LAST, liberado_em""").fetchall()
+    if not fretes:
+        return NENHUMA
+    return ("CARGAS LIBERADAS PARA CARGA (a lista da Logística; confirme só o que está aqui):\n"
+            + "\n".join(_linha(i, dict(f)) for i, f in enumerate(fretes, 1)))

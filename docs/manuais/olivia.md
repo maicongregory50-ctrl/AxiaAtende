@@ -3,6 +3,7 @@
 **Chamado:** #1520 · **Spec:** `C:\AxiaAtende\docs\specs\2026-11-14-a-olivia-anonima-fala.md`
 · **O cliente da carteira no boletim:** #1754, `C:\AxiaAtende\docs\specs\2026-11-24-olivia-atende-a-carteira-no-boletim.md`
 · **O cliente do cadastro fala sempre com ela:** #2129, `C:\AxiaAtende\docs\specs\2026-12-01-o-cliente-do-cadastro-fala-sempre-com-a-olivia.md`
+· **Os fretes liberados:** #2128, `C:\AxiaAtende\docs\specs\2026-12-04-olivia-le-os-fretes-liberados.md`
 · **Código:** `C:\AxiaAtende\backend\olivia.py`
 
 ## 1. Para que serve
@@ -350,6 +351,15 @@ autenticado são os próximos degraus, em chamados próprios.
   robô ("não consegui entender", "em breve você será atendido") fica sem resposta a partir da segunda vez.
 - **Não manda de novo o contato que a pessoa já recebeu nas últimas 24 horas**, a não ser que ela peça
   o contato outra vez.
+- **Confirma a carga liberada, e não negocia** (#2128, com a chave `olivia.ve_fretes`): quando o
+  transportador fala de uma carga nossa ("vi no Fretebras o frete de Cunha Porã pra Itapeva"), ela confere a
+  lista dos fretes que a Logística **liberou para carga** na tela Fretes do ERP e ainda estão sem frota. Se
+  bate, confirma a carga e diz **as cidades, a data do carregamento, o produto e o peso** (em toneladas);
+  depois oferece o botão de Fretes. Se não bate, diz que essa carga não está aberta agora e oferece o botão
+  do mesmo jeito. **Nunca diz valor** (nem o valor base da ANTT, que a lista traz para o degrau seguinte),
+  **nunca diz o cliente** e não negocia: isso é com quem atende. A lista chega em até 1 minuto; se o ERP
+  ficar mais de 10 minutos sem responder, ela não confirma nem nega e passa o botão. Quem só se apresenta
+  ou oferece frete continua ouvindo que não há demanda aberta.
 - **Sabe quem atende cada setor, e não a negociação** (30/11/2026): ela conhece o primeiro nome de quem
   atende Fretes, Financeiro, Qualidade e Fornecedores, o mesmo da tela **Destinos**. Se a pessoa disser
   "estou negociando com o Benedito", ela confirma que é ele quem cuida de fretes e oferece o botão, para a
@@ -492,6 +502,22 @@ das telas, por isso a janela elevada). `desligar-relatorio` volta na hora, sem r
 oferta somem, e os pedidos ainda não enviados expiram com a janela. Conferir em
 `http://127.0.0.1:8008/saude`: `"olivia_relatorio"`. No ERP, tirar CRM.REL do usuário ATENDIMENTO também
 desliga: todo pedido vira *"não foi possível gerar agora"*.
+
+**Os fretes liberados** (#2128) têm a chave `olivia.ve_fretes`, que nasce desligada. Ela **só serve com a
+porta do ERP no ar** (#2416: a rota dos fretes liberados e a atividade LOG.OFR do agente ATENDIMENTO). Em
+janela elevada, em produção:
+
+```
+cd C:\AxiaAtende
+$env:AXIAATENDE_AMBIENTE = 'producao'; $env:AXIAATENDE_PROCESSO = 'recepcionista'
+.\.venv\Scripts\python.exe scripts\olivia.py ligar-fretes
+```
+
+`ligar-fretes` **recusa** se a porta do ERP não responder (ele usa o segredo das telas, por isso a janela
+elevada). Ligada, as telas copiam a lista do ERP a cada minuto. `desligar-fretes` volta na hora, sem
+restart: a ferramenta e a regra somem e a cópia para. No ERP, tirar LOG.OFR do usuário ATENDIMENTO também
+desliga: a cópia envelhece e, depois de 10 minutos, ela só passa o botão. **Quem decide o que ela confirma
+é a Logística**, pelo botão **Liberar / Retirar** da tela Fretes do ERP.
 
 **O cliente de várias unidades pelo grupo** (#2163) tem a chave `olivia.reconhece_grupo`, que nasce desligada.
 Ela **só serve com o #2170 no ar no ERP** (a agenda trazendo o grupo de cada cadastro, e a porta do relatório
