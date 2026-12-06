@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend import config  # noqa: E402
+from backend import chaves, config  # noqa: E402
 from backend.banco import conexao  # noqa: E402
 
 
@@ -27,13 +27,13 @@ def main() -> int:
         return 2
     cfg = config.carregar()
     with conexao(cfg) as con:
-        if acao.endswith("-arquivo"):
-            con.execute("""UPDATE atendimento.ajustes SET valor = %s::jsonb, atualizado_em = now()
-                            WHERE chave = 'pendencias.arquivo_volta'""",
-                        ("true" if acao == "ligar-arquivo" else "false",))
-        elif acao != "ver":
-            con.execute("""UPDATE atendimento.ajustes SET valor = %s::jsonb, atualizado_em = now()
-                            WHERE chave = 'pendencias.ligado'""", ("true" if acao == "ligar" else "false",))
+        if acao != "ver":
+            # #2436: pelo caminho unico da tela Chaves e dos scripts (backend/chaves.py), com o historico
+            chave = "pendencias.arquivo_volta" if acao.endswith("-arquivo") else "pendencias.ligado"
+            motivo = chaves.mudar(con, chave, acao.startswith("ligar"), chaves.quem_no_servidor(), "script")
+            if motivo:
+                print("RECUSADO: %s" % motivo)
+                return 1
         ligado = con.execute("SELECT valor FROM atendimento.ajustes WHERE chave = 'pendencias.ligado'").fetchone()
         arquivo = con.execute("SELECT valor FROM atendimento.ajustes WHERE chave = 'pendencias.arquivo_volta'").fetchone()
         cursor = con.execute("SELECT valor FROM atendimento.ajustes WHERE chave = 'pendencias.cursor'").fetchone()

@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend import audio, config  # noqa: E402
+from backend import audio, chaves, config  # noqa: E402
 from backend.banco import conexao  # noqa: E402
 
 
@@ -79,8 +79,11 @@ def main() -> int:
     with conexao(cfg) as con:
         if acao != "ver":
             chave = "audio.de_fora" if acao.endswith("-fora") else "audio.transcrever"
-            con.execute("""UPDATE atendimento.ajustes SET valor = %s::jsonb, atualizado_em = now()
-                            WHERE chave = %s""", ("true" if acao.startswith("ligar") else "false", chave))
+            # #2436: pelo caminho unico da tela Chaves e dos scripts (backend/chaves.py), com o historico
+            motivo = chaves.mudar(con, chave, acao.startswith("ligar"), chaves.quem_no_servidor(), "script")
+            if motivo:
+                print("RECUSADO: %s" % motivo)
+                return 1
         s = audio.saude(cfg, con)
         n = con.execute("""SELECT count(*) FILTER (WHERE transcrito_em IS NOT NULL) AS transcritos,
                                   count(*) FILTER (WHERE erro <> '') AS com_erro,

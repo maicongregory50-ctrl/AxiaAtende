@@ -18,32 +18,21 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend import config, envio, modelos_meta  # noqa: E402
+from backend import chaves, config, envio  # noqa: E402
 from backend.banco import conexao  # noqa: E402
 
 CHAVE = "material.personalizado"
 
 
-def situacao_na_meta(cfg, http=None) -> str:
-    """A situacao do `material_personalizado` na Meta (APPROVED, PENDING, REJECTED...), ou "AUSENTE".
-    Levanta RuntimeError quando nao da para perguntar."""
-    try:
-        modelos = modelos_meta.ver(cfg, http)
-    except SystemExit as falta:   # _cliente sem o token: nao e producao elevada
-        raise RuntimeError(str(falta)) from None
-    except Exception as falha:  # noqa: BLE001 -- rede, resposta torta: nao se liga no escuro
-        raise RuntimeError("a Meta nao respondeu: %s" % str(falha)[:200]) from None
-    achados = [t for t in modelos if t.get("name") == envio.PERSONALIZADO]
-    if not achados:
-        return "AUSENTE"
-    return str(achados[0].get("status") or "?").upper()
+#: A pergunta a Meta mora em backend/chaves.py (#2436): e o pre-requisito de ligar, o mesmo da tela Chaves.
+situacao_na_meta = chaves.situacao_na_meta
 
 
-def trocar(cfg, ligar: bool) -> None:
+def trocar(cfg, ligar: bool, http=None) -> str:
+    """#2436: pelo caminho unico da tela Chaves e dos scripts (backend/chaves.py), com o historico. Ligar confere
+    antes o modelo APPROVED na Meta. Devolve "" ou o motivo da recusa."""
     with conexao(cfg) as con:
-        con.execute("""INSERT INTO atendimento.ajustes (chave, valor) VALUES (%s, %s::jsonb)
-                       ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor, atualizado_em = now()""",
-                    (CHAVE, "true" if ligar else "false"))
+        return chaves.mudar(con, CHAVE, ligar, chaves.quem_no_servidor(), "script", cfg=cfg, http=http)
 
 
 def mostrar(cfg) -> None:
@@ -59,18 +48,11 @@ def main(argv=None, cfg=None, http=None) -> int:
         print("uso: material.py ver|ligar|desligar")
         return 2
     cfg = cfg or config.carregar()
-    if acao == "ligar":
-        try:
-            st = situacao_na_meta(cfg, http)
-        except RuntimeError as falha:
-            print("RECUSADO: nao consegui perguntar a Meta se o %s esta aprovado (%s)." % (envio.PERSONALIZADO, falha))
+    if acao in ("ligar", "desligar"):
+        motivo = trocar(cfg, acao == "ligar", http)
+        if motivo:
+            print("RECUSADO: %s" % motivo)
             return 1
-        if st != "APPROVED":
-            print("RECUSADO: o %s esta %s na Meta; so liga com ele APPROVED." % (envio.PERSONALIZADO, st))
-            return 1
-        trocar(cfg, True)
-    elif acao == "desligar":
-        trocar(cfg, False)
     mostrar(cfg)
     return 0
 

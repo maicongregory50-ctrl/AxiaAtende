@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend import config  # noqa: E402
+from backend import chaves, config  # noqa: E402
 from backend.banco import conexao  # noqa: E402
 
 CHAVE = "pendencias.aprovacao.ligado"
@@ -28,8 +28,11 @@ def main() -> int:
     cfg = config.carregar()
     with conexao(cfg) as con:
         if acao != "ver":
-            con.execute("""UPDATE atendimento.ajustes SET valor = %s::jsonb, atualizado_em = now()
-                            WHERE chave = %s""", ("true" if acao == "ligar" else "false", CHAVE))
+            # #2436: pelo caminho unico da tela Chaves e dos scripts (backend/chaves.py), com o historico
+            motivo = chaves.mudar(con, CHAVE, acao == "ligar", chaves.quem_no_servidor(), "script")
+            if motivo:
+                print("RECUSADO: %s" % motivo)
+                return 1
         r = con.execute("SELECT valor FROM atendimento.ajustes WHERE chave = %s", (CHAVE,)).fetchone()
         envio = con.execute("SELECT valor FROM atendimento.ajustes WHERE chave = 'pendencias.ligado'").fetchone()
         n = con.execute("""SELECT m.estado, count(*) AS n FROM atendimento.pendencias_mensagens m

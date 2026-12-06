@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend import config, cooperante  # noqa: E402
+from backend import chaves, config, cooperante  # noqa: E402
 from backend.banco import conexao  # noqa: E402
 
 USO = "uso: cooperante.py mostrar|ligar|desligar"
@@ -25,15 +25,11 @@ def rodar(con, acao: str) -> int:
         print(USO)
         return 2
     if acao in ("ligar", "desligar"):
-        if acao == "ligar" and cooperante.destino(con) is None:
-            print("RECUSADO: o ajuste %s nao aponta um destino da tela Destinos." % cooperante.AJUSTE_DESTINO)
-            return 1
-        n = con.execute("""UPDATE atendimento.ajustes SET valor = %s::jsonb, atualizado_em = now()
-                            WHERE chave = %s""", ("true" if acao == "ligar" else "false",
-                                                  cooperante.AJUSTE_CHAVE)).rowcount
-        if n != 1:
-            print("RECUSADO: o ajuste %s nao existe neste banco (a migracao 073 nao foi aplicada?)"
-                  % cooperante.AJUSTE_CHAVE)
+        # #2436: pelo caminho unico da tela Chaves e dos scripts (backend/chaves.py): a mesma conferencia do
+        # contato e da linha da 073, e o historico
+        motivo = chaves.mudar(con, cooperante.AJUSTE_CHAVE, acao == "ligar", chaves.quem_no_servidor(), "script")
+        if motivo:
+            print("RECUSADO: %s" % motivo)
             return 1
     existe = con.execute("SELECT 1 FROM atendimento.ajustes WHERE chave = %s",
                          (cooperante.AJUSTE_CHAVE,)).fetchone()

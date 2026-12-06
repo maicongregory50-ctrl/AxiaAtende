@@ -375,12 +375,12 @@ def _cfg(cfg):
     return cfg() if callable(cfg) else cfg
 
 
-def _parceria_ok(con) -> bool:
+def parceria_ok(con) -> bool:
     from . import interesse, textos_do_envio
     return textos_do_envio.alguma_parceria(con) if textos_do_envio.ligada(con) else interesse.parceria()[0]
 
 
-def _de_onde(con) -> str:
+def de_onde(con) -> str:
     from . import interesse, textos_do_envio
     return "das ondas aprovadas no Marketing" if textos_do_envio.ligada(con) else str(interesse.PARCERIA)
 
@@ -401,7 +401,7 @@ def _req_qualifica(con, cfg, http) -> str:
 
 
 def _req_carteira(con, cfg, http) -> str:
-    return "" if _parceria_ok(con) else "o texto da parceria (%s) ainda nao esta APROVADO" % _de_onde(con)
+    return "" if parceria_ok(con) else "o texto da parceria (%s) ainda nao esta APROVADO" % de_onde(con)
 
 
 def _req_carteira_sempre(con, cfg, http) -> str:

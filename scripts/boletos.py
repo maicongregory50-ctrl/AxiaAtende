@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend import config  # noqa: E402
+from backend import chaves, config  # noqa: E402
 from backend.banco import conexao  # noqa: E402
 
 
@@ -26,9 +26,11 @@ def main() -> int:
     cfg = config.carregar()
     with conexao(cfg) as con:
         if acao != "ver":
-            con.execute("""INSERT INTO atendimento.ajustes (chave, valor) VALUES ('boletos.receber', %s::jsonb)
-                           ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor, atualizado_em = now()""",
-                        ("true" if acao == "ligar" else "false",))
+            # #2436: pelo caminho unico da tela Chaves e dos scripts (backend/chaves.py), com o historico
+            motivo = chaves.mudar(con, "boletos.receber", acao == "ligar", chaves.quem_no_servidor(), "script")
+            if motivo:
+                print("RECUSADO: %s" % motivo)
+                return 1
         ligado = con.execute("SELECT valor FROM atendimento.ajustes WHERE chave = 'boletos.receber'").fetchone()
         n = con.execute("""SELECT estado, count(*) AS n FROM atendimento.boletos_transito
                             WHERE criado_em > now() - interval '30 days' GROUP BY estado ORDER BY estado""").fetchall()

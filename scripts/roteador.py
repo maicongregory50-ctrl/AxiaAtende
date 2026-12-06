@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend import config, roteador  # noqa: E402
+from backend import chaves, config, roteador  # noqa: E402
 from backend.banco import conexao  # noqa: E402
 
 
@@ -30,8 +30,11 @@ def main() -> int:
     agora = datetime.now(timezone.utc)
     with conexao(cfg) as con:
         if acao != "ver":
-            con.execute("""UPDATE atendimento.ajustes SET valor = %s::jsonb, atualizado_em = now()
-                            WHERE chave = 'roteador.ligado'""", ("true" if acao == "ligar" else "false",))
+            # #2436: pelo caminho unico da tela Chaves e dos scripts (backend/chaves.py), com o historico
+            motivo = chaves.mudar(con, "roteador.ligado", acao == "ligar", chaves.quem_no_servidor(), "script")
+            if motivo:
+                print("RECUSADO: %s" % motivo)
+                return 1
         ligado = roteador.ligado(con)
         carencia = roteador.carencia(con)
         m = roteador.medida(con, agora, dias)

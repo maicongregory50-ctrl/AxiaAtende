@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend import config  # noqa: E402
+from backend import chaves, config  # noqa: E402
 from backend.banco import conexao  # noqa: E402
 
 CHAVE = "pendencias.juntar_minutos"
@@ -34,8 +34,8 @@ def main() -> int:
             print("RECUSADO: o ajuste %s nao existe neste banco (a migracao 052 nao foi aplicada?)" % CHAVE)
             return 1
         if args[0] == "juntar":
-            con.execute("UPDATE atendimento.ajustes SET valor = %s::jsonb, atualizado_em = now() WHERE chave = %s",
-                        (args[1], CHAVE))
+            # #2436: com a linha no historico das chaves (backend/chaves.py)
+            chaves.gravar_valor(con, CHAVE, int(args[1]), chaves.quem_no_servidor(), criar=False)
         agora = con.execute("SELECT valor FROM atendimento.ajustes WHERE chave = %s", (CHAVE,)).fetchone()["valor"]
     print("juncao do chamado no WhatsApp: %s min (era %s; ambiente %s). Vale na proxima volta, sem restart."
           % (agora, antes["valor"], cfg.ambiente))
