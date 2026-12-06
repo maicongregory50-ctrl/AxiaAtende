@@ -9,6 +9,36 @@ body {
 button, select, input { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .55; }
+
+/* ── Botões padrão da casa (#2418, trazidos pelo #2432) ──────────────────────────────────────────────────
+   A MESMA FORMA do ERP (C:\AxiaGestaorontend\src\index.css): dois tamanhos (34 px nas ações da página, 28 px em
+   tabela, linha e filtro), borda de 1 px em toda variante (verde e branco com a mesma altura), e a COR da família do
+   Atende (#1200): o "verde" do padrão é o violeta primário daqui. */
+.btn, .btn-verde, .btn-contorno, .btn-texto, .btn-perigo, .btn-perigo-cheio {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  box-sizing: border-box; min-height: 34px; padding: 0 14px;
+  font-family: inherit; font-size: 13px; font-weight: 500; line-height: 1.2;
+  border: 1px solid transparent; border-radius: 8px;
+  white-space: nowrap; text-decoration: none; cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.btn-compacto { min-height: 28px; padding: 0 10px; font-size: 12px; gap: 5px; }
+.btn-so-icone { padding: 0; width: 34px; }
+.btn-so-icone.btn-compacto { width: 28px; }
+.btn-verde { background: var(--at-violeta); border-color: var(--at-violeta); color: var(--at-sobre-cor); }
+.btn-verde:hover:not(:disabled) { background: var(--at-primaria-escura); border-color: var(--at-primaria-escura); }
+.btn-contorno { background: var(--at-superficie); border-color: var(--at-borda); color: var(--at-texto); }
+.btn-contorno:hover:not(:disabled) { background: var(--at-fundo); }
+.btn-texto { background: transparent; border-color: transparent; color: var(--at-violeta); padding-left: 6px; padding-right: 6px; }
+.btn-texto:hover:not(:disabled) { background: var(--at-superficie-hover); }
+.btn-perigo { background: var(--at-superficie); border-color: var(--at-erro-borda); color: var(--at-erro); }
+.btn-perigo:hover:not(:disabled) { background: var(--at-erro-fundo); }
+.btn-perigo-cheio { background: var(--at-erro); border-color: var(--at-erro); color: var(--at-sobre-cor); }
+button:disabled, .btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+/* as peças copiadas do ERP (Abas) leem estes nomes; aqui eles apontam para as cores do Atende */
+:root { --primary: var(--at-violeta); --surface: var(--at-superficie); --bg: var(--at-fundo); --border: var(--at-borda); --text: var(--at-texto); }
+/* o ponto do núcleo dos ícones acende no lilás da família */
+.ax-fx:hover .ax-ic-s, .ax-fx:focus-visible .ax-ic-s { --ax-icone-acento: var(--at-lilas); }
 select, input[type=password], input:not([type]) {
   border: 1px solid var(--at-borda); border-radius: 6px; padding: 7px 9px; background: var(--at-superficie);
 }
@@ -20,10 +50,6 @@ select, input[type=password], input:not([type]) {
 .marca.grande { color: var(--at-violeta-profunda); font-size: 24px; margin-bottom: 18px; }
 [data-theme="dark"] .marca.grande { color: var(--at-texto-forte); }
 
-.primario {
-  background: var(--at-violeta); color: var(--at-sobre-cor); border: 0; border-radius: 6px; padding: 8px 16px;
-}
-.primario:hover:not(:disabled) { background: var(--at-primaria-escura); }
 .link { background: none; border: 0; color: var(--at-violeta); text-decoration: underline; padding: 4px 6px; }
 .perigo { color: var(--at-erro); }
 button.perigo:not(.link) { background: var(--at-erro); color: var(--at-sobre-cor); border: 0; border-radius: 6px; padding: 6px 12px; }
@@ -50,7 +76,7 @@ button.perigo:not(.link) { background: var(--at-erro); color: var(--at-sobre-cor
 }
 .lateral nav button svg { flex-shrink: 0; opacity: .8; }
 .lateral nav button:hover { background: rgba(255,255,255,.07); }
-.lateral nav button.ativa { background: rgba(255,255,255,.14); color: #fff; font-weight: 600; }
+.lateral nav button.ativa { background: rgba(255,255,255,.14); color: #fff; }  /* #2417: só cor e fundo mudam */
 .lateral nav button.ativa svg { opacity: 1; }
 .lateral .contador {
   margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--at-acento);
@@ -423,7 +449,6 @@ button.caixa-foto { padding: 0; text-align: left; }
   .lateral nav .menu-grupo { flex-direction: row; flex-wrap: wrap; margin: 0; }
   .lateral nav .menu-grupo-nome { display: none; }
 }
-.secundario { background: var(--at-superficie); color: var(--at-violeta); border: 1px solid var(--at-violeta); border-radius: 6px; padding: 8px 16px; }
 .plano { display: flex; flex-direction: column; gap: 16px; }
 .plano h1 { margin: 2px 0 4px; font-size: 26px; color: var(--at-titulo); }
 .plano h2 { margin: 0; font-size: 16px; }
@@ -473,14 +498,12 @@ button.caixa-foto { padding: 0; text-align: left; }
 .selo.tipo-atividade { background: var(--at-superficie-hover); color: var(--at-info); }
 .abas-trimestre { display: flex; gap: 6px; }
 .abas-trimestre button { border: 1px solid var(--at-borda); background: var(--at-superficie); border-radius: 6px; padding: 8px 14px; min-width: 48px; }
-.abas-trimestre button.ativa { background: var(--at-violeta); color: var(--at-sobre-cor); border-color: var(--at-violeta); font-weight: 600; }
 .okr-objetivo { background: var(--at-profunda); color: var(--at-sobre-escuro-texto); border-radius: 10px; padding: 16px 20px; display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
 .okr-objetivo > div:first-child { flex: 1; min-width: 240px; }
 .okr-objetivo .rotulo { color: var(--at-ok); }
 .okr-objetivo p { margin: 4px 0 0; font-size: 19px; font-weight: 600; }
 .okr-objetivo textarea { margin-top: 6px; }
 .link.claro { color: var(--at-sobre-escuro-texto); }
-.primario.claro { background: var(--at-superficie); color: var(--at-violeta); }
 .okr-tabela { padding: 0; gap: 0; overflow-x: auto; }
 .okr-tabela > .link { margin: 10px 16px; align-self: flex-start; }
 .okr-tabela > .plano-form { margin: 0 16px 12px; }
@@ -553,7 +576,6 @@ button.caixa-foto { padding: 0; text-align: left; }
 .parceira-logo-previa.escura .nota { color: var(--at-sobre-escuro-brando); }
 .parceira-logo-mini img { width: 72px; height: 40px; object-fit: contain; background: var(--at-superficie); border: 1px solid var(--at-borda); border-radius: 4px; padding: 3px; }
 .botao-arquivo { cursor: pointer; display: inline-block; font-size: 14px; }
-a.primario { display: inline-block; text-decoration: none; }
 .confirmar-contato { font-size: 14px; }
 @media (max-width: 640px) { .parceira-dados { grid-template-columns: 90px 1fr; } }
 
@@ -563,4 +585,3 @@ a.primario { display: inline-block; text-decoration: none; }
 .catalogo-clientes .agrupa { margin: 18px 0 6px; font-size: 13px; color: var(--at-texto-brando); text-transform: uppercase; letter-spacing: .5px; }
 .faixa-proposta { background: var(--at-aviso-fundo); border: 1px solid var(--at-aviso); color: var(--at-urgente); padding: 8px 12px; border-radius: 6px; font-size: 14px; }
 .baixar-tudo { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
-a.secundario { display: inline-block; text-decoration: none; }

@@ -4,6 +4,8 @@
 import React, { useEffect, useState } from 'react'
 import { mandar, pegar, quando } from './api.js'
 import EnviosClientes from './EnviosClientes.jsx'
+import { Icone } from './components/ui/icones/icones.jsx'
+import Abas from './components/ui/Abas.jsx'
 
 const NOTA = { GREEN: 'verde', YELLOW: 'amarela', RED: 'vermelha', UNKNOWN: 'sem leitura' }
 const GUIAS = [['clientes', 'Clientes'], ['equipes', 'Equipes'], ['chamados', 'Chamados']]
@@ -64,15 +66,14 @@ export default function Envios() {
         <p className="aviso erro"><b>Envio à carteira SEGURADO</b>
           {lista.segurado.em ? ` desde ${quando(lista.segurado.em)}` : ''}{lista.segurado.por ? ` por ${lista.segurado.por}` : ''}.
           {' '}Nenhum convite sai, e todo pedido novo entra suspenso.</p>)}
-      <div className="guias">
-        {GUIAS.map(([k, rot]) => <button key={k} className={'guia' + (guia === k ? ' aberta' : '')} onClick={() => abrir(k)}>{rot}</button>)}
+      <Abas itens={GUIAS.map(([k, rot]) => ({ chave: k, rotulo: rot }))} ativa={guia} onChange={abrir} acoes={
         <span className="guias-fim">
           {lista && lista.nota && <span className="leve">Nota do número: <b>{NOTA[lista.nota.nota]}</b></span>}
           {lista && lista.segurado && (lista.segurado.ligado
-            ? <button className="secundario" onClick={() => segurarTudo(false)}>Soltar o envio</button>
-            : <button className="secundario" onClick={() => segurarTudo(true)}>Segurar tudo</button>)}
+            ? <button className="btn btn-contorno" onClick={() => segurarTudo(false)}>Soltar o envio</button>
+            : <button className="btn btn-contorno" onClick={() => segurarTudo(true)}>Segurar tudo</button>)}
         </span>
-      </div>
+      } />
       {guia === 'clientes' && <EnviosClientes segurado={lista && lista.segurado} aoMudar={carregar} />}
       {guia === 'equipes' && lista && !(lista.avisos || []).length && <p className="vazio">Nenhum aviso à equipe nos últimos 30 dias.</p>}
       {guia === 'chamados' && lista && !(lista.chamados || []).length && <p className="vazio">Nenhum chamado no WhatsApp nos últimos 30 dias.</p>}
@@ -106,7 +107,7 @@ export default function Envios() {
                 <tr key={c.id}>
                   <td>{c.referencia} <span className="leve">{c.titulo}</span></td>
                   <td><span className="leve">{c.numero}</span></td>
-                  <td>{c.sentido === 'saiu' ? '→' : '←'}</td>
+                  <td>{c.sentido === 'saiu' ? <Icone nome="seta" size={14} title="Saiu" /> : <Icone nome="voltar" size={14} title="Chegou" />}</td>
                   <td>{CLASSE_CHAMADO[c.classe] || c.classe}{c.resultado === 'nao_ficou_bom' ? ': não ficou bom' : ''}
                     <div className="leve">{c.texto}</div></td>
                   <td><span className={'selo ' + (ESTADO_CHAMADO[c.estado] || ['', ''])[1]}>{(ESTADO_CHAMADO[c.estado] || [c.estado])[0]}</span>

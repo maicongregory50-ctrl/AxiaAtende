@@ -28,7 +28,6 @@
 .atende .selo.v { background: var(--at-ok-fundo); color: var(--at-ok); }
 .atende .selo.a { background: var(--at-aviso-fundo); color: var(--at-aviso); }
 .atende .selo.r { background: var(--at-erro-fundo); color: var(--at-erro); }
-.atende .secundario { background: var(--at-superficie); color: var(--at-violeta); border: 1px solid var(--at-borda); border-radius: 6px; padding: 6px 12px; }
 .atende input[type=time] { border: 1px solid var(--at-borda); border-radius: 6px; padding: 5px; }
 .atende .num { white-space: nowrap; }
 .atende .filtros label.caixa { display: inline-flex; flex-direction: row; align-items: center; gap: 4px; width: auto; flex: none; }
@@ -62,17 +61,13 @@
 .atende .linha-ajuste { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .atende .dias { display: flex; gap: 6px; flex-wrap: wrap; }
 .atende .dia { background: var(--at-superficie); color: var(--at-texto-brando); border: 1px solid var(--at-borda); border-radius: 6px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
-.atende .dia.ligado { background: var(--at-violeta); color: var(--at-sobre-cor); border-color: var(--at-violeta); font-weight: 600; }
+.atende .dia.ligado { background: var(--at-violeta); color: var(--at-sobre-cor); border-color: var(--at-violeta); }  /* #2417: peso fixo */
 .atende .faixas { display: flex; gap: 12px; flex-wrap: wrap; }
 .atende .faixa { display: inline-flex; gap: 6px; align-items: center; }
 .atende .estado { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; padding: 3px 10px; border-radius: 12px; border: 1px solid transparent; }
 .atende .estado.ok { background: var(--at-superficie-hover); color: var(--at-ok); border-color: var(--at-ok); }
 .atende .estado.off { background: var(--at-superficie-hover); color: var(--at-texto-brando); border-color: var(--at-borda); }
-.atende .fantasma { background: transparent; color: var(--at-texto); border: 1px solid var(--at-borda); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
-.atende .fantasma:hover { background: var(--at-fundo); }
-.atende .pequeno { padding: 4px 10px; font-size: 12px; }
 .atende button.perigo { background: var(--at-erro); color: var(--at-sobre-cor); border: 0; border-radius: 6px; cursor: pointer; }
-.atende .primario:disabled { opacity: .5; cursor: not-allowed; }
 .atende td.acoes { white-space: nowrap; display: flex; gap: 4px; }
 .atende tr.editando td { background: var(--at-fundo); }
 .atende .aviso.ok { background: var(--at-superficie-hover); color: var(--at-ok); border: 1px solid var(--at-ok); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
@@ -99,10 +94,6 @@
 .atende .marco.em-destaque { box-shadow: none; color: var(--at-violeta); font-weight: 600; border-top: 2px solid var(--at-violeta); }
 
 /* #2279: as guias de Envios (Clientes, Equipes, Chamados) e a busca da fila */
-.atende .guias { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--at-borda); margin-bottom: 14px; }
-.atende .guia { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; font-size: 14px;
-  color: var(--at-texto-brando); cursor: pointer; margin-bottom: -1px; }
-.atende .guia.aberta { color: var(--at-titulo); border-bottom-color: var(--at-violeta); font-weight: 600; }
 .atende .guias-fim { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .atende .busca-envios { flex: 0 1 260px; border: 1px solid var(--at-borda); border-radius: 6px; padding: 6px 9px; }
 .atende .filtro-campanha { max-width: 26em; }   /* #2279: o nome inteiro vai na lista aberta e no title */

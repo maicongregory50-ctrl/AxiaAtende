@@ -3,6 +3,7 @@
 // Manual: docs/manuais/custos.md.
 import React, { useEffect, useState } from 'react'
 import { mandar, pegar } from './api.js'
+import { Icone } from './components/ui/icones/icones.jsx'
 
 const SERVICO = { meta: 'Meta (WhatsApp)', claude: 'Claude (OlivIA)', gemini: 'Gemini (Marketing)',
                   local: 'Na máquina (áudio)' }   // #1238: o transcritor local, custo zero
@@ -70,7 +71,7 @@ function Precos({ voltar }) {
   const muda = (k) => (e) => setF({ ...f, [k]: e.target.value })
   return (
     <>
-      <div className="filtros"><button className="secundario" onClick={voltar}>← Voltar aos custos</button></div>
+      <div className="filtros"><button className="btn btn-contorno ax-fx" onClick={voltar}><Icone nome="voltar" size={16} />Voltar aos custos</button></div>
       <p className="sub">Preço novo é linha nova: o antigo continua valendo para os dias de antes. Meta: valor por
         mensagem, na categoria que a Meta cobra. Claude e Gemini: valor por milhão de tokens. Na máquina: zero (o
         modelo roda aqui; a linha existe para a duração aparecer).</p>
@@ -91,7 +92,7 @@ function Precos({ voltar }) {
               <input placeholder="por milhão (saída)" inputMode="decimal" value={f.por_milhao_saida} onChange={muda('por_milhao_saida')} required />
             </>}
         <input style={{ width: 70 }} value={f.moeda} onChange={muda('moeda')} maxLength={3} />
-        <button type="submit">Lançar preço</button>
+        <button type="submit" className="btn btn-verde">Lançar preço</button>
       </form>
       {d && (
         <table className="tabela">
@@ -136,10 +137,10 @@ export default function Custos() {
       {precos ? <Precos voltar={() => setPrecos(false)} /> : (
         <>
           <div className="filtros">
-            <button className="secundario" onClick={() => setMes(mesAo(mes, -1))}>←</button>
+            <button className="btn btn-contorno btn-so-icone" onClick={() => setMes(mesAo(mes, -1))} title="Mês anterior" aria-label="Mês anterior"><Icone nome="voltar" size={16} /></button>
             <b>{mes.split('-').reverse().join('/')}</b>
-            <button className="secundario" onClick={() => setMes(mesAo(mes, 1))} disabled={mes >= hojeMes()}>→</button>
-            <button className="secundario" onClick={() => setPrecos(true)} style={{ marginLeft: 'auto' }}>Preços</button>
+            <button className="btn btn-contorno btn-so-icone" onClick={() => setMes(mesAo(mes, 1))} disabled={mes >= hojeMes()} title="Próximo mês" aria-label="Próximo mês"><Icone nome="seta" size={16} /></button>
+            <button className="btn btn-contorno" onClick={() => setPrecos(true)} style={{ marginLeft: 'auto' }}>Preços</button>
           </div>
           {d && (
             <>

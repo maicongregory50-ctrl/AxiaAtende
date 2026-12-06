@@ -38,7 +38,7 @@ export default function Entrar({ aoEntrar }) {
                  autoComplete="current-password" required />
         </label>
         {erro && <p className="aviso erro">{erro}</p>}
-        <button className="primario" disabled={indo}>{indo ? 'Entrando…' : 'Entrar'}</button>
+        <button className="btn btn-verde" disabled={indo}>{indo ? 'Entrando…' : 'Entrar'}</button>
       </form>
     </div>
   )

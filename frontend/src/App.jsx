@@ -1,7 +1,7 @@
 // As tres telas do AxiaAtende (#950): Recepcao, Envios e Destinos -- e Custos, so para o dono (#1223). Menu lateral no modelo do
 // AxiaMarketing e do AxiaGestao.
 import React, { useEffect, useState } from 'react'
-import { LogOut, MessagesSquare, Moon, Receipt, Send, Signpost, Sun } from 'lucide-react'
+import { Icone } from './components/ui/icones/icones.jsx'
 import { aoPerderSessao, mandar, pegar } from './api.js'
 import { alternarTema, temaAtual } from './tema.js'
 import Entrar from './Entrar.jsx'
@@ -11,12 +11,12 @@ import Destinos from './Destinos.jsx'
 import Custos from './Custos.jsx'
 
 const MENU = [
-  { aba: 'recepcao', rotulo: 'Recepção', Icone: MessagesSquare },
-  { aba: 'envios', rotulo: 'Envios', Icone: Send },
-  { aba: 'destinos', rotulo: 'Destinos', Icone: Signpost },
+  { aba: 'recepcao', rotulo: 'Recepção', icone: 'whatsapp' },
+  { aba: 'envios', rotulo: 'Envios', icone: 'enviar' },
+  { aba: 'destinos', rotulo: 'Destinos', icone: 'pessoal' },
 ]
 // #1223: a tela Custos so entra no menu de quem o servidor libera; para os outros ela nao existe.
-const CUSTOS = { aba: 'custos', rotulo: 'Custos', Icone: Receipt }
+const CUSTOS = { aba: 'custos', rotulo: 'Custos', icone: 'contas-pagar' }
 
 export default function App() {
   const [eu, setEu] = useState(undefined) // undefined = ainda perguntando
@@ -48,9 +48,9 @@ export default function App() {
           <span>AxiaAtende</span>
         </div>
         <nav>
-          {(custos ? [...MENU, CUSTOS] : MENU).map(({ aba: a, rotulo, Icone }) => (
+          {(custos ? [...MENU, CUSTOS] : MENU).map(({ aba: a, rotulo, icone }) => (
             <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
-              <Icone size={17} strokeWidth={2} />
+              <Icone nome={icone} size={18} />
               <span>{rotulo}</span>
             </button>
           ))}
@@ -59,9 +59,9 @@ export default function App() {
           <span>{eu.nome}</span>
           <button className="link" onClick={() => setTema(alternarTema())}
                   title={tema === 'dark' ? 'Tema claro' : 'Tema escuro'}>
-            {tema === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            <Icone nome={tema === 'dark' ? 'verao' : 'lua'} size={16} />
           </button>
-          <button className="link" onClick={sair} title="Sair"><LogOut size={16} /></button>
+          <button className="link" onClick={sair} title="Sair"><Icone nome="sair" size={16} /></button>
         </div>
       </aside>
       <main>

@@ -10,6 +10,7 @@
 // Manual: docs/manuais/recepcao.md.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { pegar, quando, hora } from './api.js'
+import { Icone } from './components/ui/icones/icones.jsx'
 
 // os papeis da casa em azul, os de fora em verde (maquete aprovada do #969)
 const PAPEL = {
@@ -89,7 +90,7 @@ function Janela({ id, fechar }) {
             <b>{c ? c.pessoa.nome : 'Conversa'}</b>{c && c.pessoa.codigo && <span className="cod"> · {c.pessoa.codigo}</span>}
             {c && <span className="leve"> {c.pessoa.numero}</span>}
           </div>
-          <button className="fantasma" onClick={fechar} aria-label="Fechar">✕</button>
+          <button className="btn btn-texto btn-so-icone" onClick={fechar} aria-label="Fechar" title="Fechar"><Icone nome="fechar" size={16} /></button>
         </div>
         <div className="janela-corpo">
           {erro && <p className="aviso erro">{erro}</p>}

@@ -19,7 +19,7 @@
   --at-texto-brando: #6B7A72;
   --at-rotulo: #52705F;
   /* Status (significado fixo — NAO trocar) */
-  --at-erro: #B3271D;         --at-erro-fundo: #FBEDEB;
+  --at-erro: #B3271D;         --at-erro-fundo: #FBEDEB;   --at-erro-borda: #E2A8A3;  /* #2432: borda do botão de perigo, a mesma do ERP */
   --at-urgente: #A04E00;      --at-urgente-fundo: #FBF1E4;
   --at-aviso: #8A6D03;        --at-aviso-fundo: #FAF5E1;
   --at-ok: #1F7A48;           --at-ok-fundo: #EAF5EE;
@@ -52,7 +52,7 @@
   --at-texto-brando: #948CAB;
   --at-rotulo: #A99BD6;
   --at-violeta: #9784E6;
-  --at-erro: #E5766C;         --at-erro-fundo: #2A1512;
+  --at-erro: #E5766C;         --at-erro-fundo: #2A1512;   --at-erro-borda: #6B3732;
   --at-urgente: #DE9A4E;      --at-urgente-fundo: #271A0C;
   --at-aviso: #CDB25A;        --at-aviso-fundo: #241F0D;
   --at-ok: #55B784;           --at-ok-fundo: #10281C;

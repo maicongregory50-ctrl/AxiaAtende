@@ -3,6 +3,7 @@
 // (D12): a rota /envios/fila entrega a fila inteira. Manual: docs/manuais/envios.md.
 import React, { useEffect, useMemo, useState } from 'react'
 import { mandar, pegar, quando } from './api.js'
+import { Icone } from './components/ui/icones/icones.jsx'
 
 const TIPO = { material: 'Material para cliente', direta: 'Comunicação direta' }
 const SELO = { voltou: 'v', lido: 'v', entregue: '', enviado: '', na_fila: '', nao_quer: 'r', nao_entregue: 'r', nao_saiu: 'a' }
@@ -136,9 +137,9 @@ export default function EnviosClientes({ segurado, aoMudar }) {
           </select>))}
         <input className="busca-envios" type="search" placeholder="Cliente, código ou comprador" value={busca}
           onChange={(e) => setBusca(e.target.value)} />
-        {filtro.campanha && podeSuspender && <button className="secundario" onClick={() => campanha('suspender')}>Suspender a {filtro.campanha}</button>}
+        {filtro.campanha && podeSuspender && <button className="btn btn-contorno" onClick={() => campanha('suspender')}>Suspender a {filtro.campanha}</button>}
         {filtro.campanha && podeReligar && !(segurado && segurado.ligado) &&
-          <button className="secundario" onClick={() => campanha('religar')}>Religar a {filtro.campanha}</button>}
+          <button className="btn btn-contorno" onClick={() => campanha('religar')}>Religar a {filtro.campanha}</button>}
         <span className="leve">{linhas.length} de {fila.linhas.length}</span>
       </div>
       <div className="cartoes">
@@ -155,7 +156,7 @@ export default function EnviosClientes({ segurado, aoMudar }) {
         <thead><tr>{COLUNAS.map(([k, rot]) => (
           <th key={k} className="ordenavel" title="Clique para ordenar"
             onClick={() => setOrdem((o) => (o.col === k ? (o.desc ? { col: '', desc: false } : { col: k, desc: true }) : { col: k, desc: false }))}>
-            {rot}{ordem.col === k ? (ordem.desc ? ' ▼' : ' ▲') : ''}</th>))}</tr></thead>
+            {rot}{ordem.col === k ? <> <Icone nome={ordem.desc ? 'ordenar-desc' : 'ordenar-asc'} size={12} /></> : ''}</th>))}</tr></thead>
         <tbody>
           {linhas.map((l) => (
             <tr key={l.id}>

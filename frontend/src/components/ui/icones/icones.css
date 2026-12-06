@@ -1,0 +1,26 @@
+/* AxiaGestão — ícones Sólido: acento e efeito (gerado por fonte/gerar_solido.py) */
+.ax-ic-s{display:inline-block;vertical-align:-0.15em;flex:none;overflow:visible}
+.ax-ic-s .n{transform-box:fill-box;transform-origin:center}
+
+/* acento: so quando alguem pede */
+.ax-acento .ax-ic-s,.ax-ic-s.ax-acento{--ax-icone-acento:var(--ax-verde-nucleo)}
+
+/* efeito: pulso curto (aperta e solta) e o ponto do nucleo acende */
+@keyframes ax-s-pulso{0%{transform:scale(1)}35%{transform:scale(.86)}70%{transform:scale(1.07)}100%{transform:scale(1)}}
+@keyframes ax-s-acende{0%,30%{transform:scale(.3);opacity:0}70%{transform:scale(1.3);opacity:1}100%{transform:scale(1);opacity:1}}
+.ax-fx:hover .ax-ic-s:not(.ax-gira),.ax-fx:focus-visible .ax-ic-s:not(.ax-gira){--ax-icone-acento:var(--ax-verde-nucleo);animation:ax-s-pulso .42s ease-out both}
+.ax-fx:hover .ax-ic-s:not(.ax-gira) .n,.ax-fx:focus-visible .ax-ic-s:not(.ax-gira) .n{animation:ax-s-acende .5s ease-out both}
+
+/* perigo e status nunca recebem o verde (o pulso continua) */
+.ax-sem-acento .ax-ic-s .n.v,.ax-ic-s.ax-sem-acento .n.v{fill:transparent !important}
+.ax-sem-acento .ax-ic-s .n.c,.ax-ic-s.ax-sem-acento .n.c{fill:currentColor !important}
+
+/* carregando: o arco gira em volta do nucleo */
+@keyframes ax-s-gira{to{transform:rotate(360deg)}}
+@keyframes ax-s-pisca{50%{opacity:.35}}
+.ax-ic-s.ax-gira{animation:ax-s-gira .9s linear infinite}
+
+@media (prefers-reduced-motion:reduce){
+  .ax-fx:hover .ax-ic-s,.ax-fx:hover .ax-ic-s .n,.ax-fx:focus-visible .ax-ic-s,.ax-fx:focus-visible .ax-ic-s .n{animation:none}
+  .ax-ic-s.ax-gira{animation:ax-s-pisca 1.6s ease-in-out infinite}
+}
