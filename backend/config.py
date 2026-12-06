@@ -105,6 +105,11 @@ class Config:
     # #1223: quem ve a tela Custos (`AXIAATENDE_CUSTOS_LOGINS=maicon` no XML das telas, separados por
     # virgula). Vazio = ninguem: a tela nasce fechada. Nao e segredo, e o login nao e senha.
     custos_logins: tuple = ()
+    # #2436: quem ve a tela Chaves e liga e desliga por ela (`AXIAATENDE_CHAVES_LOGINS=maicon` no XML das telas,
+    # separados por virgula). Vazio = ninguem: a tela e as rotas nao existem para ninguem. No molde de Custos.
+    chaves_logins: tuple = ()
+    # #2436: de onde as telas leem o estado das chaves de ambiente (o /saude do recepcionista, so leitura).
+    recepcionista_url: str = "http://127.0.0.1:8008"
     # #1520: A VOZ DA OLIVIA (`OLIVIA_FALA=true` no .env.recepcionista). Ligada, quem e de fora conversa com
     # a OlivIA, com texto proprio (backend/olivia.py); desligada, o menu de sempre. NASCE DESLIGADA, e
     # desligar e o rollback operacional inteiro (D9): a foto como curriculo e a base nao dependem dela.
@@ -201,6 +206,8 @@ def carregar(ambiente: str | None = None, **trocas) -> Config:
     base.update(ambiente=ambiente, banco_host="127.0.0.1", processo=processo,
                 porteiro=os.environ.get("AXIAATENDE_PORTEIRO", "off").strip().lower() == "on",
                 custos_logins=tuple(x.strip().lower() for x in os.environ.get("AXIAATENDE_CUSTOS_LOGINS", "").split(",")
+                                    if x.strip()),
+                chaves_logins=tuple(x.strip().lower() for x in os.environ.get("AXIAATENDE_CHAVES_LOGINS", "").split(",")
                                     if x.strip()))
     base.update(trocas)
     return Config(**base)

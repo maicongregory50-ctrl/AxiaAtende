@@ -97,3 +97,18 @@
 .atende .guias-fim { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .atende .busca-envios { flex: 0 1 260px; border: 1px solid var(--at-borda); border-radius: 6px; padding: 6px 9px; }
 .atende .filtro-campanha { max-width: 26em; }   /* #2279: o nome inteiro vai na lista aberta e no title */
+
+/* #2436: a tela Chaves -- um bloco por grupo, o selo "padrao", a janela de confirmacao */
+.atende .bloco-chaves { margin-bottom: 18px; }
+.atende .grupo-chaves { justify-content: space-between; }
+.atende .grupo-chaves .leve { font-weight: 400; font-size: 12px; }
+.atende .tabela-chaves { table-layout: fixed; }
+.atende .tabela td.direita { text-align: right; }
+.atende .selo.i { background: var(--at-info-fundo); color: var(--at-info); margin-top: 3px; }
+.atende .numeros-chaves { margin: 4px 0 18px; }
+.atende .numeros-chaves .tabela { margin-top: 10px; }
+.atende .linha-ajuste .btn { margin-left: auto; }
+.atende .confirmar-chave { width: min(560px, 100%); }
+.atende .confirmar-chave h2 { margin: 0 0 4px; }
+.atende .confirmar-chave p { margin: 0; }
+.atende .botoes-janela { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }

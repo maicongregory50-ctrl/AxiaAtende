@@ -677,13 +677,15 @@ def rotas(cfg, usuario) -> APIRouter:
         return h.model_dump()
 
     @r.put("/ajustes/campo")
-    def canal_de_campo(dados: CanalDeCampo):
+    def canal_de_campo(dados: CanalDeCampo, u: dict = Depends(usuario)):
         """#970: a chave do canal de campo (decisao 8 do dono). Desligada, a foto da equipe volta a
-        ser so gravada, como sempre foi; nada se apaga."""
+        ser so gravada, como sempre foi; nada se apaga. #2436: grava pelo caminho unico das chaves
+        (backend/chaves.py), e a mudanca aparece no historico da tela Chaves."""
+        from . import chaves
         with conexao(cfg) as con:
-            con.execute("""INSERT INTO atendimento.ajustes (chave, valor) VALUES ('campo.ligado', %s::jsonb)
-                           ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor, atualizado_em = now()""",
-                        ("true" if dados.ligado else "false",))
+            motivo = chaves.mudar(con, "campo.ligado", dados.ligado, u.get("nome") or u.get("login") or "?", "tela")
+        if motivo:
+            raise HTTPException(status_code=422, detail=motivo)
         return {"campo_ligado": dados.ligado}
 
     @r.post("/vagas/{vaga_id}/fechar")

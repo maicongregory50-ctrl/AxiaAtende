@@ -26,7 +26,11 @@ chamadas pagas pela API da Anthropic, e o custo dela, com o da Meta e o do Gemin
    as demais num toque em "Receber as demais" ou em qualquer resposta, sem convite.
 
 Três telas, no computador: **Recepção**, **Envios** e **Destinos**. Mais a tela **Custos** (#1223), que só
-aparece para quem está em `AXIAATENDE_CUSTOS_LOGINS` no XML do serviço das telas.
+aparece para quem está em `AXIAATENDE_CUSTOS_LOGINS` no XML do serviço das telas. E a tela **Chaves** (#2436),
+do mesmo jeito, para quem está em `AXIAATENDE_CHAVES_LOGINS`: as chaves de liga/desliga de `atendimento.ajustes`
+com o botão de ligar e desligar. **A lista única das chaves mora em `backend/chaves.py`**, uma ficha por chave;
+chave nova sem ficha reprova `tests/test_chaves_conferidor.py`. Ligar e desligar, da tela ou de script, passa por
+`chaves.mudar` (pré-requisito e histórico em `atendimento.chaves_mudancas`).
 
 **É o único projeto da casa que qualquer pessoa da internet alcança com lógica.** A vitrine do
 AxiaMarketing só entrega imagem; o recepcionista daqui recebe e responde mensagem de qualquer um. Por

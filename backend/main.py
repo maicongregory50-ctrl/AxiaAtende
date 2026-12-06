@@ -261,6 +261,8 @@ def criar_app(cfg: config.Config | None = None) -> FastAPI:
     app.include_router(rotas_telas(cfg, usuario), prefix="/api")
     from .rotas_custos import rotas as rotas_custos   # #1223: a tela Custos, so para quem esta na lista
     app.include_router(rotas_custos(cfg, usuario), prefix="/api")
+    from .rotas_chaves import rotas as rotas_chaves   # #2436: a tela Chaves, so para quem esta na lista
+    app.include_router(rotas_chaves(cfg, usuario), prefix="/api")
 
     # ── a porta do AxiaMarketing (E1 e E5): fora de /api, com a chave do pedido ──
     from .rotas_pedido import rotas as rotas_pedido

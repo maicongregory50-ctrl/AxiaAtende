@@ -277,6 +277,7 @@ def rotina_dos_clientes(cfg: config.Config, saida, ia=None, agora: datetime | No
 def criar_app(cfg: config.Config | None = None, saida=None, ia=None, envio=None,
               trabalhador: bool = True) -> FastAPI:
     cfg = cfg or config.carregar()
+    subiu_em = datetime.now(timezone.utc).isoformat()   # #2436: o "desde" das chaves de ambiente na tela Chaves
     if saida is None and cfg.meta_token:
         from .saida import SaidaMeta
         from .texto_enviado import guardar_no_banco   # #1205: o texto exato de cada envio
@@ -365,11 +366,14 @@ def criar_app(cfg: config.Config | None = None, saida=None, ia=None, envio=None,
         except Exception as erro:  # noqa: BLE001
             return JSONResponse({"de_pe": False, "ambiente": cfg.ambiente, "erro": type(erro).__name__},
                                 status_code=503)
-        return {"de_pe": True, "ambiente": cfg.ambiente, "responde": cfg.responde,
+        return {"de_pe": True, "ambiente": cfg.ambiente, "responde": cfg.responde, "subiu_em": subiu_em,
                 "so_para": len(cfg.responde_so_para),
                 "meta_ligada": saida is not None, "ia_ligada": ia is not None,
                 # #1520: a voz da OlivIA para quem e de fora (OLIVIA_FALA no .env.recepcionista)
                 "olivia": "ligada" if cfg.olivia_fala else "desligada",
+                # #2436: as outras duas chaves de ambiente, para a tela Chaves mostrar (so leitura, D7)
+                "porteiro": "ligada" if cfg.porteiro else "desligada",
+                "termo_reprovacao": "ligada" if cfg.termo_reprovacao_ativo else "desligada",
                 # #1525: a OlivIA conduz a conversa de vaga (ajuste `olivia.conduz_vaga`; vale so com a de cima)
                 "olivia_vaga": "ligada" if vaga_ligada else "desligada",
                 # #1589: a OlivIA conduz a conversa de quem quer comprar (ajuste `olivia.conduz_venda`)

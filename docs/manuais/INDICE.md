@@ -14,6 +14,7 @@
 | [roteador.md](roteador.md) | para a equipe: escrever no WhatsApp da empresa sem deslizar e o sistema entender o assunto (o chamado, a foto, o cliente do dia, a logo, o currículo), a correção escrita ("não, era sobre a foto"), a dúvida por botão, e o áudio transcrito na máquina (#1238) |
 | [custos.md](custos.md) | os Custos, só para o dono: quanto cada função paga por uso custa no mês (Meta, Claude da OlivIA, Gemini do Marketing), o calculado × cobrado da Meta, "sem preço" e "sem função", e o lançamento de preços (#1223) |
 | [resposta-ao-cooperante.md](resposta-ao-cooperante.md) | para o contato legal do contrato: o produtor que responde a um aviso automático (o termo de reprovação) recebe a mensagem padrão e o cartão, e você recebe o que ele escreveu; a linha curta depois, ligar e desligar (#1664) |
+| [chaves.md](chaves.md) | as Chaves, só para o dono: o que está ligado e desligado no atendimento, o que cada chave faz, desde quando e quem mudou, ligar e desligar com confirmação, o selo padrão, as chaves de emergência que só mudam no servidor, os números e textos só para leitura e as últimas mudanças (#2436) |
 
 ---
 

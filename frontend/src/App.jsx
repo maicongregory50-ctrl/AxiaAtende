@@ -1,4 +1,4 @@
-// As tres telas do AxiaAtende (#950): Recepcao, Envios e Destinos -- e Custos, so para o dono (#1223). Menu lateral no modelo do
+// As tres telas do AxiaAtende (#950): Recepcao, Envios e Destinos -- e Custos (#1223) e Chaves (#2436), so para o dono. Menu lateral no modelo do
 // AxiaMarketing e do AxiaGestao.
 import React, { useEffect, useState } from 'react'
 import { Icone } from './components/ui/icones/icones.jsx'
@@ -9,6 +9,7 @@ import Recepcao from './Recepcao.jsx'
 import Envios from './Envios.jsx'
 import Destinos from './Destinos.jsx'
 import Custos from './Custos.jsx'
+import Chaves from './Chaves.jsx'
 
 const MENU = [
   { aba: 'recepcao', rotulo: 'Recepção', icone: 'whatsapp' },
@@ -17,16 +18,20 @@ const MENU = [
 ]
 // #1223: a tela Custos so entra no menu de quem o servidor libera; para os outros ela nao existe.
 const CUSTOS = { aba: 'custos', rotulo: 'Custos', icone: 'contas-pagar' }
+// #2436: a tela Chaves, do mesmo jeito: so para quem esta em AXIAATENDE_CHAVES_LOGINS.
+const CHAVES = { aba: 'chaves', rotulo: 'Chaves', icone: 'configuracao' }
 
 export default function App() {
   const [eu, setEu] = useState(undefined) // undefined = ainda perguntando
   const [aba, setAba] = useState('recepcao')
   const [tema, setTema] = useState(temaAtual)   // #1200: so para o icone do botao sol/lua
   const [custos, setCustos] = useState(false)
+  const [chaves, setChaves] = useState(false)
 
   useEffect(() => { pegar('/eu').then(setEu).catch(() => setEu(null)) }, [])
   useEffect(() => {
     if (eu) pegar('/custos/permitido').then((r) => setCustos(!!r.permitido)).catch(() => setCustos(false))
+    if (eu) pegar('/chaves/permitido').then((r) => setChaves(!!r.permitido)).catch(() => setChaves(false))
   }, [eu])
   useEffect(() => {
     aoPerderSessao(() => setEu(null))
@@ -48,7 +53,7 @@ export default function App() {
           <span>AxiaAtende</span>
         </div>
         <nav>
-          {(custos ? [...MENU, CUSTOS] : MENU).map(({ aba: a, rotulo, icone }) => (
+          {[...MENU, ...(custos ? [CUSTOS] : []), ...(chaves ? [CHAVES] : [])].map(({ aba: a, rotulo, icone }) => (
             <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
               <Icone nome={icone} size={18} />
               <span>{rotulo}</span>
@@ -69,6 +74,7 @@ export default function App() {
         {aba === 'envios' && <Envios />}
         {aba === 'destinos' && <Destinos />}
         {aba === 'custos' && custos && <Custos />}
+        {aba === 'chaves' && chaves && <Chaves eu={eu} />}
       </main>
     </div>
   )

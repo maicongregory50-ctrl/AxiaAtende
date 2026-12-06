@@ -418,6 +418,12 @@ autenticado são os próximos degraus, em chamados próprios.
 
 ## 6. Como desligar (e religar)
 
+> **Pela tela (#2436, 06/12/2026):** as chaves de liga/desliga da OlivIA (a região distante, a ficha de
+> empresa, a vaga, a venda, a qualificação, a carteira, o relatório, o grupo, os fretes, o áudio de fora…)
+> também ligam e desligam pela aba **Chaves** do AxiaAtende, com a mesma recusa do script e o registro de
+> quem mudou (manual `chaves.md`). Os comandos abaixo continuam valendo e gravam no mesmo registro. **A voz
+> dela (`OLIVIA_FALA`) não muda pela tela:** é a chave de emergência, só no servidor.
+
 A voz dela é uma chave no servidor, no arquivo `C:\AxiaAtende\.env.recepcionista`, em janela elevada:
 
 ```
