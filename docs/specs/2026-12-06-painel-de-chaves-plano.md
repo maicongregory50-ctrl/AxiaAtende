@@ -3,7 +3,7 @@
 **Data:** 2026-12-06
 **Chamado:** #2436
 **Spec de origem:** `docs/specs/2026-12-06-painel-de-chaves.md` (maquete em `docs/specs/2026-12-06-painel-de-chaves-maquete/`)
-**Status:** PROPOSTO
+**Status:** APROVADO (dono, 06/12/2026: "execução fora")
 **Executável pelo agente:** não -- tela nova, com a ficha em português de cada chave para o dono ler, uma variável de ambiente no servidor e a prova final por clique dele; executa-se em sessão, com pessoa.
 
 Lido antes de escrever (06/12/2026): a spec inteira; `backend/rotas_custos.py` (o molde da tela restrita por
