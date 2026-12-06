@@ -409,6 +409,12 @@ autenticado são os próximos degraus, em chamados próprios.
 - **Não diz "o Comercial confirma"** para produto que não está na linha (04/12/2026): diz que a Renascer não
   trabalha com aquilo e, se houver outra variedade da mesma espécie, diz qual tem (pediu crotalária juncea:
   temos ochroleuca e spectabilis).
+- **Quem fala por uma empresa** (06/12/2026): quem diz que trabalha numa empresa, ou que compra para ela, não
+  ouve a pergunta "produtor rural, revenda ou corretor"; ela pergunta só o estado. E **a ficha vai a quem
+  atende antes do cartão**, com o nome da pessoa e da empresa, o estado e o que ela procura ("Lead da OlivIA
+  (empresa, RS)"). Ela não pesquisa a empresa na internet e não diz à pessoa que avisou alguém: quem pesquisa
+  é quem recebe a ficha. Na janela de 24 h de quem atende a ficha chega como texto; fora dela, pelo modelo do
+  resumo.
 
 ## 6. Como desligar (e religar)
 
@@ -432,6 +438,10 @@ porque não dependem dela. Para religar, `OLIVIA_FALA=true` e o mesmo restart. C
 mostra, `sonda-distante desligar` desliga e `sonda-distante ligar` religa. Desligada, quem é do Norte, do
 Nordeste ou do Centro-Oeste recebe o contato como qualquer outro estado. O texto da logística pode ser
 trocado pelo ajuste `olivia.texto_logistica`; sem ele, vale o texto do código.
+
+**A ficha de empresa** (06/12/2026) nasce ligada e desliga **sem restart**: `scripts\olivia.py ficha-empresa`
+mostra, `ficha-empresa desligar` desliga e `ficha-empresa ligar` religa. Desligada, quem fala por uma empresa
+recebe só o cartão, como antes.
 
 **A espera da rajada** (#1929) é um número de segundos, que muda **sem restart** (janela elevada, em
 produção, com as duas variáveis de ambiente do bloco abaixo): `scripts\olivia.py espera-rajada` mostra,

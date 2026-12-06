@@ -292,9 +292,21 @@ def _regiao_distante(con, pessoa, entrada: dict) -> str:
     return uf_do_ddd(pessoa)
 
 
-def _ficha_de_fora(con, saida, estado, entrada: dict, no, uf: str, volume: float, superior: bool, agora) -> bool:
-    """A ficha de quem e de regiao distante e PASSA (atacado ou categoria superior), a quem atende, ANTES do cartao.
-    Pela mesma tabela e pelo mesmo envio do lead do produtor (#1660). Nunca levanta; False = nao saiu."""
+AJUSTE_FICHA_EMPRESA = "olivia.ficha_de_empresa"   # ausente = ligada; `scripts\olivia.py ficha-empresa desligar`
+FICHA_DE_EMPRESA = "empresa"
+
+
+def ficha_de_empresa(con) -> bool:
+    """06/12/2026 (o Rodrigo, da BAT Brasil): quem fala por uma empresa tem a ficha mandada a quem atende ANTES do
+    cartao. So com a venda ligada; ausente no banco = LIGADA."""
+    return conduz_venda(con) and motor._ajuste(con, AJUSTE_FICHA_EMPRESA, True) is not False
+
+
+def _ficha_de_fora(con, saida, estado, entrada: dict, no, uf: str, volume: float, superior: bool, agora,
+                   empresa: str = "", longe: bool = True) -> bool:
+    """A ficha que vai a quem atende ANTES do cartao, em dois casos: quem e de regiao distante e PASSA (atacado ou
+    categoria superior, 04/12/2026) e quem fala por uma EMPRESA (06/12/2026). Pela mesma tabela e pelo mesmo envio
+    do lead do produtor (#1660). Nunca levanta; False = nao saiu."""
     e, c = estado["e"], estado["conversa"]
     lead = _lead(con, c["id"])
     if lead is not None and lead["enviada_em"] is not None:
@@ -302,19 +314,26 @@ def _ficha_de_fora(con, saida, estado, entrada: dict, no, uf: str, volume: float
     categoria = ("revenda" if ".revenda" in no["chave"] else "corretor" if ".corretor" in no["chave"] else "produtor rural")
     motivo = "categoria superior" if superior and volume < VOLUME_MINIMO_T else "atacado"
     tamanho = ("%s t" % ("%g" % volume).replace(".", ",")) if volume >= 0 else "não disse"
-    valores = {"c": c["id"], "nome": lead_mod.limpo(getattr(e.pessoa, "nome", "")), "agora": agora, "uf": uf,
+    partes = []
+    if empresa:
+        partes.append("EMPRESA: %s." % empresa)
+    if longe:
+        partes.append("REGIÃO DISTANTE (%s, %s): %s, %s." % (UFS_DISTANTES.get(uf, uf), uf, categoria, motivo))
+    pessoa = lead_mod.limpo(getattr(e.pessoa, "nome", ""))
+    valores = {"c": c["id"], "nome": lead_mod.limpo("%s (%s)" % (pessoa, empresa) if empresa and pessoa else empresa or pessoa),
+               "agora": agora, "uf": uf,
                "produto": lead_mod.limpo(entrada.get("produto")), "tamanho": tamanho,
-               "finalidade": "%s, %s" % (FICHA_DE_FORA, motivo), "quando": "não perguntado",
-               "municipio": "não perguntado",
-               "resumo": lead_mod.limpo("REGIÃO DISTANTE (%s, %s): %s, %s." % (UFS_DISTANTES.get(uf, uf), uf, categoria, motivo),
-                                        lead_mod.RESUMO_ATE)}
+               "finalidade": ("%s, %s" % (FICHA_DE_FORA, motivo)) if longe else FICHA_DE_EMPRESA,
+               "quando": "não perguntado", "municipio": "não perguntado",
+               "resumo": lead_mod.limpo(" ".join(partes), lead_mod.RESUMO_ATE)}
     try:
         lead = con.execute(
             """INSERT INTO atendimento.leads (conversa_id, nome, produto, finalidade, tamanho, quando, municipio, uf,
                                               resumo, completa, faltou, destino_id, criado_em)
                VALUES (%(c)s, %(nome)s, %(produto)s, %(finalidade)s, %(tamanho)s, %(quando)s, %(municipio)s, %(uf)s,
                        %(resumo)s, true, '{}', %(destino)s, %(agora)s)
-               ON CONFLICT (conversa_id) DO UPDATE SET produto = EXCLUDED.produto, tamanho = EXCLUDED.tamanho,
+               ON CONFLICT (conversa_id) DO UPDATE SET nome = EXCLUDED.nome, produto = EXCLUDED.produto,
+                   tamanho = EXCLUDED.tamanho,
                    finalidade = EXCLUDED.finalidade, uf = EXCLUDED.uf, resumo = EXCLUDED.resumo,
                    destino_id = EXCLUDED.destino_id
                RETURNING *""", dict(valores, destino=no["destino_id"])).fetchone()
@@ -322,7 +341,7 @@ def _ficha_de_fora(con, saida, estado, entrada: dict, no, uf: str, volume: float
             if no["destino_id"] else None
         return lead_mod.mandar(con, saida, lead, d, c["wa_id"] or e.pessoa.wa_id or "", agora)
     except Exception as falha:   # noqa: BLE001 -- a ficha nunca segura o contato
-        print("olivia: ficha de regiao distante nao saiu: %s" % type(falha).__name__, flush=True)
+        print("olivia: ficha antes do cartao (regiao distante ou empresa) nao saiu: %s" % type(falha).__name__, flush=True)
         return False
 
 
@@ -753,7 +772,9 @@ REGRAS_DA_VENDA = (
     "empresa ou que compra para ela (\"trabalho na empresa X\", \"sou da X\", \"somos a X\"), NÃO pergunte se é "
     "produtor rural, revenda ou corretor: ela não é produtor. Trate como empresa, use as chaves de revenda "
     "(é por elas que a empresa chega a quem atende) e pergunte só o que falta, o estado. Não peça para ela "
-    "explicar o que a empresa faz. Não pergunte a cidade exata, a quantidade nem a área.\n"
+    "explicar o que a empresa faz. Se passar_contato tiver o campo empresa, escreva nele o nome da empresa como "
+    "a pessoa disse: a ficha vai a quem atende antes do cartão (a regra 26 continua valendo: você não diz que "
+    "avisou ninguém). Não pergunte a cidade exata, a quantidade nem a área.\n"
     "23. Com a categoria e o estado claros, use passar_contato com a chave certa e, NA MESMA resposta, "
     "apresente quem atende pelo primeiro nome que a ferramenta mostra: \"Rissielli, na sua região quem "
     "atende é o nosso consultor Fulano. Segue o contato dele, é só chamar.\". O cartão sai logo depois da "
@@ -979,6 +1000,13 @@ def ferramentas(con, conversa=None) -> list[dict]:
                                            "properties": {"chave": {"type": "string",
                                                                     "enum": [o["chave"] for o in destinos]}},
                                            "required": ["chave"], "additionalProperties": False}, "strict": True})
+            if ficha_de_empresa(con) and not sonda_distante(con):
+                # 06/12/2026: quem fala por uma empresa (com a sonda da regiao desligada, os campos vem daqui)
+                f = lista[-1]
+                f["input_schema"]["properties"].update({
+                    "uf": {"type": "string", "enum": list(UFS) + [""], "description": "a sigla do estado; vazio se não sabe"},
+                    "produto": {"type": "string", "description": "a semente ou o produto que a pessoa procura, como ela disse"}})
+                f["input_schema"]["required"] = ["chave", "uf", "produto"]
             if sonda_distante(con):
                 # 04/12/2026: a regiao distante (regra 22a). O modelo informa; quem decide e o codigo.
                 f = lista[-1]
@@ -995,6 +1023,13 @@ def ferramentas(con, conversa=None) -> list[dict]:
                     "categoria_superior": {"type": "boolean", "description": "true só se pediu cultivar específica E "
                                                                              "categoria superior de semente"}})
                 f["input_schema"]["required"] = ["chave", "uf", "produto", "volume_t", "categoria_superior"]
+            if ficha_de_empresa(con):
+                f = lista[-1]
+                f["description"] += (" Em empresa, o NOME da empresa pela qual a pessoa fala (vazio para quem não fala "
+                                     "por empresa): com ele, a ficha vai a quem atende antes do cartão.")
+                f["input_schema"]["properties"]["empresa"] = {
+                    "type": "string", "description": "o nome da empresa que a pessoa disse; vazio se não fala por empresa"}
+                f["input_schema"]["required"] = f["input_schema"]["required"] + ["empresa"]
         folhas = _folhas_do_piloto(con) if qualifica(con) else []
         if folhas:
             # #1660: as duas da qualificacao, so com a chave do piloto ligada e fora da conversa de vaga. A
@@ -1864,7 +1899,13 @@ def _executar(con, saida, ia, estado, nome: str, entrada: dict, agora: datetime)
                 estado["acabou"] = True
                 return ("A explicação da logística (só carga fechada, a partir de 12 toneladas) foi mandada à pessoa e "
                         "a conversa fechou. O contato NÃO foi passado. Não escreva mais nada.")
-            _ficha_de_fora(con, saida, estado, entrada, no, longe, volume, superior, agora)
+        empresa = lead_mod.limpo(entrada.get("empresa"), 80) if ficha_de_empresa(con) else ""
+        if longe:
+            _ficha_de_fora(con, saida, estado, entrada, no, longe, volume, superior, agora, empresa=empresa)
+        elif empresa:
+            # 06/12/2026 (o Rodrigo, da BAT Brasil): quem atende recebe o nome da empresa e o que ela quer ANTES do cartao
+            _ficha_de_fora(con, saida, estado, entrada, no, str(entrada.get("uf") or "").strip().upper()[:2], -1.0,
+                           False, agora, empresa=empresa, longe=False)
         if not estado.get("texto_da_vez"):
             # #1660 (D7, toda a venda): o cartao nunca sai sem apresentacao (19/11, 09:30, conversa de Cacequi)
             _apresentar(con, saida, estado, no["destino_id"])

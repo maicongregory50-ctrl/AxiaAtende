@@ -89,8 +89,9 @@ def main() -> int:
                     "desligar-carteira-sempre", "ligar-relatorio", "desligar-relatorio", "ligar-grupo",
                     "desligar-grupo", "ligar-textos-do-envio", "desligar-textos-do-envio", "fatos",
                     "ligar-fretes", "desligar-fretes", "sonda-distante", "ligar-proposta-frete",
-                    "desligar-proposta-frete"):
+                    "desligar-proposta-frete", "ficha-empresa"):
         print("       sonda-distante [ligar|desligar]")
+        print("       ficha-empresa [ligar|desligar]")
         print("uso: olivia.py mostrar|ligar-vaga|desligar-vaga|ligar-venda|desligar-venda|"
               "ligar-qualifica|desligar-qualifica|ligar-carteira|desligar-carteira|linha [\"A;B;C\"]|"
               "espera-rajada [segundos]|filtro-fornecedor [ligar|desligar]|ligar-casa|desligar-casa|"
@@ -115,6 +116,21 @@ def main() -> int:
             print("%s: %s" % (olivia.AJUSTE_SONDA,
                               "ligada (regiao distante: sonda o volume; abaixo de 12 t explica a logistica e encerra)"
                               if olivia.sonda_distante(con) else "desligada (ou a venda esta desligada): o contato sai como antes"))
+        return 0
+    if acao == "ficha-empresa":
+        # dono, 06/12/2026 (o Rodrigo, da BAT Brasil): quem fala por uma empresa tem a ficha mandada a quem atende
+        # antes do cartao. O ajuste nao tem migracao: ausente = ligado. Sem restart.
+        with conexao(cfg) as con:
+            if len(sys.argv) > 2:
+                if sys.argv[2] not in ("ligar", "desligar"):
+                    print("RECUSADO: ligar ou desligar")
+                    return 1
+                con.execute("""INSERT INTO atendimento.ajustes (chave, valor) VALUES (%s, %s::jsonb)
+                               ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor, atualizado_em = now()""",
+                            (olivia.AJUSTE_FICHA_EMPRESA, "true" if sys.argv[2] == "ligar" else "false"))
+            print("%s: %s" % (olivia.AJUSTE_FICHA_EMPRESA,
+                              "ligada (quem fala por empresa: a ficha vai a quem atende antes do cartao)"
+                              if olivia.ficha_de_empresa(con) else "desligada (ou a venda esta desligada): so o cartao, como antes"))
         return 0
     if acao == "filtro-fornecedor":
         # dono, 30/11/2026: quem quer VENDER a Renascer ouve que nao ha demanda aberta e a oferta nao segue

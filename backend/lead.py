@@ -56,8 +56,20 @@ def telefone(numero: str) -> str:
     return ("+" + n) if n else "sem número"
 
 
+#: as fichas que NAO sao do produtor do piloto (olivia._ficha_de_fora): a marca vai em `finalidade`
+MARCAS = {"empresa": "empresa", "fora da região": "região distante"}
+
+
+def tipo(lead) -> str:
+    """Quem e a ficha: o produtor rural do piloto (#1660), a empresa (06/12/2026) ou a regiao distante (04/12)."""
+    fin = (lead.get("finalidade") or "").strip()
+    return next((dito for marca, dito in MARCAS.items() if fin.startswith(marca)), "produtor rural")
+
+
 def _procura(lead) -> str:
     produto, finalidade = (lead.get("produto") or "").strip(), (lead.get("finalidade") or "").strip()
+    if tipo(lead) != "produtor rural":
+        return produto or "não disse"
     if produto and finalidade:
         return "%s, para %s" % (produto, finalidade)
     if produto:
@@ -70,7 +82,7 @@ def texto_da_ficha(lead, numero: str) -> str:
     def dito(k):
         return (lead.get(k) or "").strip() or "não disse"
     uf = (lead.get("uf") or "").strip().upper()
-    linhas = ["*Lead da OlivIA* (produtor rural%s)" % ((", " + uf) if uf else ""),
+    linhas = ["*Lead da OlivIA* (%s%s)" % (tipo(lead), (", " + uf) if uf else ""),
               "Nome: %s" % dito("nome"),
               "Procura: %s" % _procura(lead),
               "Área ou quantidade: %s" % dito("tamanho"),
@@ -89,7 +101,7 @@ def linha_da_ficha(lead, numero: str) -> str:
     """A ficha numa linha so, para a variavel do modelo `olivia_resumo` (fora da janela): sem quebra, sem
     espaco repetido (a Meta recusa os dois numa variavel), com o telefone escrito, cortada para caber."""
     uf = (lead.get("uf") or "").strip().upper()
-    partes = ["Lead produtor rural%s: %s" % ((" " + uf) if uf else "", (lead.get("nome") or "").strip() or "sem nome"),
+    partes = ["Lead %s%s: %s" % (tipo(lead), (" " + uf) if uf else "", (lead.get("nome") or "").strip() or "sem nome"),
               "procura %s" % _procura(lead),
               "área ou quantidade: %s" % ((lead.get("tamanho") or "").strip() or "não disse"),
               "planta: %s" % ((lead.get("quando") or "").strip() or "não disse"),

@@ -27,11 +27,47 @@ def test_a_regra_e_a_ferramenta_so_com_a_chave(venda):
         i = O.instrucao(con)
         assert "22a. REGIÃO DISTANTE" in i and "a partir de 12 toneladas" in i and "CE" in i and "MS" in i
         f = [f for f in O.ferramentas(con, {"id": 0, "trabalhe": False}) if f["name"] == "passar_contato"][0]
-        assert set(f["input_schema"]["required"]) == {"chave", "uf", "produto", "volume_t", "categoria_superior"}
+        assert set(f["input_schema"]["required"]) == {"chave", "uf", "produto", "volume_t", "categoria_superior", "empresa"}
         con.execute("INSERT INTO atendimento.ajustes (chave, valor) VALUES (%s, 'false'::jsonb)", (O.AJUSTE_SONDA,))
         assert O.sonda_distante(con) is False and "22a." not in O.instrucao(con)
         f = [f for f in O.ferramentas(con, {"id": 0, "trabalhe": False}) if f["name"] == "passar_contato"][0]
+        assert set(f["input_schema"]["required"]) == {"chave", "uf", "produto", "empresa"}   # a ficha de empresa (06/12)
+        con.execute("INSERT INTO atendimento.ajustes (chave, valor) VALUES (%s, 'false'::jsonb)", (O.AJUSTE_FICHA_EMPRESA,))
+        f = [f for f in O.ferramentas(con, {"id": 0, "trabalhe": False}) if f["name"] == "passar_contato"][0]
         assert f["input_schema"]["required"] == ["chave"]
+
+
+def test_quem_fala_por_uma_empresa_tem_a_ficha_mandada_antes_do_cartao(venda):
+    """O Rodrigo, da BAT Brasil (04/12/2026): saiu com o cartao de qualquer um; a cotacao foi de 1,4 mil toneladas."""
+    s, ia = SaidaFalsa(), IAFalsa()
+    ia.conversa = [{"texto": "Na sua região quem atende é o nosso consultor.",
+                    "ferramentas": [("passar_contato", {"chave": "comercial.revenda.rs", "uf": "RS", "volume_t": -1,
+                                                        "produto": "sementes de inverno", "categoria_superior": False,
+                                                        "empresa": "BAT Brasil"})]}]
+    passo(venda, s, texto("w1", "trabalho na BAT Brasil, do RS, queremos sementes de inverno", numero="5551999992597"), ia,
+          numero="5551999992597", bsuid="BR.rs.1", nome="Rodrigo Toneli")
+    assert [x[0] for x in s.enviadas][-1] == "contato"
+    lead = ler(venda, "SELECT * FROM atendimento.leads")[0]
+    assert lead["nome"] == "Rodrigo Toneli (BAT Brasil)" and lead["uf"] == "RS" and lead["finalidade"] == "empresa"
+    assert lead["resumo"] == "EMPRESA: BAT Brasil." and lead["produto"] == "sementes de inverno"
+    assert lead["enviada_em"] is not None or lead["erro"]
+    from backend import lead as L
+    ficha = L.texto_da_ficha(lead, "5551999992597")
+    assert ficha.startswith("*Lead da OlivIA* (empresa, RS)") and "Procura: sementes de inverno" in ficha
+    assert "incompleta" not in ficha and "BAT Brasil" in ficha
+    assert L.linha_da_ficha(lead, "5551999992597").startswith("Lead empresa RS: Rodrigo Toneli (BAT Brasil)")
+    with conexao(venda) as con:
+        assert "QUEM FALA POR UMA EMPRESA JÁ DISSE A CATEGORIA" in O.instrucao(con)
+
+
+def test_sem_empresa_e_de_perto_nao_ha_ficha(venda):
+    s, ia = SaidaFalsa(), IAFalsa()
+    ia.conversa = [{"texto": "Quem atende é o nosso consultor.",
+                    "ferramentas": [("passar_contato", {"chave": "comercial.revenda.rs", "uf": "RS", "volume_t": -1,
+                                                        "produto": "aveia", "categoria_superior": False, "empresa": ""})]}]
+    passo(venda, s, texto("w1", "sou revenda do RS, tem aveia?", numero="5551999990000"), ia, numero="5551999990000",
+          bsuid="BR.rs.2", nome="João")
+    assert [x[0] for x in s.enviadas][-1] == "contato" and not ler(venda, "SELECT 1 FROM atendimento.leads")
 
 
 def test_o_ddd_distante_vira_nota_e_o_de_casa_nao(venda):
