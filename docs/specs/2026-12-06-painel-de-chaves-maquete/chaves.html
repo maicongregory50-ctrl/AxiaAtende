@@ -1,0 +1,91 @@
+﻿<!doctype html>
+<html lang="pt-br"><head><meta charset="utf-8"><title>Maquete · Chaves (AxiaAtende #2436)</title>
+<style>
+:root{--at-violeta:#5B3FB5;--at-violeta-profunda:#1E1440;--at-lilas:#A792F2;--at-fundo:#F5F7F5;--at-superficie:#FFF;--at-superficie-hover:#EFF4EF;
+--at-borda:#DCE3DD;--at-borda-suave:#E9EEE9;--at-texto-forte:#1A2420;--at-texto:#3D4A44;--at-texto-brando:#6B7A72;--at-erro:#B3271D;--at-erro-fundo:#FBEDEB;
+--at-erro-borda:#E2A8A3;--at-aviso:#8A6D03;--at-aviso-fundo:#FAF5E1;--at-ok:#1F7A48;--at-ok-fundo:#EAF5EE;--at-info:#2D6CA8;--at-info-fundo:#EBF2F9;
+--at-sobre-escuro-texto:#ECE7FB;--at-sobre-escuro-brando:#B5A8E3;--at-sobre-escuro-superficie:#33276A}
+*{box-sizing:border-box}body{margin:0;font-family:Archivo,'Segoe UI',system-ui,sans-serif;background:var(--at-fundo);color:var(--at-texto);font-size:14px}
+.casca{display:flex;min-height:100vh}
+.lado{width:200px;background:var(--at-violeta-profunda);color:var(--at-sobre-escuro-texto);padding:18px 12px}
+.lado .marca{font-weight:700;font-size:17px;margin:0 6px 22px}.lado .marca small{display:block;font-weight:400;font-size:11px;color:var(--at-sobre-escuro-brando)}
+.lado a{display:block;padding:8px 10px;border-radius:6px;color:var(--at-sobre-escuro-texto);margin-bottom:2px}
+.lado a.ativa{background:var(--at-sobre-escuro-superficie)}.lado .novo{float:right;font-size:10px;background:var(--at-lilas);color:var(--at-violeta-profunda);border-radius:8px;padding:1px 6px}
+main{flex:1;padding:22px 28px 40px;max-width:1380px}
+h1{font-size:22px;color:var(--at-violeta-profunda);margin:0 0 4px}.sub{color:var(--at-texto-brando);margin:0 0 14px;max-width:980px}
+.cartoes{display:flex;gap:8px;margin-bottom:14px}.cartao{flex:1;background:var(--at-superficie);border:1px solid var(--at-borda);border-radius:8px;padding:9px 12px}
+.cartao span{display:block;font-size:12.5px;color:var(--at-texto-brando)}.cartao b{font-size:24px;color:var(--at-violeta-profunda)}.cartao.alerta b{color:var(--at-aviso)}
+.filtros{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.filtros input{flex:0 1 260px;border:1px solid var(--at-borda);border-radius:6px;padding:6px 9px;font:inherit}
+.bt{height:28px;padding:0 10px;border-radius:6px;border:1px solid var(--at-borda);background:var(--at-superficie);color:var(--at-texto);font:inherit;font-size:13px}
+.bt.sel{background:var(--at-violeta);border-color:var(--at-violeta);color:#fff}.bt.perigo{border-color:var(--at-erro-borda);color:var(--at-erro)}
+.bt.texto{border-color:transparent;background:transparent;color:var(--at-violeta)}.limpar{color:var(--at-erro);font-size:12px;margin-left:4px}
+.conta{margin-left:auto;color:var(--at-texto-brando);font-size:13px}
+.grupo{background:rgba(91,63,181,.1);color:var(--at-violeta-profunda);font-weight:600;font-size:13px;padding:5px 10px;border-radius:6px 6px 0 0;margin-top:14px;display:flex}
+.grupo small{margin-left:auto;font-weight:400;color:var(--at-texto-brando)}
+table{width:100%;border-collapse:collapse;background:var(--at-superficie);border:1px solid var(--at-borda)}
+th{text-align:left;font-size:12.5px;color:var(--at-texto-brando);font-weight:600;background:var(--at-fundo);padding:6px 10px;border-bottom:1px solid var(--at-borda)}
+td{padding:7px 10px;border-bottom:1px solid var(--at-borda-suave);vertical-align:top}
+td .nome{color:var(--at-texto-forte);font-weight:600}td code{display:block;font-family:'IBM Plex Mono',Consolas,monospace;font-size:11.5px;color:var(--at-texto-brando)}
+.selo{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--at-superficie-hover);color:var(--at-texto-brando)}
+.selo.v{background:var(--at-ok-fundo);color:var(--at-ok)}.selo.a{background:var(--at-aviso-fundo);color:var(--at-aviso)}.selo.i{background:var(--at-info-fundo);color:var(--at-info)}
+.leve{color:var(--at-texto-brando);font-size:13px}.c1{width:23%}.c2{width:37%}.c3{width:9%}.c4{width:15%}.c5{width:7%}.c6{width:9%;text-align:right}
+.nota{position:absolute;background:#FFF8D6;border:1px solid #E5CF6B;color:#5A4A00;font-size:12px;padding:5px 8px;border-radius:6px;max-width:230px;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.dobra{margin-top:14px;background:var(--at-superficie);border:1px solid var(--at-borda);border-radius:6px;padding:8px 12px;color:var(--at-texto-brando)}
+.dobra b{color:var(--at-violeta-profunda)}
+.janela{margin:22px 0 0;width:560px;background:var(--at-superficie);border:1px solid var(--at-borda);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:16px 18px}
+.janela h3{margin:0 0 6px;color:var(--at-violeta-profunda);font-size:16px}.janela p{margin:0 0 10px}.janela .pe{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.bt.g{height:34px;padding:0 14px}.bt.cheio{background:var(--at-erro);border-color:var(--at-erro);color:#fff}
+.duas{display:flex;gap:26px;align-items:flex-start}.hist{flex:1;margin-top:22px}
+.rel{position:relative}
+</style></head><body><div class="casca">
+<div class="lado"><div class="marca">AxiaAtende<small>WhatsApp da Renascer</small></div>
+<a>Recepção</a><a>Envios</a><a>Destinos</a><a>Custos</a><a class="ativa">Chaves <span class="novo">nova</span></a></div>
+<main class="rel">
+<h1>Chaves</h1>
+<p class="sub">O que está ligado e desligado no atendimento, agora. Ligar ou desligar vale na hora, sem reiniciar nada, e fica registrado quem mudou.</p>
+<div class="cartoes">
+<div class="cartao"><span>Ligadas</span><b>30</b></div><div class="cartao"><span>Desligadas</span><b>2</b></div>
+<div class="cartao alerta"><span>Mudaram em 7 dias</span><b>9</b></div><div class="cartao"><span>No servidor (só leitura)</span><b>3</b></div></div>
+<div class="filtros"><input placeholder="Buscar pelo nome ou pelo que faz" value="">
+<button class="bt sel">Todas 32</button><button class="bt">Ligadas 30</button><button class="bt">Desligadas 2</button><button class="bt">Mudaram em 7 dias 9</button>
+<span class="conta">mostrando 32 de 32</span></div>
+
+<div class="grupo">OlivIA <small>16 chaves · 15 ligadas</small></div>
+<table><tr><th class="c1">Chave</th><th class="c2">O que faz</th><th class="c3">Estado</th><th class="c4">Desde</th><th class="c5">Chamado</th><th class="c6"></th></tr>
+<tr><td><span class="nome">Atende o cliente da carteira</span><code>olivia.atende_carteira</code></td><td>Quem volta de um boletim conversa com a OlivIA, e não com o menu.</td><td><span class="selo v">ligada</span></td><td>24/11/2026 <span class="leve">· script</span></td><td>#1754</td><td class="c6"><button class="bt">Desligar</button></td></tr>
+<tr><td><span class="nome">Envia o relatório de produtos</span><code>olivia.envia_relatorio</code></td><td>Ela oferece o relatório das compras e o sistema manda o PDF. <span class="leve">Precisa da porta do ERP no ar.</span></td><td><span class="selo v">ligada</span></td><td>01/12/2026 <span class="leve">· script</span></td><td>#2147</td><td class="c6"><button class="bt">Desligar</button></td></tr>
+<tr><td><span class="nome">Região distante só atacado</span><code>olivia.sonda_distante</code></td><td>Norte, Nordeste e Centro-Oeste: pergunta o volume; abaixo de 12 t explica a logística e encerra.</td><td><span class="selo v">ligada</span> <span class="selo i">padrão</span></td><td>04/12/2026 <span class="leve">· nasceu ligada</span></td><td>#1520</td><td class="c6"><button class="bt">Desligar</button></td></tr>
+<tr><td><span class="nome">Ficha de empresa</span><code>olivia.ficha_de_empresa</code></td><td>Quem fala por uma empresa: a ficha vai a quem atende antes do cartão.</td><td><span class="selo v">ligada</span> <span class="selo i">padrão</span></td><td>06/12/2026 <span class="leve">· nasceu ligada</span></td><td>#1520</td><td class="c6"><button class="bt">Desligar</button></td></tr>
+<tr><td><span class="nome">Colhe a proposta de frete</span><code>olivia.proposta_frete</code></td><td>O transportador manda a proposta pela conversa e ela anota.</td><td><span class="selo">desligada</span></td><td>04/12/2026 <span class="leve">· script</span></td><td>#2128</td><td class="c6"><button class="bt">Ligar</button></td></tr>
+<tr><td colspan="6" class="leve">… mais 11 chaves da OlivIA (conduz a vaga, conduz a venda, qualifica o produtor, reconhece o grupo, textos do envio, vê fretes, atende a casa, carteira sempre, filtra fornecedor, áudio de fora, transcreve áudio)</td></tr></table>
+
+<div class="grupo">Envios e material <small>4 chaves · 4 ligadas</small></div>
+<table><tr><th class="c1">Chave</th><th class="c2">O que faz</th><th class="c3">Estado</th><th class="c4">Desde</th><th class="c5">Chamado</th><th class="c6"></th></tr>
+<tr><td><span class="nome">Material personalizado</span><code>material.personalizado</code></td><td>O pacote da revenda sai com a primeira arte na mensagem e as demais num toque.</td><td><span class="selo v">ligada</span></td><td>30/11/2026 <span class="leve">· script</span></td><td>#1620</td><td class="c6"><button class="bt">Desligar</button></td></tr>
+<tr><td><span class="nome">Recebe boleto de fornecedor</span><code>boletos.receber</code></td><td>O boleto em PDF que chega na conversa vai ao ERP.</td><td><span class="selo v">ligada</span></td><td>06/12/2026 13:40 <span class="leve">· Maicon, pela tela</span></td><td>#1952</td><td class="c6"><button class="bt">Desligar</button></td></tr>
+<tr><td colspan="6" class="leve">… mais 2 chaves</td></tr></table>
+
+<div class="grupo">Chamados no WhatsApp · Recepção · Campo e clientes <small>12 chaves · 11 ligadas</small></div>
+<table><tr><td colspan="6" class="leve">… os outros grupos seguem o mesmo desenho (pendências, portão, roteador, equipe, campo, clientes do dia, cooperante)</td></tr></table>
+
+<div class="grupo">No servidor <small>3 chaves · só leitura: mudam por arquivo e restart</small></div>
+<table><tr><th class="c1">Chave</th><th class="c2">O que faz</th><th class="c3">Estado</th><th class="c4">Desde</th><th class="c5">Chamado</th><th class="c6"></th></tr>
+<tr><td><span class="nome">A voz da OlivIA</span><code>OLIVIA_FALA</code></td><td>Desligada, tudo volta ao menu, na hora. É a chave de emergência: só no servidor.</td><td><span class="selo v">ligada</span></td><td class="leve">o serviço subiu em 06/12 13:11</td><td>#1520</td><td class="c6 leve">no servidor</td></tr>
+<tr><td colspan="6" class="leve">… mais 2 (o porteiro, o termo de reprovação)</td></tr></table>
+
+<div class="dobra"><b>Números e textos</b> · 36 ajustes que não são liga/desliga (esperas, tetos, horários, as frases fixas). Só leitura nesta tela. <button class="bt texto">Mostrar</button></div>
+
+<div class="duas">
+<div class="janela"><h3>Desligar “Envia o relatório de produtos”?</h3>
+<p>A OlivIA deixa de oferecer o relatório, e os pedidos ainda não enviados expiram. Vale na hora, sem reiniciar.</p>
+<p class="leve">Fica registrado: Maicon, 06/12/2026 13:42. Para voltar, o mesmo botão.</p>
+<div class="pe"><button class="bt g">Cancelar</button><button class="bt g perigo">Desligar</button></div></div>
+<div class="hist"><div class="grupo">Últimas mudanças</div>
+<table><tr><th>Quando</th><th>Chave</th><th>Mudança</th><th>Quem</th></tr>
+<tr><td>06/12 13:40</td><td>Recebe boleto de fornecedor</td><td>desligada → <b>ligada</b></td><td>Maicon, pela tela</td></tr>
+<tr><td>04/12 08:20</td><td>Espera da rajada</td><td>5 → <b>8</b> segundos</td><td>script, no servidor</td></tr>
+<tr><td>04/12 07:02</td><td>Vê os fretes liberados</td><td>desligada → <b>ligada</b></td><td>script, no servidor</td></tr></table></div></div>
+
+<div class="dobra" style="background:#FFF8D6;border-color:#E5CF6B;color:#5A4A00"><b style="color:#5A4A00">Notas da maquete (não fazem parte da tela)</b><br>1. Filtros no padrão da casa: busca primeiro, botões com contagem, “mostrando X de Y”.<br>2. O selo “padrão” marca a chave que não tem linha no banco e vale o que o código diz. Hoje ninguém a vê.<br>3. “Desde” mostra só a data enquanto a mudança veio por script; depois da primeira mudança pela tela, mostra quem e a hora.<br>4. A janela de confirmação e as “Últimas mudanças” aparecem aqui juntas só para caber na imagem.</div></main></div></body></html>
+
