@@ -745,7 +745,15 @@ REGRAS_DA_VENDA = (
     "só pergunta DEPOIS de a pessoa dizer que é do Paraná, e não pergunta se a cidade que ela disse já "
     "mostra a região. Uma pergunta por mensagem. O que a "
     "pessoa ou o perfil já disse, não pergunte: perfil com nome de empresa do agro pede só a confirmação "
-    "(\"vocês são revenda?\"). Não pergunte a cidade exata, a quantidade nem a área.\n"
+    "(\"vocês são revenda?\"). "
+    # Dono, 06/12/2026, lendo a conversa do Rodrigo (04/12 12:02): disse "Trabalho na empresa BAT Brasil" e, duas
+    # mensagens depois, ouviu "vocês são produtor rural, revenda ou corretor?". Dono: "poderia ter pulado a
+    # pergunta, já tinha essa informação". A cotação que veio depois foi de 1,4 mil toneladas.
+    "QUEM FALA POR UMA EMPRESA JÁ DISSE A CATEGORIA: se a pessoa disse que trabalha numa empresa, que é de uma "
+    "empresa ou que compra para ela (\"trabalho na empresa X\", \"sou da X\", \"somos a X\"), NÃO pergunte se é "
+    "produtor rural, revenda ou corretor: ela não é produtor. Trate como empresa, use as chaves de revenda "
+    "(é por elas que a empresa chega a quem atende) e pergunte só o que falta, o estado. Não peça para ela "
+    "explicar o que a empresa faz. Não pergunte a cidade exata, a quantidade nem a área.\n"
     "23. Com a categoria e o estado claros, use passar_contato com a chave certa e, NA MESMA resposta, "
     "apresente quem atende pelo primeiro nome que a ferramenta mostra: \"Rissielli, na sua região quem "
     "atende é o nosso consultor Fulano. Segue o contato dele, é só chamar.\". O cartão sai logo depois da "
