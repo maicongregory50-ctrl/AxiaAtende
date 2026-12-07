@@ -28,6 +28,7 @@ from .banco import conexao
 from .envio import JANELA, com_nove, janela_aberta, so_digitos
 
 INTERVALO_SEGUNDOS = 60
+AJUSTE_BANNER = "logistica.envia_banner"   # #2445: o banner do frete liberado (nasce desligada, 090)
 DESTINO_PADRAO = "Logística"
 FRASE_JANELA = "Você precisa abrir a janela no WhatsApp."
 
@@ -120,7 +121,111 @@ def volta(cfg, ir=erp.logistica, ficha=erp.ficha_do_frete, devolver=erp.estado_d
             con.execute("UPDATE atendimento.pedidos_cte SET devolvido_em = now() WHERE id = %s", (a["id"],))
         devolvidos += 1
     # os que nasceram com erro (sem destino) voltam ao ERP na proxima volta, pelo mesmo caminho
-    return {"pendentes": len(r["pendentes"]), "novos": novos, "devolvidos": devolvidos}
+    conta = {"pendentes": len(r["pendentes"]), "novos": novos, "devolvidos": devolvidos}
+    with conexao(cfg) as con:
+        ligado = banner_ligado(con)
+    if ligado:   # #2445: o banner do frete, na mesma volta e com o mesmo token
+        conta["banners"] = volta_dos_banners(cfg, token, d)
+    return conta
+
+
+# ── #2445: o banner do frete liberado ────────────────────────────────────────────────────────────────────
+
+def banner_ligado(con) -> bool:
+    r = con.execute("SELECT valor FROM atendimento.ajustes WHERE chave = %s", (AJUSTE_BANNER,)).fetchone()
+    return bool(r) and r["valor"] is True
+
+
+def volta_dos_banners(cfg, token, d, buscar=None, baixar=None, devolver=None) -> dict:
+    """As TELAS: os pedidos pendentes no ERP viram linha + PNG em envios_pasta\\banner; o que o ERP deixou de pedir
+    (liberacao retirada, carga fora da lista) e cancelado aqui, e o que o recepcionista mandou volta ao ERP."""
+    buscar = buscar or erp.banners_pendentes
+    baixar = baixar or erp.banner_png
+    devolver = devolver or erp.estado_do_banner
+    try:
+        pendentes = buscar(cfg, token)
+    except erp.ErpIndisponivel as e:
+        return {"erro": str(e)}
+    no_erp = {p["id"] for p in pendentes}
+    novos = cancelados = devolvidos = 0
+    with conexao(cfg) as con:
+        ja = {r["erp_pedido_id"] for r in con.execute("SELECT erp_pedido_id FROM atendimento.banners_frete").fetchall()}
+        for r in con.execute("""SELECT id, erp_pedido_id FROM atendimento.banners_frete
+                                 WHERE enviado_em IS NULL AND erro = '' AND cancelado_em IS NULL""").fetchall():
+            if r["erp_pedido_id"] not in no_erp:
+                con.execute("UPDATE atendimento.banners_frete SET cancelado_em = now(), devolvido_em = now() WHERE id = %s",
+                            (r["id"],))
+                cancelados += 1
+        a_devolver = [dict(r) for r in con.execute(
+            """SELECT id, erp_pedido_id, wamid, erro, enviado_em FROM atendimento.banners_frete
+                WHERE devolvido_em IS NULL AND (enviado_em IS NOT NULL OR erro <> '') ORDER BY id""").fetchall()]
+    pasta = Path(cfg.envios_pasta) / "banner"
+    for p in pendentes:
+        if p["id"] in ja:
+            continue
+        erro, arquivo = "", ""
+        if not d:
+            erro = "Não há destino \"%s\" ativo no AxiaAtende (tela Destinos)." % DESTINO_PADRAO
+        else:
+            try:
+                dados = baixar(cfg, token, p["id"])
+                if dados is None:
+                    continue   # o ERP ja nao pede: nada a gravar
+                pasta.mkdir(parents=True, exist_ok=True)
+                caminho = pasta / ("%s-%d.png" % (p["numero"], p["id"]))
+                caminho.write_bytes(dados)
+                arquivo = str(caminho)
+            except (erp.ErpIndisponivel, OSError) as e:
+                print("logistica: banner do pedido %s: %s" % (p["id"], e), flush=True)
+                continue   # tenta na proxima volta
+        with conexao(cfg) as con:
+            con.execute(
+                """INSERT INTO atendimento.banners_frete (erp_pedido_id, frete_numero, legenda, arquivo, para_nome,
+                                                         para_whatsapp, erro)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (erp_pedido_id) DO NOTHING""",
+                (p["id"], p["numero"], p["legenda"], arquivo, d["nome"] if d else "",
+                 com_nove(so_digitos(d["whatsapp"])) if d else "", erro))
+        novos += 1
+    for a in a_devolver:
+        try:
+            if a["enviado_em"]:
+                devolver(cfg, token, a["erp_pedido_id"], "ENVIADO", wamid=a["wamid"])
+            else:
+                devolver(cfg, token, a["erp_pedido_id"], "FALHOU", motivo=a["erro"])
+        except erp.ErpIndisponivel as e:
+            print("logistica: estado do banner %s: %s" % (a["erp_pedido_id"], e), flush=True)
+            continue
+        with conexao(cfg) as con:
+            con.execute("UPDATE atendimento.banners_frete SET devolvido_em = now() WHERE id = %s", (a["id"],))
+        devolvidos += 1
+    return {"pendentes": len(pendentes), "novos": novos, "cancelados": cancelados, "devolvidos": devolvidos}
+
+
+def mandar_banners(con, saida, agora: datetime | None = None) -> int:
+    """O RECEPCIONISTA: manda os banners como IMAGEM, com a legenda. So com a janela aberta; fechada, ESPERA (sem
+    erro: a spec manda esperar, e o Benedito abre a janela com um "oi"). Devolve quantos sairam."""
+    if not banner_ligado(con):
+        return 0
+    agora = agora or datetime.now(timezone.utc)
+    saiu = 0
+    for p in con.execute("""SELECT * FROM atendimento.banners_frete
+                             WHERE enviado_em IS NULL AND erro = '' AND cancelado_em IS NULL
+                             ORDER BY id LIMIT 10""").fetchall():
+        if not janela_aberta(con, p["para_whatsapp"], agora):
+            continue
+        try:
+            w = saida.imagem(p["para_whatsapp"], Path(p["arquivo"]).read_bytes(), legenda=p["legenda"])
+            con.execute("UPDATE atendimento.banners_frete SET enviado_em = %s, wamid = %s WHERE id = %s",
+                        (agora, w or "", p["id"]))
+            if w:
+                con.execute("""INSERT INTO atendimento.enviadas (wamid, para, tipo, resumo)
+                               VALUES (%s, %s, 'imagem', %s) ON CONFLICT (wamid) DO NOTHING""",
+                            (w, p["para_whatsapp"], "logistica: banner %s" % p["frete_numero"]))
+            saiu += 1
+        except Exception as falha:  # noqa: BLE001 -- um banner nao segura o outro
+            con.execute("UPDATE atendimento.banners_frete SET erro = %s WHERE id = %s",
+                        ("Não saiu: %s" % (str(falha)[:250] or type(falha).__name__), p["id"]))
+    return saiu
 
 
 def mandar(con, saida, agora: datetime | None = None) -> int:

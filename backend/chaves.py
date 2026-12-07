@@ -296,6 +296,13 @@ FICHAS_LISTA: tuple[Ficha, ...] = (
        "#1207", nasce_na="048"),
     _f("cooperante.destino", "Contato do cooperante", "Destino que atende o cooperante.", CAMPO, NUMERO, None,
        "#1664", nasce_na="073"),
+    _f("logistica.envia_banner", "Manda o banner do frete liberado",
+       "Quando a Logística libera um frete no ERP, a arte da carga chega ao WhatsApp do destino Logística.",
+       RECEPCAO, LIGA, False, "#2445",
+       ao_desligar="Nenhum banner sai mais; os pedidos que estavam esperando ficam. O botão Banner do ERP continua.",
+       ao_ligar="A arte de cada carga liberada passa a ir ao WhatsApp da Logística (só com a janela de 24 h aberta).",
+       requisito="Precisa da porta do banner no ERP no ar (BANNER_FRETE_ENVIO_LIGADO).", nasce_na="090",
+       origem="backend/logistica_erp.py (volta_dos_banners, mandar_banners)"),
     _f("logistica.destino", "Destino da logística", "Destino que recebe o pedido de CT-e.", RECEPCAO, NUMERO, None,
        "#1128"),
     # ── listas e objetos ──────────────────────────────────────────────────────────────────────────────────
@@ -422,6 +429,12 @@ def _req_proposta(con, cfg, http) -> str:
     return "" if fretes_erp.ligado(con) else "ligue antes os fretes liberados (ligar-fretes)"
 
 
+def _req_banner(con, cfg, http) -> str:
+    from . import erp
+    motivo = erp.conferir_banner(_cfg(cfg))
+    return "a porta do banner do frete no ERP nao respondeu: %s" % motivo if motivo else ""
+
+
 def _req_relatorio(con, cfg, http) -> str:
     from . import erp
     motivo = erp.conferir_relatorio(_cfg(cfg))
@@ -492,6 +505,7 @@ REQUISITOS: dict[str, Callable] = {
     "olivia.ve_fretes": _req_fretes,
     "olivia.proposta_frete": _req_proposta,
     "olivia.envia_relatorio": _req_relatorio,
+    "logistica.envia_banner": _req_banner,
     "olivia.reconhece_grupo": _req_grupo,
     "olivia.textos_do_envio": _req_textos,
     "olivia.atende_casa": _req_casa,

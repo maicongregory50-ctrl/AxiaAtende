@@ -210,6 +210,61 @@ def estado_do_pedido(cfg, token: str, pedido_id: int, estado: str, motivo: str =
         raise ErpIndisponivel("o ERP não respondeu") from None
 
 
+# ── #2445: o banner do frete liberado (LOG.CTE, o mesmo token da volta da Logistica) ──────────────────────
+
+def banners_pendentes(cfg, token: str) -> list[dict]:
+    """Os pedidos de envio do banner pendentes no ERP: [{"id", "numero", "referencia", "legenda", "arquivo"}]."""
+    try:
+        r = _pedir(cfg.erp_url.rstrip("/") + "/logistica/agente/banners-pendentes", token=token)
+    except urllib.error.HTTPError as e:
+        motivo = {403: "o agente está sem a permissão LOG.CTE", 404: "o ERP ainda não tem o banner do frete (#2445)"}
+        raise ErpIndisponivel(motivo.get(e.code, "o ERP respondeu %d" % e.code)) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ErpIndisponivel("o ERP não respondeu") from None
+    except ValueError:
+        raise ErpIndisponivel("o ERP respondeu algo inesperado") from None
+    if not isinstance(r, list):
+        raise ErpIndisponivel("o ERP respondeu algo inesperado")
+    return r
+
+
+def banner_png(cfg, token: str, pedido_id: int) -> bytes | None:
+    """O PNG do banner, gerado pelo ERP na hora. None: o pedido nao esta mais pendente (404). Erro: ErpIndisponivel."""
+    try:
+        dados = _baixar(cfg.erp_url.rstrip("/") + "/logistica/agente/banners/%d/banner.png" % int(pedido_id), token)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise ErpIndisponivel("o banner não veio (%d)" % e.code) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ErpIndisponivel("o ERP não respondeu") from None
+    if not dados.startswith(b"\x89PNG"):
+        raise ErpIndisponivel("o ERP respondeu algo que não é imagem")
+    return dados
+
+
+def estado_do_banner(cfg, token: str, pedido_id: int, estado: str, motivo: str = "", wamid: str = "") -> None:
+    """Devolve ao ERP ENVIADO (com o wamid) ou FALHOU (com o motivo). 404 = ja respondido ou cancelado."""
+    corpo = {"estado": estado, "motivo": motivo[:500] or None, "ref_externa": wamid[:120] or None}
+    try:
+        _pedir(cfg.erp_url.rstrip("/") + "/logistica/agente/banners/%d/estado" % int(pedido_id), corpo, token=token)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return
+        raise ErpIndisponivel("o ERP respondeu %d" % e.code) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ErpIndisponivel("o ERP não respondeu") from None
+
+
+def conferir_banner(cfg) -> str:
+    """A conferencia de quem liga `logistica.envia_banner`: o token e a lista. "" se a porta respondeu."""
+    try:
+        banners_pendentes(cfg, token_do_relatorio(cfg))
+    except ErpIndisponivel as e:
+        return str(e)
+    return ""
+
+
 def auditoria_pendentes(cfg) -> dict:
     """#350: os avisos de auditoria de estoque vencida que o ERP deixou PENDENTE, num token so.
     Devolve {"pendentes": [{"id", "partes": [filial, ultima lista]}], "token": ...}."""

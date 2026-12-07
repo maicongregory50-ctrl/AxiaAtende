@@ -261,6 +261,7 @@ def rotina_do_minuto(cfg: config.Config, saida, envio=None, agora: datetime | No
         from . import logistica_erp
         with conexao(cfg) as con:
             logistica_erp.mandar(con, saida, momento)
+            logistica_erp.mandar_banners(con, saida, momento)   # #2445: o banner do frete liberado
     except Exception as falha:  # noqa: BLE001
         print("logistica: %s: %s" % (type(falha).__name__, falha), flush=True)
 

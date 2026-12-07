@@ -56,6 +56,15 @@ o dono, depois de o marketing também ligar a chave dele (`AXIAMKT_CAMPO`).
 | **Pré-triagem ligada / desligada** | ligada, a IA lê cada currículo e confere os requisitos antes de ele ir à Fran; desligada, vai sem essa leitura, dizendo "Sem pré-triagem" |
 | **Nenhuma vaga aberta** | a vaga foi fechada; abrir outra é chamado |
 
+### O destino "Logística"
+
+O destino chamado **Logística** (hoje o Benedito) recebe, no WhatsApp, o que a tela de Fretes do ERP manda:
+a **ficha do frete** quando alguém pede o CT-e (#1128) e, com a chave **Manda o banner do frete liberado**
+ligada (tela Chaves, #2445), a **arte de cada carga liberada**, com a legenda "Carga N liberada. É só
+encaminhar.". Os dois só saem com a janela de 24 h aberta (o número mandou alguma mensagem à empresa no último
+dia): a ficha falha com o aviso, e o banner espera e sai assim que a janela abrir. Trocar o número do destino
+Logística aqui troca quem recebe os dois.
+
 ## 5. O que a tela NÃO faz
 
 - **Não muda o texto do menu nem cria motivo novo:** isso é chamado. Também não abre vaga nova nem muda os requisitos ou as respostas da vaga.
