@@ -134,13 +134,24 @@ e a nota de transferência por agente são o quinto degrau do projeto, com desen
   | **Frete contratado com ela, ainda não em rota** | O mesmo, **mais a outra ponta**: quem é e onde é a coleta ou a entrega, e a data | Responde o que ele precisa para chegar lá; o que não souber, leva a quem cuida de fretes |
   | **Frete em rota com ela** | O mesmo | Recebe o que ele traz (chegada, atraso, nota em mãos, problema) e leva a quem cuida de fretes, com a carga identificada |
 
-  Em qualquer contexto, **nunca**: valor de frete, telefone ou contato de terceiro, documento ou arquivo,
+  Em qualquer contexto, **nunca**: valor de frete, telefone ou contato de terceiro, arquivo de documento,
   frete de outra transportadora, nada de cliente ou de produtor que não seja a outra ponta do frete dele.
+- **D5a. O documento é online: ela confere, não recebe.** Dono, 08/12/2026: *"se o contato diz 'NF do
+  produtor emitida', ela sabe ver se está na fila; 'segue CT-e': ok, eu não baixo CT-e por aqui, por
+  segurança, mas consigo ver online assim que a Sefaz liberar; ou: já vi o CT-e aqui, Jardel."* Para cada
+  frete em andamento da transportadora, a cópia traz **o estado dos documentos como o ERP os vê** (D7): se a
+  nota do produtor da coleta já chegou, e se o CT-e daquele frete já chegou. Com isso ela responde uma de
+  duas coisas: "já vi aqui" (com o número, quando houver), ou "ainda não apareceu; aparece assim que a Sefaz
+  liberar". **Arquivo de nota ou de CT-e mandado na conversa não é baixado:** ela diz que por segurança não
+  recebe documento por ali e que confere pelo sistema. O boleto em PDF de fornecedor continua pelo caminho
+  dele (#1952), que não muda.
 - **D6. O limite mora no código.** O recepcionista só entrega ao modelo os fretes da transportadora do
   cadastro em que aquele número é contato de logística. O que não é entregue não pode ser dito.
 - **D7. A cópia dos fretes em andamento.** As telas, no laço de um minuto, buscam no ERP os fretes
   contratados e em rota (#2521) e trocam a cópia: a transportadora, a carga curta ("carga 189"), a direção,
-  a situação, a rota, a data, a carga em números e a outra ponta (nome, cidade e endereço). **Sem valor.**
+  a situação, a rota, a data, a carga em números, a outra ponta (nome, cidade e endereço) e o estado dos
+  documentos (a nota da outra ponta e o CT-e: chegou, com o número e a hora, ou não chegou). **Sem valor, e
+  sem o documento em si:** só o fato de ele ter chegado.
   O ERP fora mantém a cópia anterior, com a hora; cópia velha, ela diz que não consegue conferir agora.
 - **D8. A ficha de logística.** O que o contato trouxe vai a quem cuida de fretes (o destino de Fretes da
   tela Destinos) como ficha: quem é, de qual transportadora, de qual carga, e o que disse, com as palavras
@@ -176,7 +187,8 @@ trava de fala, a chave, a Recepção, o vigia, os testes, o manual e a frase na 
 - o contato de entrega do **cliente** (Assinatura e entrega) no modo logística;
 - o **sistema falar primeiro** por evento (frete posto em rota, coleta marcada, entrega marcada);
 - a OlivIA abrir **chamado interno** ou avisar a outra ponta (o atraso que precisa chegar ao produtor);
-- a **consulta** sob demanda ao ERP (a nota que já entrou, o CT-e) e a fila de perguntas com catálogo;
+- a **consulta** sob demanda ao ERP além do frete em andamento (a nota de uma entrega antiga, o boleto) e a
+  fila de perguntas com catálogo;
 - a **tela do Benedito** no AxiaAtende para acompanhar a logística;
 - os **agentes fora de hora** (contra-nota, nota de transferência);
 - a mensagem de ausência do WhatsApp do Benedito (configuração do aplicativo dele).
@@ -228,8 +240,10 @@ com quem é da casa. Passa a faltar o quarto: o contato de logística.
    - **Transportadora tratada como desconhecida:** o contato não está marcado como Logística, a marca foi
      feita há menos de uma hora, ou a chave está desligada.
    - **Ela não deu o endereço:** o frete não está contratado com aquela transportadora no ERP.
+   - **"Já vi o CT-e aqui"** ou **"já vi a nota aqui":** o documento chegou ao ERP pela Sefaz.
+   - **"Ainda não apareceu":** o ERP ainda não recebeu o documento; ela confere de novo quando perguntarem.
 5. **O que NÃO faz.** Não fala valor de frete. Não passa telefone de produtor nem de cliente. Não manda
-   documento. Não fala de frete de outra transportadora. Não avisa o produtor nem o cliente do que a
+   documento, e não baixa nota nem CT-e mandados na conversa: confere pelo sistema. Não fala de frete de outra transportadora. Não avisa o produtor nem o cliente do que a
    transportadora disse: leva a quem cuida de fretes. Não lança nada no ERP. Não reconhece o motorista
    autônomo sem cadastro: esse continua sendo atendido como quem é de fora.
 
