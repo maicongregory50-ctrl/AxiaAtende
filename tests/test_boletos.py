@@ -254,3 +254,16 @@ def test_regra_7b_so_com_a_chave(cfg):
         con.execute("INSERT INTO atendimento.ajustes (chave, valor) VALUES ('boletos.receber', 'true'::jsonb)")
         assert olivia._recebe_boleto(con) is True
     assert "7b." in olivia.REGRA_DO_BOLETO and "PDF" in olivia.REGRA_DO_BOLETO
+
+
+def test_sem_a_chave_documento_de_fornecedor_nao_e_recebido(cfg):
+    """#2528: com o recebimento de boleto desligado, a regra 7b diz que documento nao e recebido e manda ao
+    Financeiro; com ele ligado, volta a regra do boleto em PDF."""
+    with conexao(cfg) as con:
+        sem = olivia.instrucao(con)
+        con.execute("INSERT INTO atendimento.ajustes (chave, valor) VALUES ('boletos.receber', 'true'::jsonb)")
+        com = olivia.instrucao(con)
+    assert olivia.REGRA_DO_DOCUMENTO_DE_FORNECEDOR in sem and olivia.REGRA_DO_BOLETO not in sem
+    assert olivia.REGRA_DO_BOLETO in com and olivia.REGRA_DO_DOCUMENTO_DE_FORNECEDOR not in com
+    for trecho in ("não recebe documentos", "nem dá ciência", "Financeiro"):
+        assert trecho in olivia.REGRA_DO_DOCUMENTO_DE_FORNECEDOR

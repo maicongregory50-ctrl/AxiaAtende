@@ -55,7 +55,13 @@ autenticado são os próximos degraus, em chamados próprios.
    **Boletos recebidos** do ERP (manual `C:\AxiaGestao\docs\manuais\boletos-recebidos.md`). Não sendo
    boleto (uma nota, um currículo fora da conversa da vaga), ou se o ERP não responder em 10 minutos, a
    mensagem volta para ela como antes. Com a chave ligada ela também diz, a quem quer mandar boleto, que
-   pode mandar o PDF ali. Até 5 PDFs por número por dia e 10 MB cada. Chave desligada: tudo como antes.
+   pode mandar o PDF ali. Até 5 PDFs por número por dia e 10 MB cada.
+   **Chave desligada** (é como está desde 08/12/2026, #2528): **documento de fornecedor não é recebido por
+   ali**. A quem manda ou quer mandar nota fiscal, boleto, ordem de serviço ou comprovante (arquivo, foto
+   ou link), ela diz uma vez que o número não recebe documentos, que o que foi enviado não é considerado
+   recebido nem dá ciência à empresa, que notas e boletos chegam pelos sistemas oficiais, e que para tratar
+   do documento ou regularizar o cadastro é preciso falar com o Financeiro, já com o botão do Financeiro.
+   Se a pessoa insistir, ela repete em uma frase, sem botões.
 4. **Áudio** (etapa B, D10, 16/11/2026), com a chave `audio.de_fora` ligada: a pessoa fala, e nada chega
    na hora; o áudio é transcrito **aqui no servidor** (o som não sai da máquina, em português ou espanhol)
    e a OlivIA responde ao que a pessoa falou, alguns segundos depois. Se não deu para ouvir (áudio ruim,

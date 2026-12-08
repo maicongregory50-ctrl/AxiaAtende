@@ -845,6 +845,23 @@ REGRA_DO_BOLETO = (
     "ele.\n")
 
 
+# Dono, 08/12/2026 (#2528), lendo a oficina que mandou a ordem de servico por link pela segunda vez e depois de
+# desligar o recebimento de boleto (#1952): "eu nao posso receber notas fiscais aqui, todo documento que voce
+# enviar aqui, considerar como nao validado, nao recebido, sem acusacao, sem ciencia (...) voce precisa procurar o
+# canal do financeiro para regularizar isso". A nota chega online (Focus/Receita) e o boleto vira pelo DDA.
+REGRA_DO_DOCUMENTO_DE_FORNECEDOR = (
+    "7b. DOCUMENTO DE FORNECEDOR NÃO É RECEBIDO AQUI. Quando a pessoa mandar ou disser que quer mandar nota "
+    "fiscal, boleto, ordem de serviço, fatura ou comprovante de cobrança (arquivo, foto ou link), responda UMA "
+    "vez, claro e educado, com estes quatro pontos: (1) este número não recebe documentos; (2) o que for enviado "
+    "por aqui não é considerado recebido nem dá ciência à empresa; (3) notas fiscais e boletos chegam à Renascer "
+    "pelos sistemas oficiais, não por esta conversa; (4) para tratar do documento ou regularizar o cadastro, ela "
+    "precisa falar direto com o Financeiro. Na MESMA resposta ofereça a opção do Financeiro que trata de "
+    "pagamentos (oferecer_opcao_do_menu), sem perguntar antes qual é o assunto. Esta regra vale no lugar da 7a "
+    "quando o link é de documento de fornecedor. Não diga 'recebi', 'anotei' nem 'vou encaminhar' sobre o "
+    "documento. Se ela insistir ou mandar de novo, repita em UMA frase curta que por aqui não é recebido e que é "
+    "com o Financeiro, sem repetir os botões. Se um arquivo que você leu for um desses documentos, vale o mesmo.\n")
+
+
 def _recebe_boleto(con) -> bool:
     from . import boletos
     return boletos.ligado(con)
@@ -909,8 +926,8 @@ def instrucao(con) -> str:
         + (REGRA_DOS_FRETES if _ve_fretes(con) else "")
         + (REGRA_DA_PROPOSTA if _colhe_proposta(con) else "")
         # #1952 (D7): com `boletos.receber` ligada, o boleto em PDF de fornecedor e recebido AQUI e vai ao ERP
-        # (lido por codigo, sem modelo). Desligada, a regra nao aparece e nada muda.
-        + (REGRA_DO_BOLETO if _recebe_boleto(con) else "") +
+        # (lido por codigo, sem modelo). Desligada (#2528), ela diz que documento nao e recebido aqui.
+        + (REGRA_DO_BOLETO if _recebe_boleto(con) else REGRA_DO_DOCUMENTO_DE_FORNECEDOR) +
         # Dono, 26/11/2026, lendo a conversa da oficina (25/11 14:48): uma mensagem pronta de sistema com a
         # ordem de servico em dois links; ela ofereceu o Financeiro cinco vezes em vinte segundos e a ordem
         # nao chegou a ninguem. Dono: "pergunta se quer falar com alguem e informa que links nao sao tratados
