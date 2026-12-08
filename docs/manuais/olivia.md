@@ -272,8 +272,9 @@ autenticado são os próximos degraus, em chamados próprios.
         é liberado com a **última assinatura**: quando o último cliente da carga assina o recebimento (assinatura
         eletrônica, pelo link no WhatsApp dele), o sistema conclui o frete sozinho, o financeiro recebe a
         informação e o saldo entra nos pagamentos do dia. Por isso:
-        - **cobrou o saldo e falta assinatura:** ela diz qual cliente ainda não assinou e pede que o motorista
-          acompanhe e cobre a assinatura;
+        - **cobrou o saldo e falta assinatura:** ela diz qual cliente ainda não assinou e que o saldo é liberado
+          quando ele assinar o recebimento, pelo link no WhatsApp dele. Diz o que falta, sem indicar quem deve
+          cobrar: quem escreve pode ser o próprio motorista (dono, 08/12/2026);
         - **frete concluído** (finalizado nos últimos 7 dias, ou todas as entregas assinadas): ela diz que já
           identificou, que o financeiro já recebeu e que o saldo segue nos pagamentos do dia, o mais breve
           possível;
