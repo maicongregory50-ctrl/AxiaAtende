@@ -45,7 +45,14 @@ def criar_app(cfg: config.Config | None = None) -> FastAPI:
         """#969: a agenda do cadastro ao subir e todo dia as 06:00. Sem o segredo, nem nasce."""
         while True:
             try:
-                agenda.atualizar(cfg)
+                lida = agenda.atualizar(cfg)
+                if "linhas" in (lida or {}):
+                    # #1288: com a agenda de hoje lida, o responsavel gravado nos envios segue o cadastro
+                    # (so com a chave `envio.responsavel_segue_erp` ligada; nunca derruba a leitura)
+                    from . import responsavel_do_dia
+                    r = responsavel_do_dia.seguir(cfg)
+                    if r["estado"] not in ("desligada", "nada"):
+                        print("responsavel: %s" % r, flush=True)
             except Exception as falha:  # noqa: BLE001 -- a leitura nunca derruba as telas
                 print("agenda: %s" % type(falha).__name__, flush=True)
             agora = datetime.now(timezone.utc)

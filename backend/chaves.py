@@ -188,6 +188,15 @@ FICHAS_LISTA: tuple[Ficha, ...] = (
     _f("envio.segurar", "Segurar tudo",
        "Nenhum convite sai e todo pedido novo de envio nasce suspenso.", ENVIOS, LIGA, False, "#1169",
        nasce_na="058", muda_em="a tela Envios", origem="backend/segurar.py"),
+    _f("envio.responsavel_segue_erp", "O responsável do envio segue o ERP",
+       "Todo dia, depois de ler o cadastro, o responsável gravado nas mensagens já enviadas passa a ser o de hoje.",
+       ENVIOS, LIGA, False, "#1288",
+       ao_desligar="As mensagens já enviadas continuam apontando quem era o responsável no dia do envio; a troca "
+                   "volta a ser pelo script, no servidor.",
+       ao_ligar="Na próxima leitura do cadastro (ao subir e às 06:00), o botão Falar com meu atendimento e a frase "
+                "Quem cuida de você das mensagens já enviadas passam a apontar o responsável de hoje. Você é avisado "
+                "do que mudou; acima de 40 linhas num dia, nada muda e você é avisado.",
+       origem="backend/responsavel_do_dia.py; manual envios.md §4c"),
     # ── Chamados no WhatsApp ──────────────────────────────────────────────────────────────────────────────
     _f("pendencias.ligado", "Chamado no WhatsApp",
        "A pergunta e a entrega do chamado chegam ao WhatsApp de quem pediu, e a resposta dele volta ao "

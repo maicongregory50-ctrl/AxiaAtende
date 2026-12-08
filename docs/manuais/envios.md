@@ -345,6 +345,23 @@ recusa, o resumo do lote e a frase "Quem cuida de você é…" que o cliente rec
 Cada envio guarda o responsável do dia em que nasceu. Este procedimento faz o atendimento seguir o
 cadastro de hoje.
 
+**Sozinho, com a chave ligada (desde 08/12/2026, #1288).** Na tela **Chaves**, grupo Envios e material, a
+chave **"O responsável do envio segue o ERP"** nasce desligada. Ligada, o atendimento faz esta troca
+sozinho todo dia, logo depois de ler o cadastro do ERP (ao subir o serviço e às 06:00):
+
+- muda só a linha em que o **WhatsApp** do responsável é diferente do de hoje; diferença só na grafia do
+  nome não é troca;
+- **não religa** a linha "sem responsável": pôr um cliente de volta na fila faz sair um convite, e isso
+  continua sendo pelo procedimento abaixo, com alguém olhando;
+- se a troca do dia passar de **40 linhas**, nada é gravado e você recebe um aviso no WhatsApp: troca desse
+  tamanho se faz pelo procedimento abaixo;
+- quando troca, você recebe um aviso dizendo quantas linhas e de quem para quem, e o nome do arquivo com os
+  valores antigos (na pasta de logs do serviço das telas), que serve ao `--desfazer` de sempre;
+- os resumos de lote guardados para o número antigo deixam de sair, como no procedimento manual.
+
+O cadastro sem responsável na leitura do dia fica como está. Com a chave desligada, vale só o procedimento
+manual, abaixo.
+
 **Quem usa e quando.** Quem cuida do sistema, no dia em que o cadastro do ERP foi trocado, numa
 janela elevada da máquina dos serviços. **Antes, o cadastro:** no ERP, Stakeholders → **Sem
 responsável** não pode listar os clientes trocados — quem aparecer ali fica como está aqui. De
@@ -425,6 +442,6 @@ novo. Não tira o número antigo da tela **Destinos** nem da agenda da casa: a a
 - **Não paga mensagem para entregar o resumo do lote:** se o representante nunca escrever ao número da empresa, o resumo fica guardado (#1271). O **cliente de corretor** tem o dono como responsável desde 29/10/2026: o "fale direto" e o portão levam a ele, não ao corretor (vale para os envios criados daí em diante).
 - **Não manda comunicação direta a quem nunca aceitou.**
 - **Não avisa a volta de uma API externa** que tinha recusado, nem repete o aviso dela: um aviso por episódio, só ao dono (#1337).
-- **Não preenche o responsável:** isso é no cadastro do cliente, no ERP (o mutirão). O que já está gravado nos envios segue o cadastro novo pelo procedimento da §4c (#1285); sem ele, cada envio continua com o responsável do dia em que nasceu.
+- **Não preenche o responsável:** isso é no cadastro do cliente, no ERP (o mutirão). O que já está gravado nos envios segue o cadastro novo pelo procedimento da §4c (#1285), ou sozinho, todo dia, com a chave "O responsável do envio segue o ERP" ligada (#1288); sem um dos dois, cada envio continua com o responsável do dia em que nasceu.
 - **Não tira ninguém do teto do mês por aqui:** o comprador no teto volta a receber no mês seguinte.
   A única passagem é a **peça a mais**, marcada pelo dono no Marketing, ao aprovar a peça.

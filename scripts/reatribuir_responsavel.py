@@ -43,13 +43,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend import config  # noqa: E402
 from backend.banco import conexao  # noqa: E402
-from backend.envio import CELULAR, RESUMO, Envio, _ja_recebeu, _nao_e_whatsapp, _ultimo_consentimento  # noqa: E402
-
-CANAIS = ("representante", "corretor", "dono", "flutuante")
-CAMPOS = ("responsavel_nome", "responsavel_whatsapp", "responsavel_canal", "situacao")
-CAMPOS_AVISO = ("nao_visto_em", "erro")
-MOTIVO = "responsável saiu do atendimento (#1285)"
-ANTES = ["tabela", "id", "campo", "valor_antigo"]
+from backend.envio import CELULAR, RESUMO, Envio  # noqa: E402
+# #1288: o miolo (o recorte, o plano, a gravacao com o "antes" e o desfazer) mora em backend/responsavel_do_dia.py,
+# que tambem serve o caminho sozinho das telas. Aqui ficam o CSV, a medicao e a linha de comando.
+from backend.responsavel_do_dia import (  # noqa: E402, F401
+    ANTES, CAMPOS, CAMPOS_AVISO, CANAIS, MOTIVO, _no_recorte, _valor, desfazer, gravar, planejar)
 
 
 def ler(caminho: str) -> dict:
@@ -58,92 +56,6 @@ def ler(caminho: str) -> dict:
         return {int(r["erp_codigo"]): r for r in csv.DictReader(fh)
                 if CELULAR.match(r["responsavel_whatsapp"] or "") and r["responsavel_nome"]
                 and r["responsavel_canal"] in CANAIS}
-
-
-def _no_recorte(con, agora):
-    return con.execute(
-        """SELECT d.*, e.peca, e.tipo AS envio_tipo, e.situacao AS envio_situacao
-             FROM atendimento.envio_destinatarios d
-             JOIN atendimento.envios e ON e.id = d.envio_id
-            WHERE e.situacao <> 'concluido'
-               OR d.convite_em > %s
-               OR (e.tipo = 'direta' AND d.convite_em IS NOT NULL)
-            ORDER BY d.envio_id, d.posicao, d.id""",
-        (agora - timedelta(days=Envio.PORTAO_DIAS),)).fetchall()
-
-
-def planejar(con, novos: dict, agora: datetime | None = None) -> dict:
-    """O que mudaria: {"linhas": [(d, novo, o que acontece, {campo: valor novo})], "avisos": [aviso]}."""
-    agora = agora or datetime.now(timezone.utc)
-    linhas = []
-    for d in _no_recorte(con, agora):
-        r = novos.get(d["erp_codigo"])
-        if not r or (d["responsavel_nome"], d["responsavel_whatsapp"]) == (r["responsavel_nome"],
-                                                                         r["responsavel_whatsapp"]):
-            continue
-        valores = {"responsavel_nome": r["responsavel_nome"], "responsavel_whatsapp": r["responsavel_whatsapp"],
-                   "responsavel_canal": r["responsavel_canal"]}
-        if d["situacao"] == "sem_responsavel":
-            # a regra do #1197 (`religar_sem_responsavel.py`), pelas mesmas funcoes do envio
-            if _ultimo_consentimento(con, d["whatsapp"]) == "recusa":
-                linhas.append((d, r, "fica fora: recusou antes", {}))
-                continue
-            if _ja_recebeu(con, d["whatsapp"], d["peca"]):
-                linhas.append((d, r, "fica fora: já recebeu esta peça", {}))
-                continue
-            if _nao_e_whatsapp(con, d["whatsapp"]):
-                linhas.append((d, r, "fica fora: o número não é WhatsApp", {}))
-                continue
-            valores["situacao"] = "aguardando"
-            linhas.append((d, r, "volta à fila", valores))
-        else:
-            linhas.append((d, r, "muda", valores))
-    hoje = {r["responsavel_whatsapp"] for r in novos.values()}
-    antigos = {d["responsavel_whatsapp"] for d, _r, _o, v in linhas
-               if v and d["responsavel_whatsapp"] and d["responsavel_whatsapp"] not in hoje}
-    avisos = con.execute(
-        """SELECT * FROM atendimento.avisos
-            WHERE tipo = %s AND enviado_em IS NULL AND nao_visto_em IS NULL AND para_whatsapp = ANY(%s)
-            ORDER BY id""", (RESUMO, sorted(antigos))).fetchall() if antigos else []
-    return {"linhas": linhas, "avisos": avisos}
-
-
-def _valor(v):
-    return v.isoformat() if isinstance(v, datetime) else v
-
-
-def gravar(con, plano: dict, antes: str) -> None:
-    """Escreve o "antes" (um registro por campo mudado) e SO DEPOIS faz os UPDATE, numa transacao."""
-    registros = []
-    for d, _r, _o, valores in plano["linhas"]:
-        registros += [("envio_destinatarios", d["id"], c, d[c]) for c, v in valores.items() if d[c] != v]
-    for a in plano["avisos"]:
-        registros += [("avisos", a["id"], c, a[c]) for c in CAMPOS_AVISO]
-    with open(antes, "x", encoding="utf-8", newline="") as fh:   # "x": nunca sobrescreve um "antes"
-        w = csv.writer(fh, lineterminator="\n")
-        w.writerow(ANTES)
-        for tabela, id_, campo, valor in registros:
-            w.writerow([tabela, id_, campo, json.dumps(_valor(valor), ensure_ascii=False)])
-    for d, _r, _o, valores in plano["linhas"]:
-        if valores:
-            con.execute("UPDATE atendimento.envio_destinatarios SET %s WHERE id = %%s"
-                        % ", ".join("%s = %%s" % c for c in valores), (*valores.values(), d["id"]))
-    for a in plano["avisos"]:
-        con.execute("UPDATE atendimento.avisos SET nao_visto_em = now(), erro = %s WHERE id = %s", (MOTIVO, a["id"]))
-
-
-def desfazer(con, antes: str, gravar_: bool) -> list:
-    """Devolve cada campo pelo id, como estava no "antes". [(tabela, id, campo, valor)]."""
-    with open(antes, encoding="utf-8") as fh:
-        registros = [(r["tabela"], int(r["id"]), r["campo"], json.loads(r["valor_antigo"]))
-                     for r in csv.DictReader(fh)]
-    permitidos = {"envio_destinatarios": CAMPOS, "avisos": CAMPOS_AVISO}
-    for tabela, id_, campo, valor in registros:
-        if campo not in permitidos.get(tabela, ()):
-            raise SystemExit("campo fora do que este script grava: %s.%s" % (tabela, campo))
-        if gravar_:
-            con.execute("UPDATE atendimento.%s SET %s = %%s WHERE id = %%s" % (tabela, campo), (valor, id_))
-    return registros
 
 
 def medir(con, quem: str, agora: datetime | None = None) -> str:
