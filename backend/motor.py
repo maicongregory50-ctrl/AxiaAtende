@@ -774,6 +774,13 @@ def tratar(con, saida: Saida, ia, e: Entrada, agora: datetime, envio=None, campo
     # pendencia, os toques `pend:` e o motivo do "Nao ficou bom" nao tem duvida, e nenhum filtro
     # abaixo pode toma-los (o texto de interno viraria a legenda da proxima foto). "Outro assunto"
     # devolve o texto, e a corrente roda de novo sem este degrau.
+    # 08/12/2026 (o Benedito e o banner do frete): a resposta AUTOMATICA do WhatsApp de quem e da casa ao que
+    # mandamos (banner, aviso, chamado) nao e resposta de ninguem. Fica sem resposta e NAO segue a corrente: mais
+    # abaixo ela poderia ser levada a um chamado aberto como se a pessoa tivesse escrito.
+    if (e.texto and not e.toque and not e.contexto and p.wa_id and automatica_a_mensagem_nossa(con, p, e.texto, agora)
+            and internos.e_interno(con, p.wa_id)):
+        print("motor: resposta automatica de quem e da casa (%s): sem resposta" % e.wamid, flush=True)
+        return
     if not pular_pendencias:
         r = pendencias.tratar(con, saida, e, agora)
         if isinstance(r, Entrada):   # #1528: o arquivo era de "Outro assunto" -- segue a corrente de sempre
@@ -1129,12 +1136,22 @@ def e_agradecimento(texto: str) -> bool:
     return all(w in AGRADECE or w in ACOMPANHA for w in palavras) and any(w in AGRADECE for w in palavras)
 
 
+def automatica_a_mensagem_nossa(con, pessoa: Pessoa, texto: str, agora: datetime) -> bool:
+    """A resposta automatica (ausencia, saudacao do WhatsApp Business) de quem recebeu algo nosso nas ultimas 24 h.
+    Vale COM OU SEM conversa aberta, e para quem e da casa tambem: em 08/12/2026 o banner do frete liberado chegou ao
+    Benedito, o WhatsApp dele respondeu "Agradecemos sua mensagem. Não estamos disponíveis no momento..." e a OlivIA
+    respondeu a maquina, porque a conversa da manha ainda estava aberta e a regra so valia sem conversa."""
+    if not e_automatica(texto):
+        return False
+    return con.execute("SELECT 1 FROM atendimento.enviadas WHERE para = ANY(%s) AND enviada_em > %s LIMIT 1",
+                       (_enderecos(pessoa), agora - DEPOIS_DO_ATENDIMENTO)).fetchone() is not None
+
+
 def depois_do_atendimento(con, saida: Saida, pessoa: Pessoa, texto: str, agora: datetime) -> bool:
     """True quando a mensagem foi tratada aqui (e nao abre conversa)."""
     desde = agora - DEPOIS_DO_ATENDIMENTO
     if e_automatica(texto):
-        if con.execute("SELECT 1 FROM atendimento.enviadas WHERE para = ANY(%s) AND enviada_em > %s LIMIT 1",
-                       (_enderecos(pessoa), desde)).fetchone():
+        if automatica_a_mensagem_nossa(con, pessoa, texto, agora):
             print("motor: resposta automatica de %s: sem resposta" % pessoa.para, flush=True)
             return True
         return False

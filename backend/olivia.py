@@ -1505,6 +1505,10 @@ def atender(con, saida, ia, e, agora: datetime, envio=None, de_vaga: bool = Fals
         return False
     if carteira is None and not e_de_fora(con, e, agora, envio):
         return False
+    if e.texto and not e.toque and motor.automatica_a_mensagem_nossa(con, e.pessoa, e.texto, agora):
+        # 08/12/2026: a ausencia automatica com a conversa ainda aberta; ela nao responde a maquina
+        print("olivia: resposta automatica de %s com conversa aberta: silencio" % e.wamid, flush=True)
+        return True
     aberta = motor._conversa_aberta(con, e.pessoa) if carteira is None else None
     if aberta is not None:
         no = motor._no_atual(con, aberta)

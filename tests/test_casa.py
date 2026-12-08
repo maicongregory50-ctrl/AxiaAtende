@@ -120,6 +120,40 @@ def test_menu_vai_a_ela_sem_menu(ligada):
     assert "ler_arquivo_recebido" not in ch["ferramentas"] and "ver_menu_do_cliente" in ch["ferramentas"]
 
 
+AUSENCIA = "Agradecemos sua mensagem. Não estamos disponíveis no momento, mas responderemos assim que possível."
+
+
+def _mandamos_algo(cfg, minutos=1):
+    """Uma mensagem NOSSA ao Benedito (o banner do frete, com o 9, como o envio a grava)."""
+    with conexao(cfg) as con:
+        con.execute("""INSERT INTO atendimento.enviadas (wamid, para, tipo, resumo, enviada_em)
+                       VALUES (%s, %s, 'imagem', 'logistica: banner FRT-2026-0678', %s)""",
+                    ("wamid.banner.%d" % next(_IDS), BENEDITO, AGORA - timedelta(minutes=minutos)))
+
+
+@pytest.mark.parametrize("chave_casa", ["true", "false"])
+def test_a_ausencia_automatica_de_quem_e_da_casa_nao_e_respondida(base, chave_casa):
+    """08/12/2026: o banner do frete chegou ao Benedito, o WhatsApp dele respondeu sozinho, e a OlivIA respondeu a
+    maquina (a conversa da manha estava aberta). Com o modo casa ligado ou desligado: silencio, e nada segue."""
+    _ajuste(base, casa.AJUSTE, chave_casa)
+    s, ia = SaidaFalsa(), IAFalsa()
+    ia.conversa = [{"texto": "Oi, Benedito! Em que posso ajudar?"}, {"texto": "Não devia sair."}]
+    if chave_casa == "true":
+        escrever(base, s, ia, "oi")                      # a conversa da manha, que fica aberta
+    _mandamos_algo(base)
+    n, chamadas = len(s.enviadas), len(getattr(ia, "chamadas", []))
+    escrever(base, s, ia, AUSENCIA, agora=AGORA + timedelta(seconds=10))
+    assert not erros(base)
+    assert len(s.enviadas) == n and len(getattr(ia, "chamadas", [])) == chamadas
+
+
+def test_a_frase_de_ausencia_sem_nada_nosso_nas_24h_segue_o_caminho_de_sempre(ligada):
+    s, ia = SaidaFalsa(), IAFalsa()
+    ia.conversa = [{"texto": "Oi, Benedito! Em que posso ajudar?"}]
+    escrever(ligada, s, ia, AUSENCIA)
+    assert textos(s) == ["Oi, Benedito! Em que posso ajudar?"]
+
+
 def test_texto_solto_vai_a_ela_e_nao_ao_anotado(ligada):
     s, ia = SaidaFalsa(), IAFalsa()
     ia.conversa = [{"texto": "É sobre a foto que você vai mandar?"}]

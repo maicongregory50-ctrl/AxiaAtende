@@ -102,6 +102,12 @@ def atender(con, saida, ia, e, agora: datetime, envio, ponto: str, campo=None, r
     quem = internos.quem_e(con, e.pessoa.wa_id)
     if not quem:
         return False
+    from . import motor
+    if e.texto and motor.automatica_a_mensagem_nossa(con, e.pessoa, e.texto, agora):
+        # 08/12/2026 (o Benedito e o banner do frete): o WhatsApp de quem e da casa respondeu sozinho ao que
+        # mandamos. Ela nao responde a maquina, e a mensagem nao vai a assunto nenhum.
+        print("casa: resposta automatica de %s: silencio" % e.wamid, flush=True)
+        return True
     if assuntos is None:
         assuntos = roteador.assuntos_abertos(con, e.pessoa.wa_id, e.pessoa.bsuid, agora)
     d = {"ponto": ponto, "quem": quem, "campo": campo, "rid": rid, "assuntos": list(assuntos), "atos": [],
