@@ -19,7 +19,7 @@ from .banco import conexao
 AJUSTE_COPIA = "fretes_andamento.copiado_em"
 VELHA = timedelta(minutes=10)
 DIRECOES = ("coleta", "entrega")
-SITUACOES = ("contratado", "em_rota")
+SITUACOES = ("contratado", "em_rota", "finalizado")   # #2520: o finalizado dos ultimos 7 dias
 
 
 def _ajuste(con, chave, padrao):
@@ -105,7 +105,7 @@ def _linha(f: dict, com_contato: bool) -> tuple | None:
             _carga_em_numeros(f)[:300], None, juntas("nome", 120), juntas("cidade", 80), juntas("endereco", 200),
             cte[0], cte[1], cte[2], nota[0], nota[1], nota[2],
             (str(k.get("contato_nome") or "")[:80] if k else None), (celular or None) if k else None,
-            _entregas(f))
+            _entregas(f), (f.get("finalizado_em") or None) if situacao == "finalizado" else None)
 
 
 def _trocar(con, fretes: list[dict], com_contato: bool) -> int:
@@ -117,9 +117,10 @@ def _trocar(con, fretes: list[dict], com_contato: bool) -> int:
                 """INSERT INTO atendimento.fretes_andamento
                        (frete_id, transportadora_codigo, carga, direcao, situacao, rota, data, carga_numeros,
                         outra_codigo, outra_nome, outra_cidade, outra_endereco, cte_chegou, cte_numero, cte_recebido_em,
-                        nota_chegou, nota_numero, nota_recebido_em, contato_nome, contato_celular, entregas)
+                        nota_chegou, nota_numero, nota_recebido_em, contato_nome, contato_celular, entregas,
+                        finalizado_em)
                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                           %s::jsonb)
+                           %s::jsonb, %s)
                    ON CONFLICT (frete_id) DO NOTHING""", linhas)
         con.execute("""INSERT INTO atendimento.ajustes (chave, valor) VALUES (%s, to_jsonb(now()::text))
                        ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor, atualizado_em = now()""", (AJUSTE_COPIA,))
@@ -159,7 +160,13 @@ def do_cadastro(con, codigo: int | None) -> list[dict]:
         return []
     return [dict(f) for f in con.execute(
         """SELECT * FROM atendimento.fretes_andamento WHERE transportadora_codigo = %s
-            ORDER BY situacao = 'em_rota' DESC, data NULLS LAST, frete_id""", (codigo,)).fetchall()]
+            ORDER BY CASE situacao WHEN 'em_rota' THEN 0 WHEN 'contratado' THEN 1 ELSE 2 END, data NULLS LAST,
+                     frete_id""", (codigo,)).fetchall()]
+
+
+def ativos(fretes: list[dict]) -> list[dict]:
+    """Os contratados e em rota (o finalizado fica de fora do que se negocia e do cartao da outra ponta)."""
+    return [f for f in fretes if f["situacao"] != "finalizado"]
 
 
 def do_frete(con, codigo: int | None, carga: str) -> dict | None:

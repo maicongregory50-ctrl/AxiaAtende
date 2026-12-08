@@ -128,7 +128,7 @@ def test_a_copia_troca_sem_telefone_sem_a_segunda_chave(base):
 
     def buscar(cfg, token, com_contato=False):
         pedidos.append(com_contato)
-        return [FRETE, {"carga": "sem numero", "transportadora": CJS}, {**FRETE, "carga": "carga 190", "situacao": "finalizado"}]
+        return [FRETE, {"carga": "sem numero", "transportadora": CJS}, {**FRETE, "carga": "carga 190", "situacao": "cancelado"}]
     assert fretes_andamento.volta(base, buscar=buscar, token=lambda c: "t") == {"fretes": 1}
     assert pedidos == [False]
     f = ler(base, "SELECT * FROM atendimento.fretes_andamento")
@@ -353,3 +353,60 @@ def test_a_coleta_nao_tem_linha_de_entregas(ligada):
     ia.conversa = [{"texto": "Oi"}]
     escreve(ligada, s, ia, "oi")
     assert "Entregas:" not in ia.chamadas[0]["extra"]
+
+
+# ── a regra do saldo do frete (dono, 08/12/2026) ────────────────────────────────────────────────
+
+FRAN = "5549999112200"
+FINALIZADO = {**FRETE, "carga": "carga 150", "situacao": "finalizado", "finalizado_em": "2026-12-08T09:31:54-03:00",
+              "direcao": "entrega", "outra_ponta": [{"nome": "Agro A", "cidade": "Ipiranga/PR", "endereco": "Rua 1"}],
+              "entregas": [{"ordem": 1, "cliente": "Agro A", "cidade": "Ipiranga/PR", "entregue": True,
+                            "entregue_em": "2026-12-08T09:31:54-03:00"}]}
+
+
+def _fran_no_financeiro(cfg):
+    with conexao(cfg) as con:
+        d = con.execute("INSERT INTO atendimento.destinos (nome, whatsapp, ativo) VALUES ('Fran Financeiro', %s, true) "
+                        "RETURNING id", (FRAN,)).fetchone()["id"]
+        con.execute("UPDATE atendimento.menu SET destino_id = %s WHERE chave = 'financeiro.pagamentos'", (d,))
+
+
+def test_a_copia_guarda_o_finalizado_com_a_data(base):
+    _copia(base, [FINALIZADO])
+    f = ler(base, "SELECT situacao, finalizado_em FROM atendimento.fretes_andamento")[0]
+    assert f["situacao"] == "finalizado" and f["finalizado_em"] is not None
+
+
+def test_o_finalizado_vai_ao_modelo_com_a_regra_do_saldo(base):
+    _ajuste(base, logistica.AJUSTE, "true")
+    _copia(base, [FINALIZADO, ENTREGA])
+    s, ia = SaidaFalsa(), IAFalsa()
+    ia.conversa = [{"texto": "Já identifiquei: a carga 150 foi concluída."}]
+    escreve(base, s, ia, "e o saldo da carga 150?")
+    x, sistema = ia.chamadas[0]["extra"], ia.chamadas[0]["sistema"]
+    assert "carga 150 (FINALIZADO em 08/12: entrega concluída" in x
+    assert "carga 300 (EM ROTA)" in x and x.index("carga 300") < x.index("carga 150")   # o em rota primeiro
+    assert "4b. O SALDO DO FRETE" in sistema and "pagamentos do dia" in sistema and "passar_ao_financeiro" in sistema
+
+
+def test_o_cartao_da_outra_ponta_nao_vale_para_o_finalizado(base):
+    _ajuste(base, logistica.AJUSTE, "true")
+    _ajuste(base, logistica.AJUSTE_CONTATO, "true")
+    _copia(base, [FINALIZADO], com_contato=True)
+    s, ia = SaidaFalsa(), IAFalsa()
+    ia.conversa = [{"texto": "Oi"}]
+    escreve(base, s, ia, "oi")
+    assert "passar_contato_da_outra_ponta" not in ia.chamadas[0]["ferramentas"]
+
+
+def test_a_cobranca_de_saldo_concluido_vai_ao_financeiro(base):
+    _ajuste(base, logistica.AJUSTE, "true")
+    _fran_no_financeiro(base)
+    _copia(base, [FINALIZADO])
+    s, ia = SaidaFalsa(), IAFalsa()
+    ia.conversa = [{"ferramentas": [("passar_ao_financeiro", {})]},
+                   {"texto": "A cobrança do saldo é com o financeiro; segue o contato da Fran."}]
+    escreve(base, s, ia, "ainda nao caiu o saldo da carga 150")
+    assert "passar_ao_financeiro" in ia.chamadas[0]["ferramentas"]
+    assert "A cobrança do saldo é com o financeiro; segue o contato da Fran." in textos(s)
+    assert any(FRAN in str(x) for x in s.enviadas if x[0] != "texto" or "wa.me" in x[2])

@@ -268,6 +268,17 @@ autenticado são os próximos degraus, em chamados próprios.
         (o cliente assinou o recebimento da nota) e quais estão sem confirmação, o mesmo "1 de 2 entregues" da
         tela de Fretes. "Sem confirmação" não é "não entregou": se ele diz que entregou, ela registra o aviso.
         O financeiro da carga fica fora: ela não fala de pagamento do frete.
+      - **a regra do saldo do frete** (dono, 08/12/2026). Ela não vê valor nem título: conhece a regra. O saldo
+        é liberado com a **última assinatura**: quando o último cliente da carga assina o recebimento (assinatura
+        eletrônica, pelo link no WhatsApp dele), o sistema conclui o frete sozinho, o financeiro recebe a
+        informação e o saldo entra nos pagamentos do dia. Por isso:
+        - **cobrou o saldo e falta assinatura:** ela diz qual cliente ainda não assinou e pede que o motorista
+          acompanhe e cobre a assinatura;
+        - **frete concluído** (finalizado nos últimos 7 dias, ou todas as entregas assinadas): ela diz que já
+          identificou, que o financeiro já recebeu e que o saldo segue nos pagamentos do dia, o mais breve
+          possível;
+        - **voltou cobrando depois**, ou o frete já não aparece para ela: a logística encerrou a parte dela, e ela
+          entrega o contato do **Financeiro** (o botão Financeiro › Financeiro da tela Destinos).
    5. **O documento é online:** ela confere, não recebe. Para cada frete, sabe se o **CT-e** daquele frete e,
       na coleta, a **nota do produtor** daquela carga já chegaram ao ERP pela Sefaz. Responde "já vi aqui"
       (com o número) ou "ainda não apareceu; aparece assim que a Sefaz liberar". O arquivo que ele mandar na
@@ -348,6 +359,8 @@ autenticado são os próximos degraus, em chamados próprios.
 | **Ela não deu o endereço** | o frete não está contratado com aquela transportadora no ERP |
 | **"Já vi o CT-e aqui"** ou **"já vi a nota aqui"** | o documento chegou ao ERP pela Sefaz |
 | **"1 de 2 entregues"** na fala dela | o rastreamento por entrega do ERP: o primeiro cliente assinou o recebimento, o segundo ainda não |
+| **"Já identifiquei a entrega concluída"** | o frete foi finalizado pela última assinatura (ou todas as entregas estão assinadas); o saldo vai aos pagamentos do dia |
+| O contato do **Financeiro** saiu a uma transportadora | ela cobrou saldo de frete já concluído: o caminho certo é o financeiro |
 | **"Ainda não apareceu"** | o ERP ainda não recebeu o documento; ela confere de novo quando perguntarem |
 | No resumo do vigia, **"logística: N conversas, N fichas entregues, N sem envio"** | as conversas do contato de logística no dia. **Sem envio**: a ficha ficou gravada e quem cuida de fretes não recebeu (destino de Fretes vazio, ou a Meta recusou); ela não disse ao contato que avisou |
 | **Frase recusada: aviso sem ficha** numa conversa de logística | ela ia dizer que avisou antes de a ficha sair; o sistema gravou e mandou a ficha com o que a pessoa escreveu, e trocou a frase pelo que aconteceu |

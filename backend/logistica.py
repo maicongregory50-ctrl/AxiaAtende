@@ -26,7 +26,12 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
+from zoneinfo import ZoneInfo
+
 from . import internos
+
+FUSO = ZoneInfo("America/Sao_Paulo")
+FOLHA_FINANCEIRO = "financeiro.pagamentos"   # o botao Financeiro > Financeiro do menu (tela Destinos)
 
 AJUSTE = "olivia.atende_logistica"
 AJUSTE_CONTATO = "olivia.logistica_passa_contato"
@@ -157,7 +162,19 @@ def instrucao(con) -> str:
         "frete dela (o que está em O FRETE).\n"
         "4a. ENTREGAS: na entrega, O FRETE diz quais clientes JÁ RECEBERAM (o cliente assinou o recebimento) e "
         "quais estão sem confirmação. Diga isso; \"sem confirmação\" não quer dizer que não entregou: se ele disser "
-        "que entregou, registre o aviso. Não fale de pagamento do frete: é com quem cuida dos fretes.\n"
+        "que entregou, registre o aviso.\n"
+        "4b. O SALDO DO FRETE (a regra; você NUNCA diz valor nem data certa de pagamento). O saldo é liberado com a "
+        "ÚLTIMA assinatura: quando o último cliente da carga assina o recebimento (assinatura eletrônica, pelo link "
+        "que chega no WhatsApp dele), o sistema conclui o frete sozinho, o financeiro recebe a informação e o "
+        "saldo entra nos pagamentos do dia.\n"
+        "- Se ele cobrar o saldo e O FRETE mostra entrega SEM CONFIRMAÇÃO: diga qual cliente ainda não assinou, "
+        "que o saldo é liberado com essa assinatura, e peça que o motorista acompanhe e cobre a assinatura do "
+        "cliente.\n"
+        "- Se o frete está FINALIZADO, ou todas as entregas estão ENTREGUE: diga que já identificou a entrega "
+        "concluída, que o financeiro já recebeu a informação e que o saldo segue nos pagamentos do dia, o mais "
+        "breve possível.\n"
+        "- Se ele voltar cobrando o saldo de um frete já concluído, ou de um frete que não está em O FRETE: a "
+        "logística já encerrou a parte dela; o caminho é o financeiro. Use passar_ao_financeiro.\n"
         "5. DOCUMENTO: você não recebe nem baixa arquivo por aqui, por segurança. Se a pessoa mandar ou disser que "
         "vai mandar nota, CT-e ou boleto, diga que confere pelo sistema. Se O FRETE diz que o documento JÁ CHEGOU, "
         "diga \"já vi aqui\" (com o número, se houver). Se diz que ainda NÃO chegou, diga que ainda não apareceu e "
@@ -187,8 +204,12 @@ def _doc(chegou, numero, recebido_em, nome: str) -> str:
 def _linha_do_frete(f: dict) -> str:
     sentido = ("COLETA: buscar a carga com %s e trazer à Renascer" if f["direcao"] == "coleta"
                else "ENTREGA: levar a carga da Renascer até %s") % (f["outra_nome"] or "a outra ponta")
-    partes = ["- %s (%s): %s" % (f["carga"] or "carga", "EM ROTA" if f["situacao"] == "em_rota" else
-                                  "CONTRATADO, ainda não em rota", sentido)]
+    if f["situacao"] == "finalizado":
+        quando = (" em %s" % f["finalizado_em"].astimezone(FUSO).strftime("%d/%m")) if f.get("finalizado_em") else ""
+        estado = "FINALIZADO%s: entrega concluída, todas as assinaturas feitas" % quando
+    else:
+        estado = "EM ROTA" if f["situacao"] == "em_rota" else "CONTRATADO, ainda não em rota"
+    partes = ["- %s (%s): %s" % (f["carga"] or "carga", estado, sentido)]
     if f["outra_cidade"] or f["outra_endereco"]:
         partes.append("  Onde: %s" % ", ".join(x for x in (f["outra_endereco"], f["outra_cidade"]) if x))
     if f["rota"]:
@@ -240,10 +261,12 @@ def fatos(con, estado) -> str:
     else:
         fretes = fretes_andamento.do_cadastro(con, q["codigo"])
         if fretes:
-            linhas.append("O FRETE (os fretes desta transportadora conosco, contratados ou em rota):")
+            linhas.append("O FRETE (os fretes desta transportadora conosco: contratados, em rota e os finalizados "
+                          "nos últimos 7 dias):")
             linhas.extend(_linha_do_frete(f) for f in fretes)
-        else:
-            linhas.append("O FRETE: nenhum frete contratado com esta transportadora agora.")
+        if not fretes_andamento.ativos(fretes):
+            if not fretes:
+                linhas.append("O FRETE: nenhum frete contratado com esta transportadora agora.")
             liberados = fretes_erp.texto(con, estado["agora"]) if fretes_erp.ligado(con) else fretes_erp.SEM_LISTA
             linhas.append("Para cotar, as cargas abertas: " + liberados)
     c = estado.get("conversa")
@@ -267,11 +290,29 @@ def fatos(con, estado) -> str:
 MUDAS = ("registrar_aviso",)   # a fala que vem junto espera o resultado (olivia.FERRAMENTAS_MUDAS)
 
 
-def _cargas(con, q) -> list[str]:
+def _cargas(con, q, so_ativos: bool = False) -> list[str]:
     from . import fretes_andamento
     if q["papel"] != "transportadora":
         return []
-    return [f["carga"] for f in fretes_andamento.do_cadastro(con, q["codigo"]) if f["carga"]]
+    fretes = fretes_andamento.do_cadastro(con, q["codigo"])
+    if so_ativos:
+        fretes = fretes_andamento.ativos(fretes)
+    return [f["carga"] for f in fretes if f["carga"]]
+
+
+def motor_primeiro(nome) -> str:
+    from . import motor
+    return motor.primeiro_nome(nome or "") or "quem cuida"
+
+
+def _financeiro(con):
+    """#2520: a folha Financeiro > Financeiro do menu e o destino dela (tela Destinos), ou None."""
+    from . import motor
+    no = motor._no(con, FOLHA_FINANCEIRO)
+    if no is None or not no["destino_id"]:
+        return None
+    d = con.execute("SELECT * FROM atendimento.destinos WHERE id = %s AND ativo", (no["destino_id"],)).fetchone()
+    return {"no": no, "nome": d["nome"]} if d else None
 
 
 def ferramentas(con, estado) -> list[dict]:
@@ -279,6 +320,7 @@ def ferramentas(con, estado) -> list[dict]:
     q = estado["logistica"]["quem"]
     vazio = {"type": "object", "properties": {}, "additionalProperties": False}
     cargas = _cargas(con, q)
+    ativas = _cargas(con, q, so_ativos=True)
     lista = [{"name": "registrar_aviso",
               "description": "Registra o que a pessoa avisou (chegada, atraso, nota em mãos, problema, pedido de "
                              "contato) e manda a FICHA a quem cuida dos fretes, com a carga identificada. `texto`: "
@@ -289,7 +331,7 @@ def ferramentas(con, estado) -> list[dict]:
                                               "texto": {"type": "string"}},
                                "required": ["carga", "assunto", "texto"], "additionalProperties": False},
               "strict": True}]
-    if (q["papel"] == "transportadora" and not cargas and not fretes_andamento.velha(con, estado["agora"])
+    if (q["papel"] == "transportadora" and not ativas and not fretes_andamento.velha(con, estado["agora"])
             and proposta_frete.ligado(con)):
         # D5, sem frete: a mesma coleta da proposta do #2128, nas cargas abertas
         refs = list(fretes_erp.referencias(con)) or ["nenhuma"]
@@ -302,15 +344,22 @@ def ferramentas(con, estado) -> list[dict]:
                                                       "empresa": livre, "valor_pedido": livre, "caminhao": livre,
                                                       "quando": livre, "observacao": livre},
                                        "required": ["carga"], "additionalProperties": False}})
-    if passa_contato(con) and cargas:
+    if passa_contato(con) and ativas:
         # D5b: so com a segunda chave e frete contratado ou em rota com esta transportadora
         lista.append({"name": "passar_contato_da_outra_ponta",
                       "description": "Entrega à pessoa o cartão de contato de quem trata da carga na outra ponta do "
                                      "frete dela (quem entrega na coleta, quem recebe na entrega), logo depois da "
                                      "sua frase. Use SÓ quando ela pedir o contato. Você não escreve o número.",
                       "input_schema": {"type": "object",
-                                       "properties": {"carga": {"type": "string", "enum": cargas}},
+                                       "properties": {"carga": {"type": "string", "enum": ativas}},
                                        "required": ["carga"], "additionalProperties": False}, "strict": True})
+    fin = _financeiro(con)
+    if fin is not None:
+        lista.append({"name": "passar_ao_financeiro",
+                      "description": "Entrega à pessoa o contato do Financeiro (%s), logo depois da sua frase: para "
+                                     "cobrança de saldo de frete já concluído, ou pagamento que a logística não "
+                                     "resolve. Você não escreve o número." % motor_primeiro(fin["nome"]),
+                      "input_schema": vazio})
     lista.append({"name": "encerrar", "description": "Despede-se e fecha a conversa.", "input_schema": vazio})
     return lista
 
@@ -324,6 +373,17 @@ def executar(con, saida, estado, nome: str, entrada: dict, agora: datetime) -> s
         return olivia._executar_da_proposta(con, saida, estado, entrada, agora)
     if nome == "passar_contato_da_outra_ponta":
         return _contato_da_outra_ponta(con, saida, estado, str(entrada.get("carga") or ""), agora)
+    if nome == "passar_ao_financeiro":
+        fin = _financeiro(con)
+        if fin is None:
+            return "Não há contato do financeiro configurado. Registre o pedido com registrar_aviso."
+        if "cartao" in estado:
+            return "O contato já vai sair depois da sua frase. Não chame outra ferramenta."
+        # o mesmo caminho do toque no menu (motor.escolher, pelo _cartao_pendente da OlivIA)
+        estado["cartao"] = fin["no"]
+        estado["falou_depois_do_lead"] = False
+        return ("O contato de %s, do Financeiro, sai logo depois da sua frase. Diga numa frase curta que a cobrança do "
+                "saldo é com o financeiro e que segue o contato, sem número." % motor_primeiro(fin["nome"]))
     return "Ferramenta desconhecida."
 
 
@@ -380,8 +440,8 @@ def _contato_da_outra_ponta(con, saida, estado, carga: str, agora: datetime) -> 
     if not passa_contato(con):
         return "Essa ferramenta não está disponível agora."
     f = fretes_andamento.do_frete(con, q["codigo"], carga)
-    if f is None:
-        return "Essa carga não é de um frete desta transportadora. Não passe contato nenhum."
+    if f is None or f["situacao"] == "finalizado":
+        return "Essa carga não é de um frete em andamento desta transportadora. Não passe contato nenhum."
     if not (f["contato_celular"] or "").strip():
         r = _registrar_aviso(con, saida, estado, carga, "contato",
                              "pediu o contato de quem trata da carga em %s (não há contato cadastrado)" % (
