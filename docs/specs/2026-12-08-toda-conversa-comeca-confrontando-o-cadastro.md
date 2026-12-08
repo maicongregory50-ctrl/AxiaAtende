@@ -1,7 +1,7 @@
-# Toda conversa começa confrontando o cadastro
+﻿# Toda conversa começa confrontando o cadastro
 **Data:** 2026-12-08
 **Chamado:** #2543
-**Status:** PROPOSTO
+**Status:** APROVADO
 
 ## Contexto
 
