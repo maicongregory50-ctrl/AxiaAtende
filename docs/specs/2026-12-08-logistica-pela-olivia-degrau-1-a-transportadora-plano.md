@@ -237,10 +237,11 @@ os adota. Se o ERP precisar de outro nome, o passo 3 ou o 4 muda junto, no mesmo
 - **Dizer se o #2520 fecha com este trecho**, ou se segue aberto até os próximos.
 
 ```pos-entrega
-reiniciar=axiaatende-backend
-reiniciar=axiaatende-recepcionista
 dono=marcar um contato de transportadora como Logistica no ERP (com o #2521 no ar) e ligar a chave olivia.atende_logistica na tela Chaves depois da prova
 ```
+
+O restart não está no bloco: o catálogo do `plano` não aceita os serviços do AxiaAtende (a Porta-Ação os
+reinicia, mas o validador do bloco não os lista). O passo 14 o faz pela Porta-Ação.
 
 ## Riscos de execução identificados
 
