@@ -30,15 +30,17 @@ CJS, OUTRA = 4321, 999
 BENEDITO = "5549999190249"
 CELULAR_DA_OUTRA_PONTA = "5546999112233"
 
-FRETE = {"frete_id": 77, "transportadora_codigo": CJS, "carga": "carga 189", "direcao": "coleta",
-         "situacao": "em_rota", "rota": "Palmas/PR → Cunha Porã/SC", "data": "2026-12-09",
-         "carga_numeros": "cerca de 26 toneladas, 18 big bags",
-         "outra_ponta": {"codigo": 55, "nome": "Vilmar Biasuz", "cidade": "Palmas/PR", "endereco": "Linha São Pedro, km 4"},
-         "cte": {"chegou": True, "numero": "4512", "recebido_em": "2026-12-08T10:00:00-03:00"},
-         "nota_outra_ponta": {"chegou": False, "numero": None, "recebido_em": None},
-         "contato_outra_ponta": {"nome": "Vilmar", "celular": CELULAR_DA_OUTRA_PONTA}}
-DE_OUTRA = {**FRETE, "frete_id": 78, "transportadora_codigo": OUTRA, "carga": "carga 200",
-            "outra_ponta": {"codigo": 56, "nome": "Cliente Secreto", "cidade": "Itapeva/SP", "endereco": "Rua X"}}
+# o contrato como a porta do #2521 saiu (C:\AxiaGestao\backend\schemas\logistica.py, FreteEmAndamento)
+FRETE = {"transportadora": CJS, "carga": "carga 189", "direcao": "coleta", "situacao": "em rota",
+         "origem": "Palmas/PR", "paradas": [], "destino": "Cunha Porã/SC", "data_frete": "2026-12-09",
+         "produtos": ["SEMENTES DE AVEIA PRETA S2 25/25"], "peso_kg": 26000, "bags": 18, "paletes": None,
+         "granel": False, "caminhao": "carreta",
+         "outra_ponta": [{"nome": "Vilmar Biasuz", "cidade": "Palmas/PR", "endereco": "Linha São Pedro, km 4",
+                          "contato_nome": "Vilmar", "contato_celular": CELULAR_DA_OUTRA_PONTA}],
+         "cte": {"numero": "4512", "recebido_em": "2026-12-08T10:00:00-03:00"},
+         "nota": None}
+DE_OUTRA = {**FRETE, "transportadora": OUTRA, "carga": "carga 200",
+            "outra_ponta": [{"nome": "Cliente Secreto", "cidade": "Itapeva/SP", "endereco": "Rua X"}]}
 
 
 def _ajuste(cfg, chave, valor):
@@ -119,7 +121,7 @@ def test_a_copia_troca_sem_telefone_sem_a_segunda_chave(base):
 
     def buscar(cfg, token, com_contato=False):
         pedidos.append(com_contato)
-        return [FRETE, {"frete_id": "x"}, {**FRETE, "frete_id": 79, "situacao": "finalizado"}]
+        return [FRETE, {"carga": "sem numero", "transportadora": CJS}, {**FRETE, "carga": "carga 190", "situacao": "finalizado"}]
     assert fretes_andamento.volta(base, buscar=buscar, token=lambda c: "t") == {"fretes": 1}
     assert pedidos == [False]
     f = ler(base, "SELECT * FROM atendimento.fretes_andamento")
@@ -244,7 +246,7 @@ def test_o_aviso_vira_ficha_a_quem_cuida_de_fretes(ligada):
                    {"texto": "Passei ao Benedito."}]
     escreve(ligada, s, ia, "estou com a nota do produtor aqui")
     f = ler(ligada, "SELECT * FROM atendimento.fichas_logistica")
-    assert len(f) == 1 and f[0]["enviada_em"] is not None and f[0]["frete_id"] == 77 and f[0]["carga"] == "carga 189"
+    assert len(f) == 1 and f[0]["enviada_em"] is not None and f[0]["frete_id"] == 189 and f[0]["carga"] == "carga 189"
     ficha = [t for (k, para, t, _) in s.enviadas if k == "texto" and para == BENEDITO]
     assert ficha and "Logística pela OlivIA" in ficha[0] and "Jardel Souza" in ficha[0] and "carga 189" in ficha[0]
     assert "Passei ao Benedito." in textos(s)

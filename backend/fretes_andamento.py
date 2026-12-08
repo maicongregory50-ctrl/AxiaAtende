@@ -37,36 +37,60 @@ def passa_contato(con) -> bool:
     return logistica.passa_contato(con)
 
 
-def _doc(d) -> tuple:
-    """{chegou, numero, recebido_em} -> (chegou, numero, recebido_em). None (a entrega, para a nota): (None, '', None)."""
+def _doc(d, quando: str) -> tuple:
+    """O documento como o ERP o ve (#2521, D6a): None = nao chegou; {numero, recebido_em|recebida_em} = chegou.
+    -> (chegou, numero, recebido_em)."""
     if not isinstance(d, dict):
-        return (None, "", None)
-    return (bool(d.get("chegou")), str(d.get("numero") or "").strip()[:20], d.get("recebido_em") or None)
+        return (False, "", None)
+    return (True, str(d.get("numero") or "").strip()[:20], d.get(quando) or None)
+
+
+def _carga_em_numeros(f: dict) -> str:
+    """O que o banner mostra (o mesmo texto dos fretes liberados), dos campos do ERP."""
+    from .fretes_erp import _peso, _produto
+    partes = []
+    produtos = [_produto(p) for p in (f.get("produtos") or []) if p]
+    if produtos:
+        partes.append(", ".join(produtos[:4]) + (" e outros" if len(produtos) > 4 else ""))
+    if f.get("peso_kg") is not None:
+        partes.append(_peso(f["peso_kg"]))
+    vol = [("%d big bag%s" % (f["bags"], "" if f["bags"] == 1 else "s")) if f.get("bags") else "",
+           ("%d palete%s de sacaria" % (f["paletes"], "" if f["paletes"] == 1 else "s")) if f.get("paletes") else "",
+           "granel" if f.get("granel") else ""]
+    if any(vol):
+        partes.append(" e ".join(v for v in vol if v))
+    if f.get("caminhao"):
+        partes.append("caminhão: %s" % f["caminhao"])
+    return "; ".join(partes)
 
 
 def _linha(f: dict, com_contato: bool) -> tuple | None:
-    """A linha da copia, ou None para o item fora do contrato (o ERP mandou algo que nao se entende: fica de fora)."""
+    """A linha da copia, ou None para o item fora do contrato (o ERP mandou algo que nao se entende: fica de fora).
+    O contrato e o da porta do #2521 como ela saiu (backend/schemas/logistica.py, FreteEmAndamento, no ERP): sem id do
+    frete, a chave da copia e o numero da "carga 189"."""
+    carga = str(f.get("carga") or "").strip()[:40]
     try:
-        frete_id, transp = int(f["frete_id"]), int(f["transportadora_codigo"])
+        transp = int(f["transportadora"])
+        frete_id = int("".join(c for c in carga if c.isdigit()))
     except (KeyError, TypeError, ValueError):
         return None
-    direcao, situacao = str(f.get("direcao") or "").lower(), str(f.get("situacao") or "").lower()
+    direcao = str(f.get("direcao") or "").lower()
+    situacao = str(f.get("situacao") or "").lower().replace(" ", "_")
     if direcao not in DIRECOES or situacao not in SITUACOES:
         return None
-    o = f.get("outra_ponta") if isinstance(f.get("outra_ponta"), dict) else {}
-    try:
-        outra_codigo = int(o["codigo"]) if o.get("codigo") is not None else None
-    except (TypeError, ValueError):
-        outra_codigo = None
-    cte = _doc(f.get("cte"))
-    nota = _doc(f.get("nota_outra_ponta")) if direcao == "coleta" else (None, "", None)
-    k = f.get("contato_outra_ponta") if com_contato and isinstance(f.get("contato_outra_ponta"), dict) else None
-    celular = "".join(c for c in str((k or {}).get("celular") or "") if c.isdigit()) if k else None
-    return (frete_id, transp, str(f.get("carga") or "")[:40], direcao, situacao, str(f.get("rota") or "")[:200],
-            f.get("data") or None, str(f.get("carga_numeros") or "")[:300], outra_codigo,
-            str(o.get("nome") or "")[:120], str(o.get("cidade") or "")[:80], str(o.get("endereco") or "")[:200],
-            bool(cte[0]), cte[1], cte[2], nota[0], nota[1], nota[2],
-            (str(k.get("nome") or "")[:80] if k else None), (celular or None) if k else None)
+    pontas = [o for o in (f.get("outra_ponta") or []) if isinstance(o, dict)]
+
+    def juntas(campo, ate):
+        return "; ".join(dict.fromkeys(str(o.get(campo) or "").strip() for o in pontas if o.get(campo)))[:ate]
+    rota = " → ".join(x for x in [f.get("origem") or "", *(f.get("paradas") or []), f.get("destino") or ""] if x)
+    cte = _doc(f.get("cte"), "recebido_em")
+    nota = _doc(f.get("nota"), "recebida_em") if direcao == "coleta" else (None, "", None)
+    k = next((o for o in pontas if (o.get("contato_celular") or "").strip()), None) if com_contato else None
+    celular = "".join(c for c in str(k.get("contato_celular") or "") if c.isdigit()) if k else None
+    return (frete_id, transp, carga, direcao, situacao, rota[:200], f.get("data_frete") or None,
+            _carga_em_numeros(f)[:300], None, juntas("nome", 120), juntas("cidade", 80), juntas("endereco", 200),
+            cte[0], cte[1], cte[2], nota[0], nota[1], nota[2],
+            (str(k.get("contato_nome") or "")[:80] if k else None), (celular or None) if k else None)
 
 
 def _trocar(con, fretes: list[dict], com_contato: bool) -> int:

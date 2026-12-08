@@ -243,6 +243,15 @@ os adota. Se o ERP precisar de outro nome, o passo 3 ou o 4 muda junto, no mesmo
   o nome, o cadastro e o papel. A cidade que ela diz é a da outra ponta do frete.
 - **O número que é contato de Logística de duas transportadoras não é reconhecido:** ela não escolhe no chute
   de qual frete falar.
+- **O contrato que valeu é o do ERP, não o deste plano.** O #2521 subiu em paralelo (fase741, commits 22ec09e9
+  e 603a4231) antes de ler o contrato daqui. A porta devolve `transportadora`, `carga`, `direcao`,
+  `situacao` ("contratado" | "em rota"), `origem`/`paradas`/`destino`, `data_frete`, a carga em campos
+  (`produtos`, `peso_kg`, `bags`, `paletes`, `granel`, `caminhao`), `outra_ponta` como **lista** de
+  `{nome, cidade, endereco, contato_nome, contato_celular}` (o contato só com `com_contato`), e `cte` e `nota`
+  como `{numero, recebido_em|recebida_em}` ou **nulo = não chegou**. Sem id do frete: a chave da cópia é o número
+  da "carga 189". O atendimento foi ajustado a esse formato (`fretes_andamento._linha`), que é o que a porta
+  do ERP declara em `backend/schemas/logistica.py`, `FreteEmAndamento`. A agenda já trazia `finalidades` e
+  o papel `transportadora` com os nomes deste plano.
 - **Ligar a primeira chave pela tela confere a porta do ERP** (`erp.conferir_andamento`). Sem o #2521 no ar, a
   tela recusa.
 
