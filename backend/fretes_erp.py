@@ -46,13 +46,15 @@ def _trocar(con, fretes: list[dict]) -> None:
         con.execute(
             """INSERT INTO atendimento.fretes_liberados (numero, origem, paradas, destino, data_frete, distancia_km,
                                                          produtos, peso_kg, valor_antt, liberado_em,
-                                                         entregas, bags, paletes, granel, caminhao)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                                                         entregas, bags, paletes, granel, caminhao, direcao)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
             (f["numero"], f.get("origem") or "", list(f.get("paradas") or []), f.get("destino") or "",
              f.get("data_frete"), f.get("distancia_km"), list(f.get("produtos") or []), f.get("peso_kg"),
              f.get("valor_antt"), f["liberado_em"],
              # #2423 (etapa 2): a carga em numeros; o ERP sem ela manda nada, e fica nulo
-             f.get("entregas"), f.get("bags"), f.get("paletes"), bool(f.get("granel")), f.get("caminhao") or ""))
+             f.get("entregas"), f.get("bags"), f.get("paletes"), bool(f.get("granel")), f.get("caminhao") or "",
+             # #2491: a coleta (entrada) também vem; o ERP sem a direção manda só saída
+             "ENTRADA" if f.get("direcao") == "ENTRADA" else "SAIDA"))
     con.execute("""INSERT INTO atendimento.ajustes (chave, valor) VALUES (%s, to_jsonb(now()::text))
                    ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor, atualizado_em = now()""", (AJUSTE_COPIA,))
 
@@ -135,6 +137,9 @@ def _linha(i: int, f: dict) -> str:
     meio = [c for c in (f["paradas"] or []) if c and c not in (f["destino"], f["origem"])]
     if meio:
         rota += ", passando por " + ", ".join(meio)
+    if f.get("direcao") == "ENTRADA":
+        # #2491: a coleta -- buscar na lavoura ou no fornecedor e trazer até a nossa unidade
+        rota = "coleta " + rota + " (buscar e trazer até a nossa unidade)"
     partes = [rota]
     if f["data_frete"]:
         partes.append("carregamento em %s" % f["data_frete"].strftime("%d/%m"))
@@ -168,7 +173,7 @@ def texto(con, agora: datetime | None = None) -> str:
         return SEM_LISTA
     fretes = con.execute(
         """SELECT numero, origem, paradas, destino, data_frete, distancia_km, produtos, peso_kg,
-                  entregas, bags, paletes, granel, caminhao
+                  entregas, bags, paletes, granel, caminhao, direcao
              FROM atendimento.fretes_liberados ORDER BY data_frete NULLS LAST, liberado_em""").fetchall()
     if not fretes:
         return NENHUMA

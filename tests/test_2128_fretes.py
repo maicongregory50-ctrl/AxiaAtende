@@ -169,3 +169,22 @@ def test_o_transportador_pergunta_e_ela_ve_a_lista_sem_valor(ligada):
     assert "4321" not in visto and "FRT-2026-0189" not in visto
     assert "ver_fretes" in ia.chamadas[0]["ferramentas"]
     assert s.enviadas[-1][2].startswith("Sim, temos essa carga")
+
+
+# ── #2491: a coleta (frete de ENTRADA) tambem vai a OlivIA ───────────────────
+
+COLETA = {"numero": "FRT-2026-0456", "direcao": "ENTRADA", "origem": "Imbituva/PR", "paradas": [],
+          "destino": "Cunha Porã/SC", "data_frete": "2026-12-10", "distancia_km": 316, "produtos": ["Aveia preta"],
+          "peso_kg": 35000, "granel": True, "caminhao": "graneleiro", "valor_antt": 3800,
+          "liberado_em": LIBERADO.isoformat()}
+
+
+def test_a_coleta_e_copiada_com_a_direcao_e_dita_como_coleta(cfg):
+    _ligar(cfg)
+    _copia(cfg, [CARGA, COLETA])
+    direcoes = {r["numero"]: r["direcao"] for r in _ler(cfg, "SELECT numero, direcao FROM atendimento.fretes_liberados")}
+    assert direcoes == {"FRT-2026-0189": "SAIDA", "FRT-2026-0456": "ENTRADA"}   # o ERP sem a direcao vale SAIDA
+    t = _texto(cfg)
+    assert "Carga 456: coleta de Imbituva/PR para Cunha Porã/SC" in t and "granel" in t
+    assert "Carga 189: de Cunha Porã/SC" in t
+    assert "3800" not in t and "FRT-2026" not in t

@@ -662,7 +662,8 @@ REGRA_DOS_FRETES = (
     "Se nada bate, diga que essa carga não está aberta conosco agora e ofereça o botão do setor do mesmo jeito. "
     "Nunca fale de valor, preço, piso ou tabela de frete, não negocie e não prometa a carga: isso é com quem "
     "atende. Não diga para quem é a carga (a lista não tem cliente). Quem só se apresenta ou oferece serviço "
-    "continua com a regra de quem quer vender, sem a lista.\n")
+    "continua com a regra de quem quer vender, sem a lista. A lista tem também COLETAS (#2491): cargas para buscar "
+    "na lavoura ou no fornecedor e trazer até a nossa unidade; trate igual, dizendo que é uma coleta.\n")
 
 
 # #2128 etapa 2 (dono, 04/12/2026, depois de ler as conversas do Benedito com os transportadores): "quem pergunta
