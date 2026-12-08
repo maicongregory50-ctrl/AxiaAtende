@@ -2,7 +2,7 @@
 
 **Data:** 2026-12-08
 **Chamado:** #2520 — a metade do AxiaAtende; a do ERP é o #2521, com spec própria no AxiaGestão
-**Status:** PROPOSTO
+**Status:** APROVADO (dono, 08/12/2026)
 
 ## Contexto
 
@@ -264,4 +264,4 @@ Para quem cuida: a chave `olivia.atende_logistica`, na tela Chaves, e que ela s�
 
 ## Próximo passo
 
-Aprovação do dono; depois `/writing-plans` em sessão própria, e a execução em outra.
+`/writing-plans` em sessão própria; a execução em outra.
