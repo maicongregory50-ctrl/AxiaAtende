@@ -49,6 +49,8 @@ os adota. Se o ERP precisar de outro nome, o passo 3 ou o 4 muda junto, no mesmo
      ao lado. Ele lê os contatos com celular dos cadastros de transportadora movimentada (os 19 da medição) e
      cruza com a agenda do atendimento: quantos números já são equipe, representante, cliente ou produtor.
    - Verificação: a contagem fica escrita no plano, nesta linha, antes do passo 5.
+   - **Medido em 08/12/2026:** 15 celulares de 14 transportadoras. 10 são só fornecedor na agenda, 5 também são
+     clientes, nenhum é da casa. A precedência da D3 (a logística vem antes da carteira) vale para esses 5.
    - Reversão: nenhuma.
 
 2. **A migração `092_logistica.sql`, com `092_logistica_VOLTA.sql`.**
@@ -227,6 +229,22 @@ os adota. Se o ERP precisar de outro nome, o passo 3 ou o 4 muda junto, no mesmo
       decisão do dono, registrada na hora da entrega.
     - Verificação: o diário do chamado diz o que está no ar e o que falta.
     - Reversão: nenhuma.
+
+## O que mudou na execução (08/12/2026)
+
+- **A migração 092 tem uma coluna a mais:** `atendimento.conversas.logistica`, a marca da conversa do modo
+  logística. A Recepção (assunto "logística") e o vigia (as conversas do dia) a leem. Escritor único:
+  `olivia._atender`.
+- **O modo é um módulo próprio**, `backend/logistica.py`, no molde do modo casa (`casa.py`): a instrução, os
+  fatos, as ferramentas, a execução, a fala, a ficha e o cartão. A cópia é `backend/fretes_andamento.py`.
+  As ferramentas: `registrar_aviso` (a ficha), `anotar_proposta_frete` (a do #2128, só sem frete com ela) e
+  `passar_contato_da_outra_ponta` (só com a segunda chave e com frete dela).
+- **D4, a cidade de quem escreve:** a agenda não traz a cidade do cadastro, e o contrato não a pede. Ela sabe
+  o nome, o cadastro e o papel. A cidade que ela diz é a da outra ponta do frete.
+- **O número que é contato de Logística de duas transportadoras não é reconhecido:** ela não escolhe no chute
+  de qual frete falar.
+- **Ligar a primeira chave pela tela confere a porta do ERP** (`erp.conferir_andamento`). Sem o #2521 no ar, a
+  tela recusa.
 
 ## O que só você pode fazer
 

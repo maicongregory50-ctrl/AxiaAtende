@@ -962,7 +962,7 @@ def quem_atende_os_setores(con) -> dict:
 FERRAMENTAS_NOMES = ("ver_vagas", "ler_arquivo_recebido", "oferecer_opcao_do_menu", "encaminhar_curriculo", "encerrar")
 # #2128: `ver_fretes` nao e das cinco de sempre: so aparece com olivia.ve_fretes ligada (_as_cinco)
 # As que NAO mandam nada a pessoa: a fala que vem junto delas espera o resultado (#1543).
-FERRAMENTAS_MUDAS = ("ver_vagas", "ver_fretes", "anotar_proposta_frete", "ler_arquivo_recebido", "encaminhar_curriculo", "escolher_vaga", "anotar_ficha",
+FERRAMENTAS_MUDAS = ("ver_vagas", "ver_fretes", "anotar_proposta_frete", "registrar_aviso", "ler_arquivo_recebido", "encaminhar_curriculo", "escolher_vaga", "anotar_ficha",
                      "marcar_visita",
                      # #1754: a ficha sai antes da fala; a linha de quem cuida do cliente, depois dela
                      "anotar_interesse", "passar_representante",
@@ -1496,6 +1496,11 @@ class Olivia:
     def atende_carteira(self, con, saida, ia, e, agora: datetime, envio=None) -> bool:
         return carteira(con, saida, ia, e, agora, envio)
 
+    def atende_logistica(self, con, saida, ia, e, agora: datetime) -> bool:
+        """#2520: o contato de logistica (D1, D3), com a chave ligada. False: o caminho de hoje."""
+        from . import logistica
+        return logistica.atende(con, self, e) and logistica.atender(con, saida, ia, e, agora)
+
 
 def atender(con, saida, ia, e, agora: datetime, envio=None, de_vaga: bool = False, carteira=None) -> bool:
     """True quando a OlivIA respondeu. False: o chamador segue o caminho de hoje. `de_vaga` (#1525): a
@@ -1604,7 +1609,15 @@ def _atender(con, saida, ia, e, agora: datetime, estado: dict) -> bool:
     conversa = con.execute("UPDATE atendimento.conversas SET conduzida_por = 'olivia' WHERE id = %s RETURNING *",
                            (conversa["id"],)).fetchone()
     estado["conversa"] = conversa
-    if carteira_d is not None:
+    if estado.get("logistica") is not None:
+        # #2520 (D13): a conversa e do modo logistica (a Recepcao e o vigia a leem)
+        conversa = con.execute("UPDATE atendimento.conversas SET logistica = true WHERE id = %s RETURNING *",
+                               (conversa["id"],)).fetchone()
+        estado["conversa"] = conversa
+        from . import logistica as logistica_mod
+        sistema = logistica_mod.instrucao(con)
+        extra = "\n\n".join(x for x in (marca, logistica_mod.fatos(con, estado)) if x)
+    elif carteira_d is not None:
         # #1754 (D4): a instrucao propria (em cache, sem dado de cliente) e o que ela sabe dele, no extra
         sistema = instrucao_da_carteira(con)
         extra = "\n\n".join(x for x in (marca, fatos_da_carteira(con, conversa, carteira_d)) if x)
@@ -1619,7 +1632,8 @@ def _atender(con, saida, ia, e, agora: datetime, estado: dict) -> bool:
                                         nota_da_regiao(con, p)) if x)
     guardada = ""
     for volta in range(VOLTAS):
-        lista = (ferramentas_da_carteira(con, estado) if carteira_d is not None   # #1754
+        lista = (_ferramentas_da_logistica(con, estado) if estado.get("logistica") is not None   # #2520
+                 else ferramentas_da_carteira(con, estado) if carteira_d is not None   # #1754
                  else casa_mod.ferramentas(con, estado) if estado.get("casa") is not None   # #2052
                  else ferramentas(con, estado["conversa"]))   # #1525: o estado muda dentro da mesma mensagem
         estado["oferecidas"] = {f["name"] for f in lista}
@@ -1666,6 +1680,11 @@ def _atender(con, saida, ia, e, agora: datetime, estado: dict) -> bool:
     return estado["falou"]
 
 
+def _ferramentas_da_logistica(con, estado) -> list[dict]:
+    from . import logistica as logistica_mod
+    return logistica_mod.ferramentas(con, estado)
+
+
 def _destino_das_ferramentas(con, chamadas: list) -> int | None:
     """O destino da folha de `passar_contato` ou `fechar_lead` pedidos nesta resposta (#1660, D6)."""
     for f in chamadas:
@@ -1679,6 +1698,9 @@ def _destino_das_ferramentas(con, chamadas: list) -> int | None:
 def _cartao_pendente(con, saida, estado, agora: datetime) -> None:
     """#1660: o cartao de `fechar_lead` sai DEPOIS da fala final dela (D6: ficha, fala, cartao). Se ela nao
     falou depois de fechar a ficha, a apresentacao sai antes do cartao (D7)."""
+    if estado.get("logistica") is not None:   # #2520 (D5b): o cartao da outra ponta, depois da fala dela
+        from . import logistica as logistica_mod
+        logistica_mod.cartao_pendente(con, saida, estado)
     if estado.pop("representante", False):
         # #1754: a linha de quem cuida do cliente da carteira sai DEPOIS da fala dela, como o cartao do lead
         if interesse_mod.passar_representante(con, saida, estado["e"].pessoa, estado["carteira"], estado["conversa"]):
@@ -1713,6 +1735,10 @@ def _falar(con, saida, estado, texto: str, travada: bool = False) -> None:
     ok, motivo = frase_permitida(texto)
     if estado.get("casa") is not None:   # #2052 (D14)
         casa_mod.falar(con, saida, estado, texto, ok, motivo, travada)
+        return
+    if estado.get("logistica") is not None:   # #2520 (D9)
+        from . import logistica as logistica_mod
+        logistica_mod.falar(con, saida, estado, texto, ok, motivo, travada)
         return
     if estado.get("carteira") is not None:
         _falar_na_carteira(con, saida, estado, texto, ok, motivo, travada)
@@ -1869,6 +1895,9 @@ def _executar(con, saida, ia, estado, nome: str, entrada: dict, agora: datetime)
         return _executar_da_carteira(con, saida, estado, nome, entrada, agora)
     if estado.get("casa") is not None and nome != "encerrar":   # #2052 (D9)
         return casa_mod.executar(con, saida, estado, nome, entrada, agora)
+    if estado.get("logistica") is not None and nome != "encerrar":   # #2520
+        from . import logistica as logistica_mod
+        return logistica_mod.executar(con, saida, estado, nome, entrada, agora)
     if nome in ("escolher_vaga", "comecar_ficha", "anotar_ficha", "marcar_visita"):
         return _executar_da_vaga(con, saida, estado, nome, entrada, agora)
     if nome == "passar_contato":
@@ -2271,7 +2300,10 @@ def fechar_dia(con, agora: datetime) -> dict:
     conversas = con.execute("""SELECT c.*,
                                       EXISTS (SELECT 1 FROM atendimento.candidaturas k WHERE k.conversa_id = c.id) AS curriculo,
                                       (SELECT i.enviada_em IS NOT NULL FROM atendimento.interesses i
-                                        WHERE i.conversa_id = c.id) AS ficha_da_carteira
+                                        WHERE i.conversa_id = c.id) AS ficha_da_carteira,
+                                      -- #2520 (D13): None sem ficha de logistica; True se alguma saiu
+                                      (SELECT bool_or(f.enviada_em IS NOT NULL) FROM atendimento.fichas_logistica f
+                                        WHERE f.conversa_id = c.id) AS ficha_logistica
                                  FROM atendimento.conversas c
                                 WHERE c.saida IS NULL
                                   -- a conversa em que ela falou, inclusive a que travou e voltou ao menu
@@ -2311,14 +2343,16 @@ def fechar_dia(con, agora: datetime) -> dict:
     relatorios = relatorio_erp.do_dia(con, desde)
     from . import proposta_frete   # #2128 etapa 2: as propostas de frete do dia
     propostas = proposta_frete.do_dia(con, desde)
+    from . import logistica as logistica_mod   # #2520 (D13): as conversas de logistica e as fichas do dia
+    logistica = logistica_mod.do_dia(con, desde)
     numeros = {"conversas": len(conversas), "bem": len(bem), "sem_saida": sem, "recusadas": recusadas,
                "n_recusadas": n_recusadas, "incompletas": incompletas, "leads": leads, "carteira": carteira,
-               "relatorios": relatorios, "propostas": propostas, "avisou": False}
+               "relatorios": relatorios, "propostas": propostas, "logistica": logistica, "avisou": False}
     if (sem or n_recusadas or leads["com_erro"] or carteira["fichas_com_erro"] or relatorios["com_erro"]
-            or propostas["com_erro"]):
+            or propostas["com_erro"] or logistica["com_erro"]):
         from .vigia import _avisar
         texto = resumo_do_dia(len(conversas), len(bem), sem, n_recusadas, recusadas, incompletas, leads, carteira,
-                              relatorios, propostas)
+                              relatorios, propostas, logistica)
         _avisar(con, "olivia_resumo", [texto])
         numeros["avisou"] = True
     local = agora.astimezone(motor.FUSO).date().isoformat()
@@ -2335,7 +2369,7 @@ def _ids(ids: list) -> str:
 
 def resumo_do_dia(n: int, bem: int, sem: list, n_recusadas: int, recusadas: list, incompletas: int = 0,
                   leads: dict | None = None, carteira: dict | None = None, relatorios: dict | None = None,
-                  propostas: dict | None = None) -> str:
+                  propostas: dict | None = None, logistica: dict | None = None) -> str:
     partes = ["Hoje a OlivIA falou em %d conversa%s: %d terminaram bem" % (n, "" if n == 1 else "s", bem)]
     partes.append("%d sem saída%s" % (len(sem), (" (%s)" % _ids(sem)) if sem else ""))
     partes.append("%d frase%s recusada%s%s" % (n_recusadas, "" if n_recusadas == 1 else "s",
@@ -2363,6 +2397,11 @@ def resumo_do_dia(n: int, bem: int, sem: list, n_recusadas: int, recusadas: list
         # #2128 etapa 2: as propostas de frete passadas a quem cuida dos fretes
         partes.append("propostas de frete: %d passada%s, %d sem envio" % (
             propostas["enviadas"], "" if propostas["enviadas"] == 1 else "s", propostas["com_erro"]))
+    if logistica and any(logistica.values()):
+        # #2520 (D13): o contato de logistica
+        partes.append("logística: %d conversa%s, %d ficha%s entregue%s, %d sem envio" % (
+            logistica["conversas"], "" if logistica["conversas"] == 1 else "s", logistica["fichas"],
+            "" if logistica["fichas"] == 1 else "s", "" if logistica["fichas"] == 1 else "s", logistica["com_erro"]))
     return ", ".join(partes) + "."
 
 

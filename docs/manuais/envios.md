@@ -71,7 +71,7 @@ Quando.
 | Sinal | Quer dizer |
 |---|---|
 | **Campanha** | o código da campanha ("CAM-0008"); "PROVA · CAM-0009" é a prova, que é outra campanha; **avulsa** são os envios avulsos, todos juntos. Passe o mouse para ver o nome inteiro, o tipo (material ou comunicação direta) e a peça |
-| **Faixa** (A+, A, A−, Recuperar) | a faixa **de hoje** do cliente no ERP, relida todo dia às 06:00. Vale para todas as linhas do cliente, inclusive as antigas. **Em branco:** o cliente não tem faixa no ERP, ou a leitura do dia ainda não a trouxe |
+| **Faixa** (A+, A, A−, Recuperar) | a faixa **de hoje** do cliente no ERP, relida de hora em hora. Vale para todas as linhas do cliente, inclusive as antigas. **Em branco:** o cliente não tem faixa no ERP, ou a leitura do dia ainda não a trouxe |
 | **Comprador** | o nome do contato daquele número no cadastro do cliente. **Em branco:** o contato não tem nome no cadastro |
 | **Situação** | **a última coisa que aconteceu** com a mensagem daquele cliente, no caminho **na fila → enviado → entregue → lido → voltou** |
 | **na fila** | ainda não saiu; sai num dos próximos lotes |
@@ -347,7 +347,7 @@ cadastro de hoje.
 
 **Sozinho, com a chave ligada (desde 08/12/2026, #1288).** Na tela **Chaves**, grupo Envios e material, a
 chave **"O responsável do envio segue o ERP"** nasce desligada. Ligada, o atendimento faz esta troca
-sozinho todo dia, logo depois de ler o cadastro do ERP (ao subir o serviço e às 06:00):
+sozinho todo dia, logo depois de ler o cadastro do ERP (ao subir o serviço e de hora em hora):
 
 - muda só a linha em que o **WhatsApp** do responsável é diferente do de hoje; diferença só na grafia do
   nome não é troca;
@@ -414,8 +414,8 @@ em qualquer data (o botão vive na mensagem).
 
 **O que NÃO faz.** Não muda o cadastro do ERP (é lá que se corrige). Não reenvia nada a ninguém e não
 cria envio. Não avisa o cliente de que trocou de atendente: a frase nova sai quando ele escrever de
-novo. Não tira o número antigo da tela **Destinos** nem da agenda da casa: a agenda relê o ERP às
-06:00, e a tela Destinos é à mão.
+novo. Não tira o número antigo da tela **Destinos** nem da agenda da casa: a agenda relê o ERP de
+hora em hora, e a tela Destinos é à mão.
 
 ## 5. O que a tela NÃO faz
 

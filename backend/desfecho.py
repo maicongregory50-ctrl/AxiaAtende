@@ -5,7 +5,7 @@ ao dono). A tela da Recepcao precisa da MESMA conta para mostrar "OlivIA sem sai
 23:40: uma funcao so, chamada pelos dois, e os dois nao divergem.
 
 Le da conversa: `curriculo` (ha candidatura), `ficha_da_carteira` (None sem ficha da carteira; True/False se a
-ficha foi ou nao a quem atende), `situacao`, `ia_confirmou`, `link_em`, `trabalhe`, `conduzida_por`.
+ficha foi ou nao a quem atende), `ficha_logistica` (#2520, idem, a ficha de logistica; ausente = None), `situacao`, `ia_confirmou`, `link_em`, `trabalhe`, `conduzida_por`.
 """
 from datetime import timedelta
 
@@ -20,4 +20,6 @@ def terminou_bem(c) -> bool:
         ok = bool(c["curriculo"])   # #1525: a conversa de vaga dela so termina bem com ficha ou curriculo
     if c["ficha_da_carteira"] is not None:
         ok = ok or bool(c["ficha_da_carteira"])   # #1754: a da carteira termina bem tambem com a ficha a quem atende
+    if c.get("ficha_logistica") is not None:
+        ok = ok or bool(c["ficha_logistica"])     # #2520 (D13): a de logistica, com a ficha a quem cuida de fretes
     return ok

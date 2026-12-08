@@ -684,6 +684,36 @@ def fretes_liberados(cfg, token: str) -> list[dict]:
     return r
 
 
+_MOTIVOS_ANDAMENTO = {401: "o ERP recusou o agente (segredo)", 403: "o agente está sem a permissão dos fretes em andamento",
+                      404: "o ERP ainda não tem a porta dos fretes em andamento (#2521)"}
+
+
+def fretes_em_andamento(cfg, token: str, com_contato: bool = False) -> list[dict]:
+    """#2520 (D7): os fretes contratados e em rota, com transportadora definida (#2521). So leitura. Sem valor, sem
+    chave de acesso, sem arquivo; o contato da outra ponta (nome e celular) so com `com_contato` (D5b)."""
+    url = cfg.erp_url.rstrip("/") + "/logistica/agente/fretes-em-andamento" + ("?com_contato=1" if com_contato else "")
+    try:
+        r = _pedir(url, token=token)
+    except urllib.error.HTTPError as e:
+        raise ErpIndisponivel(_MOTIVOS_ANDAMENTO.get(e.code, "o ERP respondeu %d" % e.code)) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ErpIndisponivel("o ERP não respondeu") from None
+    except ValueError:
+        raise ErpIndisponivel("o ERP respondeu algo inesperado") from None
+    if not isinstance(r, list):
+        raise ErpIndisponivel("o ERP respondeu algo inesperado")
+    return r
+
+
+def conferir_andamento(cfg) -> str:
+    """#2520: a conferencia de ligar `olivia.atende_logistica`: o token e a lista (sem o contato). "" ou o motivo."""
+    try:
+        fretes_em_andamento(cfg, token_do_relatorio(cfg))
+    except ErpIndisponivel as e:
+        return str(e)
+    return ""
+
+
 def conferir_fretes(cfg) -> str:
     """A conferencia do `ligar-fretes`: o token e a lista. Devolve "" se a porta respondeu, ou o motivo."""
     try:

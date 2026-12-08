@@ -42,7 +42,7 @@ def criar_app(cfg: config.Config | None = None) -> FastAPI:
     parar = threading.Event()
 
     def ler_o_cadastro():
-        """#969: a agenda do cadastro ao subir e todo dia as 06:00. Sem o segredo, nem nasce."""
+        """#969: a agenda do cadastro ao subir e de hora em hora (#2520; era as 06:00). Sem o segredo, nem nasce."""
         while True:
             try:
                 lida = agenda.atualizar(cfg)

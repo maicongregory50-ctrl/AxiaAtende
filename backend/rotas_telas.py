@@ -228,7 +228,8 @@ def _contatos(con, desde, conversas, agora=None) -> list[dict]:
         quem = agenda.reconhecer(con, chave) or {"erp_cadastros": None}
         cadastros = quem.get("erp_cadastros")
         cadastro = ({"codigo": quem["erp_codigo"], "nome": quem["erp_nome"], "papeis": quem["erp_papeis"] or [],
-                     "contato_setor": quem["erp_contato_setor"], "contato_nome": quem["erp_contato_nome"]}
+                     "contato_setor": quem["erp_contato_setor"], "contato_nome": quem["erp_contato_nome"],
+                     "finalidades": quem.get("erp_finalidades") or []}   # #2520 (D13)
                     if cadastros == 1 else None)
         interno = bool(cadastro and any(p in ("equipe", "representante") for p in cadastro["papeis"]))
         if l:
@@ -279,6 +280,9 @@ def rotas(cfg, usuario) -> APIRouter:
                           i.responsavel_nome AS interesse_responsavel, cardinality(i.culturas) AS interesse_culturas,
                           ev.campanha, ld.id AS lead_id, ld.enviada_em AS lead_enviada_em, ld.erro AS lead_erro,
                           dl.nome AS lead_destino, rp.estado AS relatorio_estado, rp.enviado_em AS relatorio_enviado_em,
+                          -- #2520 (D13): a ficha de logistica a quem cuida de fretes
+                          fl.id AS logistica_ficha_id, fl.enviada_em AS logistica_enviada_em, fl.erro AS logistica_erro,
+                          dfl.nome AS logistica_destino,
                           EXISTS (SELECT 1 FROM atendimento.enviadas e WHERE e.conversa_id = c.id
                                      AND e.resumo LIKE %s) AS recusada,
                           EXISTS (SELECT 1 FROM atendimento.enviadas e WHERE e.conversa_id = c.id
@@ -294,6 +298,9 @@ def rotas(cfg, usuario) -> APIRouter:
                      LEFT JOIN atendimento.destinos dl ON dl.id = ld.destino_id
                      LEFT JOIN LATERAL (SELECT * FROM atendimento.relatorios_pedidos x WHERE x.conversa_id = c.id
                                          ORDER BY x.id DESC LIMIT 1) rp ON true
+                     LEFT JOIN LATERAL (SELECT * FROM atendimento.fichas_logistica x WHERE x.conversa_id = c.id
+                                         ORDER BY x.enviada_em IS NULL, x.id DESC LIMIT 1) fl ON true
+                     LEFT JOIN atendimento.destinos dfl ON dfl.id = fl.destino_id
                      LEFT JOIN LATERAL (
                           WITH RECURSIVE sobe AS (
                               SELECT m.id, m.pai_id, m.chave, 0 AS n FROM atendimento.menu m WHERE m.id = c.no_atual_id
@@ -307,7 +314,8 @@ def rotas(cfg, usuario) -> APIRouter:
                       AND c.origem = 'mensagem'   -- #1204 (dono, 30/10): a que nos abrimos nao aparece aqui
                     ORDER BY c.iniciada_em DESC LIMIT 500""", (RECUSADA + "%", desde)).fetchall()
             # `ficha_da_carteira` e a do vigia: None sem ficha da carteira (desfecho.terminou_bem)
-            conversas = [{**l, "ficha_da_carteira": l["ficha_da_carteira_"] if l["interesse_id"] else None}
+            conversas = [{**l, "ficha_da_carteira": l["ficha_da_carteira_"] if l["interesse_id"] else None,
+                          "ficha_logistica": (l["logistica_enviada_em"] is not None) if l["logistica_ficha_id"] else None}
                          for l in conversas]
             motivos = [dict(m) for m in con.execute(
                 """SELECT chave, rotulo FROM atendimento.menu

@@ -897,6 +897,13 @@ def tratar(con, saida: Saida, ia, e: Entrada, agora: datetime, envio=None, campo
             return
     elif not pular_pendencias and not ofereceu and pendencias.oferecer(con, saida, ia, e, agora):
         return
+    # #2520 (D3, D5a): o CONTATO DE LOGISTICA (finalidade Logistica no cadastro do ERP), com a chave
+    # `olivia.atende_logistica` ligada, vai a OlivIA no modo logistica -- ANTES do caminho do boleto (decisao do dono,
+    # 08/12/2026, caminho A: nenhum arquivo dele e baixado) e antes da carteira e do portao do cliente (o contato de
+    # transportadora que tambem e cliente fica na logistica). Depois de tudo o que e da casa. False: o caminho de hoje.
+    if (olivia is not None and hasattr(olivia, "atende_logistica")
+            and olivia.atende_logistica(con, saida, ia, e, agora)):
+        return
     # #1952: o BOLETO em PDF de quem e de fora, com a chave `boletos.receber` ligada: vai ao ERP (antivirus,
     # conteudo, leitura por codigo) e a pessoa ouve "Recebi o arquivo, estou conferindo". ANTES do portao do
     # cliente e da OlivIA (o fornecedor que tambem e cliente da carteira nao cai no menu dele), e DEPOIS de

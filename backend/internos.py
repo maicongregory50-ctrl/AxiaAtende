@@ -7,7 +7,7 @@ Decisao do dono em 15/10/2026, no #1031: interno e conceito proprio, com chave p
 
 DUAS CAMADAS, e a ordem importa:
 
-1. **O ERP decide primeiro.** `agenda.reconhecer` acha o numero na agenda (lida do ERP todo dia as
+1. **O ERP decide primeiro.** `agenda.reconhecer` acha o numero na agenda (lida do ERP de hora em hora, desde o #2520; antes as
    06:00) e devolve os papeis. Papel `equipe` ou `representante` num cadastro so: e da casa.
 2. **O destino ativo completa** (decisao do dono, 14/10/2026, "por hora"): o celular de TRABALHO de
    quem atende nem sempre esta no cadastro do ERP, e os numeros da tela Destinos sao justamente

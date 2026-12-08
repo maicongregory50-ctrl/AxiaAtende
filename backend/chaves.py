@@ -143,6 +143,23 @@ FICHAS_LISTA: tuple[Ficha, ...] = (
        ao_ligar="A OlivIA passa a colher a proposta do transportador (valor, caminhão, quando carrega).",
        requisito="Precisa de Vê os fretes liberados ligada.", nasce_na="088",
        origem="backend/proposta_frete.py; scripts/olivia.py"),
+    _f("olivia.atende_logistica", "Atende o contato de logística",
+       "O contato marcado como Logística no cadastro do ERP é reconhecido e conversa com a OlivIA pelo frete que há "
+       "com ele.", OLIVIA, LIGA, False, "#2520",
+       ao_desligar="O contato de logística volta a ser tratado como antes (de fora, ou cliente). As fichas já "
+                   "entregues ficam.",
+       ao_ligar="Quem o ERP marca como contato de Logística passa a conversar com a OlivIA, que vê os fretes "
+                "contratados e em rota daquela transportadora e leva o que ele avisar a quem cuida dos fretes.",
+       requisito="Precisa da porta dos fretes em andamento no ERP no ar (#2521).", nasce_na="092",
+       origem="manual olivia.md; backend/logistica.py"),
+    _f("olivia.logistica_passa_contato", "Passa o contato da outra ponta",
+       "No frete contratado ou em rota, ela entrega à transportadora o cartão de quem trata da carga na outra ponta.",
+       OLIVIA, LIGA, False, "#2520",
+       ao_desligar="Ela deixa de passar o contato da outra ponta; o telefone sai da cópia na próxima volta.",
+       ao_ligar="Na próxima volta da cópia o telefone da outra ponta é trazido do ERP, e ela passa o cartão a quem "
+                "pedir, só do frete daquela transportadora.",
+       requisito="Precisa de Atende o contato de logística ligada.", nasce_na="092",
+       origem="manual olivia.md; backend/logistica.py"),
     _f("olivia.atende_casa", "Atende quem é da casa",
        "A OlivIA conversa com quem é da equipe, sem menu.", OLIVIA, LIGA, False, "#2052",
        ao_desligar="Quem é da casa volta ao menu interno de sempre.",
@@ -193,7 +210,7 @@ FICHAS_LISTA: tuple[Ficha, ...] = (
        ENVIOS, LIGA, False, "#1288",
        ao_desligar="As mensagens já enviadas continuam apontando quem era o responsável no dia do envio; a troca "
                    "volta a ser pelo script, no servidor.",
-       ao_ligar="Na próxima leitura do cadastro (ao subir e às 06:00), o botão Falar com meu atendimento e a frase "
+       ao_ligar="Na próxima leitura do cadastro (ao subir e de hora em hora), o botão Falar com meu atendimento e a frase "
                 "Quem cuida de você das mensagens já enviadas passam a apontar o responsável de hoje. Você é avisado "
                 "do que mudou; acima de 40 linhas num dia, nada muda e você é avisado.",
        origem="backend/responsavel_do_dia.py; manual envios.md §4c"),
@@ -438,6 +455,17 @@ def _req_proposta(con, cfg, http) -> str:
     return "" if fretes_erp.ligado(con) else "ligue antes os fretes liberados (ligar-fretes)"
 
 
+def _req_logistica(con, cfg, http) -> str:
+    from . import erp
+    motivo = erp.conferir_andamento(_cfg(cfg))
+    return "a porta dos fretes em andamento no ERP nao respondeu: %s" % motivo if motivo else ""
+
+
+def _req_passa_contato(con, cfg, http) -> str:
+    from . import logistica
+    return "" if logistica.ligado(con) else "ligue antes Atende o contato de logística"
+
+
 def _req_banner(con, cfg, http) -> str:
     from . import erp
     motivo = erp.conferir_banner(_cfg(cfg))
@@ -518,6 +546,8 @@ REQUISITOS: dict[str, Callable] = {
     "olivia.reconhece_grupo": _req_grupo,
     "olivia.textos_do_envio": _req_textos,
     "olivia.atende_casa": _req_casa,
+    "olivia.atende_logistica": _req_logistica,
+    "olivia.logistica_passa_contato": _req_passa_contato,
     "cooperante.resposta_padrao": _req_cooperante,
     "material.personalizado": _req_material,
 }

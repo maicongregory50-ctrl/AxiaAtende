@@ -18,7 +18,8 @@ mensagem nossa e não fez nada não aparece aqui: o lugar dele é a tela **Envio
 volta da pessoa.
 
 Quando quem chamou já está no **cadastro do ERP**, a tela mostra quem é: o nome, o código, o papel
-(cliente, fornecedor, produtor, representante, equipe) e por qual contato do cadastro o número foi
+(cliente, fornecedor, produtor, transportadora, representante, equipe; **logística** quando o número é o
+contato de Logística de um produtor ou fornecedor, e **transportadora** quando é o de uma transportadora, #2520) e por qual contato do cadastro o número foi
 achado.
 
 **Desde 15/10/2026 (#1031) esse reconhecimento muda o atendimento, e não só o registro.** Quem é
@@ -64,7 +65,7 @@ da hora diz quantos ela teve. Duas pessoas da mesma empresa são duas linhas.
 | Cartão **Atendidas pela OlivIA** | dessas, em quantas a OlivIA conversou |
 | Cartão **Terminaram bem** | receberam o contato de alguém, ficha ou relatório, currículo, imagem, ou encerraram, e não têm nenhum sinal de atenção. **Não** quer dizer que a pessoa ficou satisfeita |
 | Cartão **Pedem atenção** | quantas têm pelo menos um sinal vermelho ou laranja (o "parou no meio" cinza não conta) |
-| **Assunto** | vaga, carteira, compra, fornecedor, frete, campo (a foto ou a logo da equipe) ou outro. **"carteira · CAM-0008"**: a pessoa voltou desse envio. Passe o mouse para ver o caminho que ela tocou no menu |
+| **Assunto** | vaga, carteira, compra, fornecedor, frete, **logística** (a conversa do contato de logística com a OlivIA, #2520), campo (a foto ou a logo da equipe) ou outro. **"carteira · CAM-0008"**: a pessoa voltou desse envio. Passe o mouse para ver o caminho que ela tocou no menu |
 | **Quem atendeu** | **Menu** ou **OlivIA**; **"OlivIA → Benedito"** quando ela passou o contato ou a ficha a alguém. **"—"**: não houve atendimento (a equipe que mandou foto, ou quem escreveu e não virou conversa) |
 | **Como terminou** | recebeu o contato de <pessoa>; ficha enviada a <pessoa>; relatório enviado; currículo recebido; sem currículo; imagem ou logo recebida; encerrou; parou no meio; **em andamento** (a última mensagem tem menos de 30 minutos: ainda não há desfecho). Ao lado, a resposta da pesquisa quando houver: Sim, Não, Bom, Normal, Ruim |
 | Atenção: **OlivIA sem saída** (vermelho) | ela conversou e a pessoa ficou sem contato, sem ficha e sem resposta final. Aparece **na hora**, depois de 30 minutos parada, sem esperar o resumo das 23:40 — a conta é a mesma do resumo. Vale ler a conversa |
@@ -74,7 +75,7 @@ da hora diz quantos ela teve. Duas pessoas da mesma empresa são duas linhas.
 | Atenção: **voltou e parou** (laranja) | cliente da carteira que respondeu a um envio e não continuou, sem ficha e sem relatório. É a hora de ligar |
 | Atenção: **parou no meio** (cinza) | entrou no menu e não escolheu até o fim. A maioria é desistência |
 | **Sem selo** na Atenção | terminou bem ou ainda está em andamento: nenhum dos seis sinais apareceu |
-| **"faixa A"** em Quem | a faixa de hoje do cliente no ERP (A+, A, A−, Recuperar), lida às 06:00. **Faixa em branco:** não é cliente, não tem faixa, ou a leitura do dia ainda não trouxe |
+| **"faixa A"** em Quem | a faixa de hoje do cliente no ERP (A+, A, A−, Recuperar), lida de hora em hora. **Faixa em branco:** não é cliente, não tem faixa, ou a leitura do dia ainda não trouxe |
 | **"grupo …"** em Quem | o número é de uma unidade de um grupo com mais de um cadastro de cliente |
 | **"candidato · fora do cadastro"** | fora do cadastro e conversou de vaga |
 | **Quem: "Agro Real Insumos · 5475"** e as etiquetas | o número está no cadastro: o nome e o código dele. As etiquetas verdes (Cliente, Fornecedor, Produtor) e azuis (Equipe, Representante) dizem o papel; "contato comercial: João" diz de qual contato do cadastro o número veio |
@@ -86,7 +87,7 @@ da hora diz quantos ela teve. Duas pessoas da mesma empresa são duas linhas.
 | O clique abre o WhatsApp pedindo o código QR | o seu WhatsApp Web não está conectado neste navegador. Conecte e clique de novo |
 | **"número em 2 cadastros"** | o mesmo celular está em mais de um cadastro; o sistema não escolhe. Vale conferir o cadastro no ERP |
 | **Quem só com o número, sem etiqueta** | a conversa chegou antes de o cadastro ser lido pela primeira vez |
-| **"Cadastro lido em 09/10 06:00 (884 números)"** | o cadastro é lido uma vez por dia, às 06:00: quem foi cadastrado hoje é reconhecido amanhã. Se a leitura falhar, a frase diz o motivo e fica valendo a do dia anterior |
+| **"Cadastro lido em 09/10 06:00 (884 números)"** | o cadastro é lido de hora em hora (desde 08/12/2026; antes, às 06:00): quem foi cadastrado agora é reconhecido na próxima hora cheia. Se a leitura falhar, a frase diz o motivo e fica valendo a do dia anterior |
 | No menu principal, **"Comercial"** diz *comprar* e **"Fornecedores"** diz *vender para a Renascer* | mudou em 15/10/2026 (#1027). Antes "Comercial" dizia só "Cotar sementes", e quem escrevia *"posso te fazer uma cotação"* querendo **vender** caía no Comercial — foi o caso de uma empresa de embalagens naquela manhã |
 | *"Recebi o arquivo, mas não consigo abrir arquivo por aqui…"* | alguém mandou **PDF, áudio ou vídeo** fora da conversa da vaga. A frase diz por que não serve e abre caminho (escrever em uma linha, ou *menu*). Dentro da conversa do Trabalhe conosco, o PDF (ou a foto, #1520) é o currículo e vai à Fran. **Com a OlivIA ligada, quem é de fora não recebe mais essa frase para PDF ou foto:** ela lê o que é e leva ao lugar certo; o vídeo de fora continua com ela, e o áudio também, a não ser que a chave `audio.de_fora` esteja ligada: aí ele é transcrito na máquina e a OlivIA responde ao que a pessoa falou (#1520, etapa B; manual `olivia.md`) |
 | *"Recebi o arquivo, estou conferindo"* e depois *"Recebi o boleto de R$ …"* | com a chave `boletos.receber` ligada (#1952), quem é de fora mandou um **PDF**: ele foi ao ERP, conferido contra vírus e lido por conta, sem IA, e o boleto está na caixa **Boletos recebidos** do ERP. Não sendo boleto, ou sem resposta do ERP em 10 min, a conversa segue com a OlivIA (manual `olivia.md`) |

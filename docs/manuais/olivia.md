@@ -5,6 +5,7 @@
 · **O cliente do cadastro fala sempre com ela:** #2129, `C:\AxiaAtende\docs\specs\2026-12-01-o-cliente-do-cadastro-fala-sempre-com-a-olivia.md`
 · **Os fretes liberados:** #2128, `C:\AxiaAtende\docs\specs\2026-12-04-olivia-le-os-fretes-liberados.md`
 · **A proposta de frete:** #2128 etapa 2, `C:\AxiaAtende\docs\specs\2026-12-04-olivia-colhe-a-proposta-de-frete.md`
+· **O contato de logística:** #2520, `C:\AxiaAtende\docs\specs\2026-12-08-logistica-pela-olivia-degrau-1-a-transportadora.md`
 · **Código:** `C:\AxiaAtende\backend\olivia.py`
 
 ## 1. Para que serve
@@ -16,6 +17,9 @@ quando toca *Quero saber mais* ou responde em até 7 dias. **Com a chave `olivia
 o que ela mandou (um currículo em PDF ou em **foto**, um comprovante) e a leva ao lugar certo: o botão do
 setor, a vaga, a Fran. Ela fala da empresa **só o que está na base da empresa**
 (`C:\AxiaAtende\docs\olivia\base-da-empresa.md`); o que não estiver lá, ela encaminha.
+
+**O contato de logística** (#2520, item 8c) é o quarto modo dela: a transportadora marcada como Logística no
+cadastro do ERP é reconhecida e atendida pelo frete que há com ela, e o que ela avisa vai a quem cuida de fretes.
 
 É o primeiro degrau da atendente que o dono descreveu. O cliente reconhecido pelo número e o cliente
 autenticado são os próximos degraus, em chamados próprios.
@@ -30,6 +34,10 @@ autenticado são os próximos degraus, em chamados próprios.
   botão *Quero saber mais* (#1754); e, com `olivia.carteira_sempre` ligada, **o contato de qualquer cliente
   do cadastro**, a qualquer hora em que escrever (#2129).
 - **O representante** que cuida do cliente, que recebe no WhatsApp a ficha de interesse.
+- **O contato de logística** de uma transportadora (ou de um produtor ou fornecedor), quando quer cotar uma
+  carga, saber onde coletar ou entregar, ou avisar o que aconteceu no caminho (#2520).
+- **Quem cuida de fretes**, que recebe a ficha do que o contato de logística avisou; e **quem mantém o
+  cadastro** no ERP: é marcar o contato como Logística que faz a pessoa ser reconhecida.
 
 ## 3. O caminho comum
 
@@ -235,11 +243,48 @@ autenticado são os próximos degraus, em chamados próprios.
         envio no Relacionamento do cliente.
    - **O arquivo**, com a chave `olivia.reconhece_grupo` ligada (#2163), cobre **só as unidades em que o
      número de quem pediu está cadastrado**: o ERP confere na hora do pedido, então contato acrescentado no
-     ERP vale para o relatório no mesmo minuto (para ela reconhecer o grupo, no dia seguinte, depois da
-     leitura das 06:00). Com a chave desligada, é o PDF do **grupo** inteiro do cliente (todas as unidades do
+     ERP vale para o relatório no mesmo minuto (para ela reconhecer o grupo, em até uma hora, depois da
+     leitura seguinte do cadastro). Com a chave desligada, é o PDF do **grupo** inteiro do cliente (todas as unidades do
      mesmo CNPJ), como o ERP gera em Relacionamento › Análise.
      O atendimento não lê nem muda o conteúdo, e **o PDF não vai à IA**. Ele passa minutos no disco e é
      apagado depois do envio (em 24 h em qualquer caso).
+8c. **O contato de logística** (#2520, desde 08/12/2026), com a chave `olivia.atende_logistica` ligada (tela
+   **Chaves**, grupo OlivIA, "Atende o contato de logística"; nasce desligada). A transportadora que tem frete
+   com a empresa fala com o número fixo e é reconhecida: não precisa dizer quem é, recebe o que precisa para
+   coletar ou entregar, e o que ela avisa chega a quem cuida de fretes com a carga identificada.
+   1. No ERP, alguém marca o contato da transportadora como **Logística**, na ficha do cadastro (#2521). É
+      essa marca que valida o número: sem ela, ninguém é reconhecido.
+   2. Em até uma hora, o atendimento passa a reconhecer aquele número (a agenda do cadastro é lida de hora em
+      hora desde 08/12/2026).
+   3. O contato escreve ao número da empresa.
+   4. A OlivIA o trata pelo nome e sabe a transportadora e o frete que há com ela. O que ela pode dizer
+      depende do frete, que vem do ERP, e não da conversa:
+      - **nenhum frete com esta transportadora:** as cargas liberadas para cotação, como no item dos fretes
+        liberados, e ela colhe a proposta (com a chave da proposta de frete ligada);
+      - **frete contratado, ainda não em rota:** o mesmo, **mais a outra ponta**: quem é e onde é a coleta ou
+        a entrega, e a data;
+      - **frete em rota:** o mesmo, e ela recebe o que ele traz (chegada, atraso, nota em mãos, problema).
+   5. **O documento é online:** ela confere, não recebe. Para cada frete, sabe se o **CT-e** daquele frete e,
+      na coleta, a **nota do produtor** daquela carga já chegaram ao ERP pela Sefaz. Responde "já vi aqui"
+      (com o número) ou "ainda não apareceu; aparece assim que a Sefaz liberar". O arquivo que ele mandar na
+      conversa **não é baixado**: ela diz que, por segurança, não recebe documento por ali. Boleto também
+      não: ela pede que vá ao financeiro.
+   6. O que ele avisa vira **ficha** a quem cuida de fretes (o destino do botão de Fretes, tela **Destinos**):
+      quem é, de qual transportadora, de qual carga, e o que disse, com as palavras dele. Na janela de 24 h de
+      quem recebe, como texto; fora dela, pelo modelo do resumo. Coisa nova na mesma conversa sai de novo,
+      marcada "(atualizada)".
+   7. **O contato de produtor ou de fornecedor** marcado como Logística é reconhecido do mesmo jeito, e
+      atendido em "recebe e encaminha": ela não tem dado de frete dele nesta etapa, anota o que ele trouxe e
+      leva a ficha a quem cuida de fretes.
+   8. **O contato da outra ponta** (pronto, e desligado): com a chave "Passa o contato da outra ponta"
+      (`olivia.logistica_passa_contato`) também ligada, e **só para frete contratado ou em rota com aquela
+      transportadora**, ela entrega o cartão de contato de quem trata da carga na outra ponta (o contato de
+      Logística do produtor, na coleta; o de Assinatura e entrega do cliente, na entrega). O cartão sai pelo
+      sistema, depois da frase dela: o número nunca passa pela IA nem aparece no texto. Sem contato
+      cadastrado na outra ponta, ela diz isso e leva o pedido a quem cuida de fretes.
+   **Quem é da casa** continua no modo da casa. O contato de logística de transportadora que **também é
+   cliente** fica na logística. O **motorista autônomo sem cadastro** continua sendo atendido como quem é de
+   fora (com os fretes liberados).
 9. **Corrigir a base:** edite `C:\AxiaAtende\docs\olivia\base-da-empresa.md`. Cada afirmação traz a fonte
    e a data entre colchetes (a OlivIA não as repete à pessoa). A OlivIA relê o arquivo sozinha quando
    ele muda: **não precisa reiniciar nada**. O inventário das fontes, com o que entrou e por quê, está em
@@ -292,6 +337,15 @@ autenticado são os próximos degraus, em chamados próprios.
 | No resumo, **"N fichas incompletas"** | fichas que foram à Fran pela metade porque a pessoa parou de responder |
 | No `/saude`, em `audio`: **"de_fora": true** e **"pendentes_de_fora"** | o áudio de quem é de fora está ligado, e quantos esperam a transcrição |
 | Uma mensagem dela começando a conversa depois de um áudio, e na conversa **(áudio) …** | o que a pessoa falou, transcrito; é o texto a que ela respondeu |
+| Na Recepção, tipo **transportadora** ou **logística** | o número é contato de Logística de um cadastro (de transportadora; ou de produtor ou fornecedor) (#2520) |
+| Assunto **logística** e "ficha enviada a <nome>" | o que o contato de logística trouxe chegou a quem cuida de fretes |
+| **"Não consigo conferir agora"** na fala dela, numa conversa de logística | a cópia dos fretes em andamento está velha (o ERP não respondeu há mais de 10 minutos) |
+| **Transportadora tratada como desconhecida** | o contato não está marcado como Logística no ERP, a marca foi feita há menos de uma hora, o número é contato de Logística de duas transportadoras, ou a chave está desligada |
+| **Ela não deu o endereço** | o frete não está contratado com aquela transportadora no ERP |
+| **"Já vi o CT-e aqui"** ou **"já vi a nota aqui"** | o documento chegou ao ERP pela Sefaz |
+| **"Ainda não apareceu"** | o ERP ainda não recebeu o documento; ela confere de novo quando perguntarem |
+| No resumo do vigia, **"logística: N conversas, N fichas entregues, N sem envio"** | as conversas do contato de logística no dia. **Sem envio**: a ficha ficou gravada e quem cuida de fretes não recebeu (destino de Fretes vazio, ou a Meta recusou); ela não disse ao contato que avisou |
+| **Frase recusada: aviso sem ficha** numa conversa de logística | ela ia dizer que avisou antes de a ficha sair; o sistema gravou e mandou a ficha com o que a pessoa escreveu, e trocou a frase pelo que aconteceu |
 
 ## 5. O que NÃO faz
 
@@ -416,6 +470,12 @@ autenticado são os próximos degraus, em chamados próprios.
   é quem recebe a ficha. Na janela de 24 h de quem atende a ficha chega como texto; fora dela, pelo modelo do
   resumo.
 
+- **No modo logística (#2520):** não fala valor de frete. Não passa telefone de produtor nem de cliente (com a
+  chave "Passa o contato da outra ponta" ligada, entrega o cartão de quem trata da carga do frete dele, e só
+  esse). Não manda documento, e não baixa nota, CT-e nem boleto mandados na conversa: confere pelo sistema.
+  Não fala de frete de outra transportadora. Não avisa o produtor nem o cliente do que a transportadora
+  disse: leva a quem cuida de fretes. Não lança nada no ERP. Não reconhece o motorista autônomo sem cadastro.
+
 ## 6. Como desligar (e religar)
 
 > **Pela tela (#2436, 06/12/2026):** as chaves de liga/desliga da OlivIA (a região distante, a ficha de
@@ -527,8 +587,8 @@ $env:AXIAATENDE_AMBIENTE = 'producao'; $env:AXIAATENDE_PROCESSO = 'recepcionista
 `desligar-carteira-sempre` volta na hora, sem restart: o portão volta para quem tem envio recente, o
 atendimento de quem é de fora para o resto, e o boletim continua como está. **`ligar-carteira-sempre`
 recusa** com a chave da carteira desligada ou o texto da parceria sem aprovação. `mostrar` diz a chave.
-Conferir em `http://127.0.0.1:8008/saude`: `"olivia_carteira"` → `"sempre"`. **A agenda é lida às 06:00:**
-cliente cadastrado hoje é atendido como de fora até amanhã.
+Conferir em `http://127.0.0.1:8008/saude`: `"olivia_carteira"` → `"sempre"`. **A agenda é lida de hora em hora**
+(desde 08/12/2026, #2520): cliente cadastrado agora é atendido como de fora até a próxima leitura.
 
 **Os textos do envio** (#2169) têm a chave `olivia.textos_do_envio`, que nasce desligada e **só o dono liga**.
 Ligada, o boletim e a parceria que ela sabe vêm da peça aprovada na Agenda do Marketing (casos A, B e C do
@@ -594,7 +654,7 @@ as propostas passadas e as que não saíram.
 
 **O cliente de várias unidades pelo grupo** (#2163) tem a chave `olivia.reconhece_grupo`, que nasce desligada.
 Ela **só serve com o #2170 no ar no ERP** (a agenda trazendo o grupo de cada cadastro, e a porta do relatório
-aceitando o número de quem pediu) e com a agenda relida depois dele (às 06:00, ou num restart das telas). Em
+aceitando o número de quem pediu) e com a agenda relida depois dele (de hora em hora, ou num restart das telas). Em
 janela elevada, em produção:
 
 ```
@@ -607,3 +667,11 @@ $env:AXIAATENDE_AMBIENTE = 'producao'; $env:AXIAATENDE_PROCESSO = 'recepcionista
 responder. `desligar-grupo` volta na hora, sem restart: o número de várias unidades volta a *"cadastro não
 identificado"*, e o relatório volta ao grupo inteiro para quem está em um cadastro. `mostrar` diz a chave e
 quantas linhas da agenda já trazem o grupo. Conferir em `http://127.0.0.1:8008/saude`: `"olivia_grupo"`.
+
+**O contato de logística** (#2520) tem duas chaves, na tela **Chaves**, grupo OlivIA, as duas nascendo
+desligadas: **"Atende o contato de logística"** (`olivia.atende_logistica`) e **"Passa o contato da outra
+ponta"** (`olivia.logistica_passa_contato`). A primeira **só serve com o #2521 no ar no ERP** (a finalidade
+Logística no cadastro, a agenda trazendo as finalidades, e a porta dos fretes em andamento), e a tela **recusa
+ligá-la** se a porta não responder. A segunda exige a primeira. Desligar volta na hora, sem restart: o contato
+de logística volta a ser tratado como antes, e as fichas já entregues ficam. Desligar a segunda faz o telefone
+da outra ponta sair da cópia na volta seguinte (um minuto).

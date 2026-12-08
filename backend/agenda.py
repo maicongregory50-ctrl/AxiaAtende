@@ -1,7 +1,7 @@
 """A agenda do cadastro: quem ja e nosso, pelo numero. #969, etapa 1.
 
 DOIS LADOS:
-- `atualizar` (processo das TELAS, uma vez ao subir e todo dia as 06:00): le o ERP e troca a agenda
+- `atualizar` (processo das TELAS, ao subir e de hora em hora desde o #2520): le o ERP e troca a agenda
   inteira numa transacao. ERP fora do ar, ou agenda vazia: a de ontem continua, e o erro fica em
   `agenda_leitura` para a tela mostrar.
 - `reconhecer` (RECEPCIONISTA, na chegada): procura o numero (com o 9, `com_nove`) e devolve o
@@ -15,7 +15,8 @@ from .banco import conexao
 from .envio import com_nove
 
 FUSO = ZoneInfo("America/Sao_Paulo")
-HORA_DA_LEITURA = 6
+#: #2520 (D2): de hora em hora (era as 06:00): o contato que o ERP marca como Logistica e reconhecido em ate uma hora
+INTERVALO_DA_LEITURA = timedelta(hours=1)
 
 
 def atualizar(cfg, buscar=erp.agenda, agora: datetime | None = None) -> dict:
@@ -39,11 +40,12 @@ def atualizar(cfg, buscar=erp.agenda, agora: datetime | None = None) -> dict:
                 cur.executemany(
                     """INSERT INTO atendimento.agenda (numero, codigo, nome, papeis, contato_setor, contato_nome,
                                                        responsavel_nome, responsavel_whatsapp, responsavel_canal,
-                                                       grupo, grupo_nome, grupo_unidades, ativo, faixa)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                                       grupo, grupo_nome, grupo_unidades, ativo, faixa, finalidades)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                        ON CONFLICT (numero, codigo) DO NOTHING""",
                     [(com_nove(l["numero"]), int(l["codigo"]), l.get("nome") or "", list(l.get("papeis") or []),
-                      l.get("contato_setor") or "", l.get("contato_nome") or "", *_responsavel(l), *_grupo(l), _faixa(l))
+                      l.get("contato_setor") or "", l.get("contato_nome") or "", *_responsavel(l), *_grupo(l), _faixa(l),
+                      _finalidades(l))
                      for l in linhas])
             con.execute("INSERT INTO atendimento.agenda_leitura (lida_em, linhas, erro) VALUES (%s, %s, '')",
                         (agora, len(linhas)))
@@ -80,12 +82,19 @@ def _faixa(l: dict) -> str:
     return FAIXAS.get(" ".join(str(l.get("faixa") or "").split()).upper(), "")
 
 
+def _finalidades(l: dict) -> list[str]:
+    """#2520 (D2): as finalidades do contato, quando o ERP mandar (#2521). Sem o campo, vazia: ninguem e reconhecido
+    como contato de logistica, e o atendimento se comporta como hoje."""
+    v = l.get("finalidades") or []
+    if isinstance(v, str):
+        v = [v]
+    return sorted({str(x).strip().lower() for x in v if str(x).strip()})
+
+
 def proxima_leitura(agora: datetime) -> datetime:
-    local = agora.astimezone(FUSO)
-    alvo = local.replace(hour=HORA_DA_LEITURA, minute=0, second=0, microsecond=0)
-    if alvo <= local:
-        alvo += timedelta(days=1)
-    return alvo.astimezone(timezone.utc)
+    """#2520 (D2): a proxima hora cheia."""
+    alvo = agora.replace(minute=0, second=0, microsecond=0) + INTERVALO_DA_LEITURA
+    return alvo
 
 
 def ultima_leitura(con) -> dict | None:
@@ -111,4 +120,5 @@ def reconhecer(con, wa_id: str | None) -> dict | None:
                 "erp_contato_setor": None, "erp_contato_nome": None}
     a = achados[0]
     return {"erp_cadastros": 1, "erp_codigo": a["codigo"], "erp_nome": a["nome"], "erp_papeis": a["papeis"],
-            "erp_contato_setor": a["contato_setor"], "erp_contato_nome": a["contato_nome"]}
+            "erp_contato_setor": a["contato_setor"], "erp_contato_nome": a["contato_nome"],
+            "erp_finalidades": list(a["finalidades"] or [])}

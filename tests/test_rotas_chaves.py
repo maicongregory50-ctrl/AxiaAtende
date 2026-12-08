@@ -66,7 +66,7 @@ def test_a_tela_mostra_os_grupos_o_servidor_e_esconde_o_estado_interno(cfg, tela
     assert "ligar no servidor" not in todas["material.personalizado"]["liga_so_no_servidor"]
     assert todas["material.personalizado"]["liga_so_no_servidor"]
     # 34 desde o #1288 (envio.responsavel_segue_erp)
-    assert d["contagem"]["ligadas"] + d["contagem"]["desligadas"] == 34 and d["contagem"]["servidor"] == 3
+    assert d["contagem"]["ligadas"] + d["contagem"]["desligadas"] == 36 and d["contagem"]["servidor"] == 3
     assert {s["chave"]: s["estado"] for s in d["servidor"]["chaves"]} == {
         "OLIVIA_FALA": "ligada", "AXIAATENDE_PORTEIRO": "desligada", "TERMO_REPROVACAO_ATIVO": "ligada"}
     numeros = {n["chave"] for n in d["numeros"]}

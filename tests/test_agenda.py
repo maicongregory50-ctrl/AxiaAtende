@@ -79,9 +79,10 @@ def test_erp_fora_ou_agenda_vazia_mantem_a_de_ontem_e_anota_o_erro(ligado):
     assert u["linhas"] == 4 and u["erro"] == "o ERP devolveu a agenda vazia"
 
 
-def test_a_proxima_leitura_e_as_seis_da_manha():
-    noite = datetime(2026, 10, 9, 23, 0, tzinfo=timezone.utc)        # 20:00 em Sao Paulo
-    assert agenda.proxima_leitura(noite) == datetime(2026, 10, 10, 9, 0, tzinfo=timezone.utc)
+def test_a_proxima_leitura_e_a_proxima_hora_cheia():
+    """#2520 (D2): de hora em hora (ate 08/12/2026 era as 06:00)."""
+    assert agenda.proxima_leitura(datetime(2026, 12, 8, 13, 20, tzinfo=timezone.utc)) ==         datetime(2026, 12, 8, 14, 0, tzinfo=timezone.utc)
+    assert agenda.proxima_leitura(datetime(2026, 12, 8, 14, 0, tzinfo=timezone.utc)) ==         datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)
 
 
 def test_quem_chama_e_reconhecido_mesmo_sem_o_9_e_quem_e_da_casa_tem_menu_proprio(ligado):
@@ -136,7 +137,8 @@ def test_a_recepcao_mostra_quem_e_conta_e_filtra(ligado):
         assert d["cartoes"]["chegaram"] == 2 and d["cartoes"]["do_cadastro"] == 1
         agro = next(l for l in d["linhas"] if l["cadastro"])
         assert agro["cadastro"] == {"codigo": 5475, "nome": "Agro Real Insumos", "papeis": ["cliente"],
-                                    "contato_setor": "comercial", "contato_nome": "João"}
+                                    "contato_setor": "comercial", "contato_nome": "João",
+                                    "finalidades": []}   # #2520: as finalidades do contato (vazias sem o #2521)
         assert d["leitura"]["linhas"] == 4
         assert [l["cadastros"] for l in c.get("/api/recepcao", params={"quem": "fora"}).json()["linhas"]] == [0]
         assert len(c.get("/api/recepcao", params={"quem": "cadastro"}).json()["linhas"]) == 1

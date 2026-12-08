@@ -84,6 +84,13 @@ def laco(cfg, parar) -> None:
                 print("fretes: %s" % r["erro"], flush=True)
         except Exception as falha:  # noqa: BLE001
             print("fretes: %s" % type(falha).__name__, flush=True)
+        try:   # #2520 (D7): os fretes em andamento, na mesma volta e em tentativa propria
+            from . import fretes_andamento
+            r = fretes_andamento.volta(cfg)
+            if "erro" in r:
+                print("fretes em andamento: %s" % r["erro"], flush=True)
+        except Exception as falha:  # noqa: BLE001
+            print("fretes em andamento: %s" % type(falha).__name__, flush=True)
         if parar.wait(INTERVALO_SEGUNDOS):
             return
 

@@ -10,7 +10,7 @@ DOIS CAMINHOS, UM MIOLO:
 - **A mao** (#1285): `scripts\\reatribuir_responsavel.py`, com o CSV dos responsaveis de hoje que nasce no
   marketing. Mostra, grava com o "antes" e desfaz. Continua valendo, e e o caminho de uma troca grande.
 - **Sozinho** (#1288, dono em 08/12/2026: "fica pronto antes de vermos novo erro"): `seguir`, chamado pelas TELAS
-  logo depois de a agenda do cadastro ser lida (ao subir e as 06:00). Desde o #2133 a agenda ja traz quem cuida
+  logo depois de a agenda do cadastro ser lida (ao subir e de hora em hora, #2520). Desde o #2133 a agenda ja traz quem cuida
   de cada cadastro: nao ha rota nova no ERP nem regra do dono fora do marketing.
 
 AS TRAVAS DO CAMINHO SOZINHO, e por que cada uma existe:
