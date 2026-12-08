@@ -64,6 +64,20 @@ def _carga_em_numeros(f: dict) -> str:
     return "; ".join(partes)
 
 
+def _entregas(f: dict) -> str:
+    """#2520 (dono, 08/12/2026): o rastreamento por entrega, como a porta o manda -- um ponto por cliente, com a
+    cidade e se ja foi entregue (a assinatura). JSON, na ordem da rota."""
+    import json
+    pontos = []
+    for p in f.get("entregas") or []:
+        if not isinstance(p, dict):
+            continue
+        pontos.append({"ordem": p.get("ordem"), "cliente": str(p.get("cliente") or "")[:120],
+                       "cidade": str(p.get("cidade") or "")[:80], "entregue": bool(p.get("entregue")),
+                       "entregue_em": str(p.get("entregue_em") or "") or None})
+    return json.dumps(pontos, ensure_ascii=False)
+
+
 def _linha(f: dict, com_contato: bool) -> tuple | None:
     """A linha da copia, ou None para o item fora do contrato (o ERP mandou algo que nao se entende: fica de fora).
     O contrato e o da porta do #2521 como ela saiu (backend/schemas/logistica.py, FreteEmAndamento, no ERP): sem id do
@@ -90,7 +104,8 @@ def _linha(f: dict, com_contato: bool) -> tuple | None:
     return (frete_id, transp, carga, direcao, situacao, rota[:200], f.get("data_frete") or None,
             _carga_em_numeros(f)[:300], None, juntas("nome", 120), juntas("cidade", 80), juntas("endereco", 200),
             cte[0], cte[1], cte[2], nota[0], nota[1], nota[2],
-            (str(k.get("contato_nome") or "")[:80] if k else None), (celular or None) if k else None)
+            (str(k.get("contato_nome") or "")[:80] if k else None), (celular or None) if k else None,
+            _entregas(f))
 
 
 def _trocar(con, fretes: list[dict], com_contato: bool) -> int:
@@ -102,8 +117,9 @@ def _trocar(con, fretes: list[dict], com_contato: bool) -> int:
                 """INSERT INTO atendimento.fretes_andamento
                        (frete_id, transportadora_codigo, carga, direcao, situacao, rota, data, carga_numeros,
                         outra_codigo, outra_nome, outra_cidade, outra_endereco, cte_chegou, cte_numero, cte_recebido_em,
-                        nota_chegou, nota_numero, nota_recebido_em, contato_nome, contato_celular)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        nota_chegou, nota_numero, nota_recebido_em, contato_nome, contato_celular, entregas)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                           %s::jsonb)
                    ON CONFLICT (frete_id) DO NOTHING""", linhas)
         con.execute("""INSERT INTO atendimento.ajustes (chave, valor) VALUES (%s, to_jsonb(now()::text))
                        ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor, atualizado_em = now()""", (AJUSTE_COPIA,))

@@ -264,6 +264,10 @@ autenticado são os próximos degraus, em chamados próprios.
       - **frete contratado, ainda não em rota:** o mesmo, **mais a outra ponta**: quem é e onde é a coleta ou
         a entrega, e a data;
       - **frete em rota:** o mesmo, e ela recebe o que ele traz (chegada, atraso, nota em mãos, problema).
+      - **na entrega, o rastreamento por entrega** (dono, 08/12/2026): quais clientes da carga já receberam
+        (o cliente assinou o recebimento da nota) e quais estão sem confirmação, o mesmo "1 de 2 entregues" da
+        tela de Fretes. "Sem confirmação" não é "não entregou": se ele diz que entregou, ela registra o aviso.
+        O financeiro da carga fica fora: ela não fala de pagamento do frete.
    5. **O documento é online:** ela confere, não recebe. Para cada frete, sabe se o **CT-e** daquele frete e,
       na coleta, a **nota do produtor** daquela carga já chegaram ao ERP pela Sefaz. Responde "já vi aqui"
       (com o número) ou "ainda não apareceu; aparece assim que a Sefaz liberar". O arquivo que ele mandar na
@@ -343,6 +347,7 @@ autenticado são os próximos degraus, em chamados próprios.
 | **Transportadora tratada como desconhecida** | o contato não está marcado como Logística no ERP, a marca foi feita há menos de uma hora, o número é contato de Logística de duas transportadoras, ou a chave está desligada |
 | **Ela não deu o endereço** | o frete não está contratado com aquela transportadora no ERP |
 | **"Já vi o CT-e aqui"** ou **"já vi a nota aqui"** | o documento chegou ao ERP pela Sefaz |
+| **"1 de 2 entregues"** na fala dela | o rastreamento por entrega do ERP: o primeiro cliente assinou o recebimento, o segundo ainda não |
 | **"Ainda não apareceu"** | o ERP ainda não recebeu o documento; ela confere de novo quando perguntarem |
 | No resumo do vigia, **"logística: N conversas, N fichas entregues, N sem envio"** | as conversas do contato de logística no dia. **Sem envio**: a ficha ficou gravada e quem cuida de fretes não recebeu (destino de Fretes vazio, ou a Meta recusou); ela não disse ao contato que avisou |
 | **Frase recusada: aviso sem ficha** numa conversa de logística | ela ia dizer que avisou antes de a ficha sair; o sistema gravou e mandou a ficha com o que a pessoa escreveu, e trocou a frase pelo que aconteceu |

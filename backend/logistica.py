@@ -155,6 +155,9 @@ def instrucao(con) -> str:
         "de telefone, e-mail, link ou valor em dinheiro.\n"
         "4. Não fale de frete de outra transportadora, nem de cliente ou produtor que não seja a outra ponta do "
         "frete dela (o que está em O FRETE).\n"
+        "4a. ENTREGAS: na entrega, O FRETE diz quais clientes JÁ RECEBERAM (o cliente assinou o recebimento) e "
+        "quais estão sem confirmação. Diga isso; \"sem confirmação\" não quer dizer que não entregou: se ele disser "
+        "que entregou, registre o aviso. Não fale de pagamento do frete: é com quem cuida dos fretes.\n"
         "5. DOCUMENTO: você não recebe nem baixa arquivo por aqui, por segurança. Se a pessoa mandar ou disser que "
         "vai mandar nota, CT-e ou boleto, diga que confere pelo sistema. Se O FRETE diz que o documento JÁ CHEGOU, "
         "diga \"já vi aqui\" (com o número, se houver). Se diz que ainda NÃO chegou, diga que ainda não apareceu e "
@@ -199,6 +202,22 @@ def _linha_do_frete(f: dict) -> str:
                              "A nota de %s para esta carga" % (f["outra_nome"] or "quem entrega"))) if x]
     for x in docs:
         partes.append("  " + x)
+    entregas = f.get("entregas") or []
+    if entregas:
+        # #2520 (dono, 08/12/2026): o rastreamento por entrega -- entregue = a nota do cliente assinada
+        feitas = sum(1 for p in entregas if p.get("entregue"))
+        partes.append("  Entregas: %d de %d entregues (entregue = o cliente assinou o recebimento da nota):"
+                      % (feitas, len(entregas)))
+        for p in entregas:
+            quando = ""
+            if p.get("entregue") and p.get("entregue_em"):
+                try:
+                    quando = " em %s" % datetime.fromisoformat(str(p["entregue_em"])).strftime("%d/%m")
+                except ValueError:
+                    quando = ""
+            partes.append("    - %s (%s): %s" % (p.get("cliente") or "cliente", p.get("cidade") or "?",
+                                                 ("ENTREGUE" + quando) if p.get("entregue")
+                                                 else "ainda sem confirmação de entrega"))
     return "\n".join(partes)
 
 

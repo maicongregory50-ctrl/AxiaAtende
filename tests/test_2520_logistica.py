@@ -38,7 +38,14 @@ FRETE = {"transportadora": CJS, "carga": "carga 189", "direcao": "coleta", "situ
          "outra_ponta": [{"nome": "Vilmar Biasuz", "cidade": "Palmas/PR", "endereco": "Linha São Pedro, km 4",
                           "contato_nome": "Vilmar", "contato_celular": CELULAR_DA_OUTRA_PONTA}],
          "cte": {"numero": "4512", "recebido_em": "2026-12-08T10:00:00-03:00"},
-         "nota": None}
+         "nota": None, "entregas": []}
+ENTREGA = {**FRETE, "carga": "carga 300", "direcao": "entrega",
+           "outra_ponta": [{"nome": "Agro A", "cidade": "Ipiranga/PR", "endereco": "Rua 1"},
+                           {"nome": "Agro B", "cidade": "Angatuba/SP", "endereco": "Rua 2"}],
+           "entregas": [{"ordem": 1, "cliente": "Agro A", "cidade": "Ipiranga/PR", "entregue": True,
+                         "entregue_em": "2026-12-08T14:30:00-03:00"},
+                        {"ordem": 2, "cliente": "Agro B", "cidade": "Angatuba/SP", "entregue": False,
+                         "entregue_em": None}]}
 DE_OUTRA = {**FRETE, "transportadora": OUTRA, "carga": "carga 200",
             "outra_ponta": [{"nome": "Cliente Secreto", "cidade": "Itapeva/SP", "endereco": "Rua X"}]}
 
@@ -324,3 +331,25 @@ def test_a_data_do_frete_e_lida(ligada):
     with conexao(ligada) as con:
         assert fretes_andamento.do_frete(con, CJS, "carga 189")["data"] == date(2026, 12, 9)
         assert fretes_andamento.do_frete(con, CJS, "carga 200") is None
+
+
+# ── o rastreamento por entrega (dono, 08/12/2026) ───────────────────────────────────────────────
+
+def test_o_rastreamento_por_entrega_vai_ao_modelo(base):
+    _ajuste(base, logistica.AJUSTE, "true")
+    _copia(base, [ENTREGA])
+    s, ia = SaidaFalsa(), IAFalsa()
+    ia.conversa = [{"texto": "A primeira já consta entregue."}]
+    escreve(base, s, ia, "ja entreguei em ipiranga, to indo pra angatuba")
+    x = ia.chamadas[0]["extra"]
+    assert "Entregas: 1 de 2 entregues" in x
+    assert "Agro A (Ipiranga/PR): ENTREGUE em 08/12" in x
+    assert "Agro B (Angatuba/SP): ainda sem confirmação de entrega" in x
+    assert "ENTREGAS:" in ia.chamadas[0]["sistema"]
+
+
+def test_a_coleta_nao_tem_linha_de_entregas(ligada):
+    s, ia = SaidaFalsa(), IAFalsa()
+    ia.conversa = [{"texto": "Oi"}]
+    escreve(ligada, s, ia, "oi")
+    assert "Entregas:" not in ia.chamadas[0]["extra"]
