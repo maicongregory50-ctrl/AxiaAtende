@@ -145,13 +145,23 @@ e a nota de transferência por agente são o quinto degrau do projeto, com desen
   liberar". **Arquivo de nota ou de CT-e mandado na conversa não é baixado:** ela diz que por segurança não
   recebe documento por ali e que confere pelo sistema. O boleto em PDF de fornecedor continua pelo caminho
   dele (#1952), que não muda.
+- **D5b. O contato da outra ponta: pronto, e desligado.** Dono, 08/12/2026: *"em algum momento ela vai
+  precisar passar contato sim, da outra ponta; vamos deixar pronto, só desligado."* Uma segunda chave,
+  `olivia.logistica_passa_contato`, que nasce desligada e só vale com a do modo logística ligada. Ligada,
+  e **só para frete contratado ou em rota com aquela transportadora**, ela ganha uma ferramenta que entrega
+  o **cartão de contato** de quem trata da carga na outra ponta: o contato de Logística do produtor (coleta)
+  ou o de Assinatura e entrega do cliente (entrega). O cartão sai pelo código, depois da frase dela; **o
+  número nunca vai ao modelo nem aparece no texto**. Sem contato cadastrado na outra ponta, a ferramenta diz
+  isso e ela leva o pedido a quem cuida de fretes. Com a chave desligada, a ferramenta não existe, o
+  telefone **não é copiado** do ERP (D7) e vale a regra de cima: ela não passa contato de terceiro.
 - **D6. O limite mora no código.** O recepcionista só entrega ao modelo os fretes da transportadora do
   cadastro em que aquele número é contato de logística. O que não é entregue não pode ser dito.
 - **D7. A cópia dos fretes em andamento.** As telas, no laço de um minuto, buscam no ERP os fretes
   contratados e em rota (#2521) e trocam a cópia: a transportadora, a carga curta ("carga 189"), a direção,
   a situação, a rota, a data, a carga em números, a outra ponta (nome, cidade e endereço) e o estado dos
   documentos (a nota da outra ponta e o CT-e: chegou, com o número e a hora, ou não chegou). **Sem valor, e
-  sem o documento em si:** só o fato de ele ter chegado.
+  sem o documento em si:** só o fato de ele ter chegado. O nome e o telefone do contato da outra ponta só
+  são pedidos ao ERP, e copiados, com a chave da D5b ligada.
   O ERP fora mantém a cópia anterior, com a hora; cópia velha, ela diz que não consegue conferir agora.
 - **D8. A ficha de logística.** O que o contato trouxe vai a quem cuida de fretes (o destino de Fretes da
   tela Destinos) como ficha: quem é, de qual transportadora, de qual carga, e o que disse, com as palavras
@@ -165,8 +175,9 @@ e a nota de transferência por agente são o quinto degrau do projeto, com desen
 - **D11. O sistema falar primeiro fica preparado, e não nesta etapa.** O reconhecimento é pelo número, não
   por link nem por toque: a resposta a qualquer mensagem que a empresa mande ao contato (o banner, o pedido
   de CT-e, uma mensagem de evento futura) cai no modo logística sem peça nova.
-- **D12. A chave.** `olivia.atende_logistica`, nasce desligada (ausente = desligada), liga e desliga pela
-  tela Chaves, com ficha em `backend/chaves.py`. Desligada, o contato de logística é tratado como hoje.
+- **D12. As chaves.** `olivia.atende_logistica`, nasce desligada (ausente = desligada), liga e desliga pela
+  tela Chaves, com ficha em `backend/chaves.py`. Desligada, o contato de logística é tratado como hoje. E
+  `olivia.logistica_passa_contato` (D5b), também desligada, com a primeira como pré-requisito.
 - **D13. Recepção e vigia.** Na tela de Recepção, o tipo de pessoa ganha "transportadora" e "logística", e o
   assunto, "logística". O resumo das 23:40 conta as conversas de logística, as fichas entregues e as que
   não saíram.
@@ -242,7 +253,9 @@ com quem é da casa. Passa a faltar o quarto: o contato de logística.
    - **Ela não deu o endereço:** o frete não está contratado com aquela transportadora no ERP.
    - **"Já vi o CT-e aqui"** ou **"já vi a nota aqui":** o documento chegou ao ERP pela Sefaz.
    - **"Ainda não apareceu":** o ERP ainda não recebeu o documento; ela confere de novo quando perguntarem.
-5. **O que NÃO faz.** Não fala valor de frete. Não passa telefone de produtor nem de cliente. Não manda
+5. **O que NÃO faz.** Não fala valor de frete. Não passa telefone de produtor nem de cliente (com a chave
+   "passa o contato da outra ponta" ligada, entrega o cartão de quem trata da carga do frete dele, e só
+   esse). Não manda
    documento, e não baixa nota nem CT-e mandados na conversa: confere pelo sistema. Não fala de frete de outra transportadora. Não avisa o produtor nem o cliente do que a
    transportadora disse: leva a quem cuida de fretes. Não lança nada no ERP. Não reconhece o motorista
    autônomo sem cadastro: esse continua sendo atendido como quem é de fora.
