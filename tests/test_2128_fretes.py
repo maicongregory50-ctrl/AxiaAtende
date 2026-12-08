@@ -119,7 +119,7 @@ def test_o_texto_tem_rota_data_produto_e_peso_e_nao_tem_valor_nem_numero(cfg):
     assert "de Cunha Porã/SC para Itapeva/SP, passando por Buri/SP" in t
     assert "carregamento em 05/12" in t
     assert "sementes de centeio IPR 89" in t and "25/25" not in t
-    assert "cerca de 26 toneladas" in t and "cerca de 812 km em linha reta" in t
+    assert "cerca de 26 toneladas" in t and "cerca de 812 km de estrada" in t
     assert "Carga 200: de Cunha Porã/SC para Erechim/RS." in t
     # o valor ANTT e o numero do frete NUNCA vao ao modelo
     assert "4321" not in t and "4.321" not in t and "R$" not in t and "FRT" not in t and "2026-0189" not in t

@@ -159,7 +159,8 @@ def _linha(i: int, f: dict) -> str:
     if f.get("caminhao"):
         partes.append("caminhão sugerido: %s" % f["caminhao"])
     if f["distancia_km"]:
-        partes.append("cerca de %d km em linha reta" % round(float(f["distancia_km"])))
+        # #2491: o ERP manda a distância de ESTRADA (a linha reta saiu, dono 08/12)
+        partes.append("cerca de %d km de estrada" % round(float(f["distancia_km"])))
     return "- %s: %s." % (referencia(f["numero"]).capitalize() if f.get("numero") else "Carga %d" % i,
                            "; ".join(partes))
 
