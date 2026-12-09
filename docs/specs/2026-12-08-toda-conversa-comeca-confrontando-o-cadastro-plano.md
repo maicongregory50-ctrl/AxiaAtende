@@ -3,6 +3,7 @@
 **Chamado:** #2543
 **Spec de origem:** `C:\AxiaAtende\docs\specs\2026-12-08-toda-conversa-comeca-confrontando-o-cadastro.md`
 **Status:** APROVADO (dono, 08/12/2026: "o plano aprovado pode seguir com a execução")
+**Executável pelo agente:** não -- o dono pediu que esta mesma sessão execute, na hora (08/12/2026)
 
 ## Contexto
 
