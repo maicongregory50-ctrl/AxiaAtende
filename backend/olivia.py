@@ -75,6 +75,7 @@ from . import clientes_do_dia, internos, motor, vaga
 from . import casa as casa_mod
 from . import interesse as interesse_mod
 from . import lead as lead_mod
+from . import quem_e as quem_e_mod
 from .saida import Opcao
 
 RAIZ_PROJETO = Path(__file__).resolve().parent.parent
@@ -988,7 +989,9 @@ FERRAMENTAS_MUDAS = ("ver_vagas", "ver_fretes", "anotar_proposta_frete", "regist
                      # #2052: o modo casa (casa.MUDAS) -- a fala "levei" so sai depois de levado
                      "levar_ao_assunto", "frase_da_proxima_foto",
                      # #2147: o pedido do relatorio; a fala "chega em instantes" depende de ele ter sido gravado
-                     "enviar_relatorio_de_produtos")
+                     "enviar_relatorio_de_produtos",
+                     # #2543 (D5): a troca de contato anotada; a fala que trata pelo nome novo vem depois
+                     "anotar_quem_fala")
 
 
 def ferramentas(con, conversa=None) -> list[dict]:
@@ -1513,19 +1516,25 @@ class Olivia:
     def atende_carteira(self, con, saida, ia, e, agora: datetime, envio=None) -> bool:
         return carteira(con, saida, ia, e, agora, envio)
 
+    def atende_reconhecido(self, con, saida, ia, e, agora: datetime, envio=None) -> bool:
+        """#2543: quem esta no cadastro e parte de outra finalidade que nao a de comprador (D3). False: o de hoje."""
+        return reconhecido(con, saida, ia, e, agora, envio)
+
     def atende_logistica(self, con, saida, ia, e, agora: datetime) -> bool:
         """#2520: o contato de logistica (D1, D3), com a chave ligada. False: o caminho de hoje."""
         from . import logistica
         return logistica.atende(con, self, e) and logistica.atender(con, saida, ia, e, agora)
 
 
-def atender(con, saida, ia, e, agora: datetime, envio=None, de_vaga: bool = False, carteira=None) -> bool:
+def atender(con, saida, ia, e, agora: datetime, envio=None, de_vaga: bool = False, carteira=None,
+            reconhecido=None) -> bool:
     """True quando a OlivIA respondeu. False: o chamador segue o caminho de hoje. `de_vaga` (#1525): a
     mensagem e da conversa de vaga e a chave `olivia.conduz_vaga` esta ligada; False devolve ao fluxo fixo.
-    `carteira` (#1754): a linha do envio do boletim de quem ela atende no modo carteira (ver `carteira`)."""
+    `carteira` (#1754): a linha do envio do boletim de quem ela atende no modo carteira (ver `carteira`).
+    `reconhecido` (#2543): (ficha, ponto de partida) de quem esta no cadastro e nao e comprador (ver `reconhecido`)."""
     if ia is None or not hasattr(ia, "conversar"):
         return False
-    if carteira is None and not e_de_fora(con, e, agora, envio):
+    if carteira is None and reconhecido is None and not e_de_fora(con, e, agora, envio):
         return False
     if e.texto and not e.toque and motor.automatica_a_mensagem_nossa(con, e.pessoa, e.texto, agora):
         # 08/12/2026: a ausencia automatica com a conversa ainda aberta; ela nao responde a maquina
@@ -1563,6 +1572,10 @@ def atender(con, saida, ia, e, agora: datetime, envio=None, de_vaga: bool = Fals
         return True
     estado = {"falou": False, "acabou": False, "conversa": None, "e": e, "de_vaga": de_vaga, "carteira": carteira,
               "agora": agora}
+    if reconhecido is not None:
+        estado["reconhecido"] = reconhecido   # #2543
+    if reconhecido is not None or (carteira is not None and quem_e_mod.ligado(con)):
+        estado["cala_faixa"] = True           # #2543 (D4, D8): a fala que diz a faixa nao sai
     try:
         with con.transaction():   # ponto de retorno: se nada sair, a conversa que ela abriu e desfeita
             if not _atender(con, saida, ia, e, agora, estado):
@@ -1637,11 +1650,23 @@ def _atender(con, saida, ia, e, agora: datetime, estado: dict) -> bool:
     elif carteira_d is not None:
         # #1754 (D4): a instrucao propria (em cache, sem dado de cliente) e o que ela sabe dele, no extra
         sistema = instrucao_da_carteira(con)
-        extra = "\n\n".join(x for x in (marca, fatos_da_carteira(con, conversa, carteira_d)) if x)
+        # #2543 (D5, D6, D7, D8): com a chave, a ficha do cadastro acrescenta a faixa, a campanha e o nome dito
+        mais = (quem_e_mod.fatos_a_mais(quem_e_mod.ficha(con, conversa["wa_id"] or p.wa_id, agora),
+                                        conversa["nome_dito"]) if quem_e_mod.ligado(con) else "")
+        extra = "\n\n".join(x for x in (marca, fatos_da_carteira(con, conversa, carteira_d) + mais) if x)
     elif estado.get("casa") is not None:
         # #2052 (D13): a instrucao do modo casa (em cache, sem dado) e o que ela sabe de quem e da casa, no extra
         sistema = casa_mod.instrucao(con)
         extra = "\n\n".join(x for x in (marca, casa_mod.fatos(con, estado)) if x)
+    elif estado.get("reconhecido") is not None:
+        # #2543 (D3, D4, D7, D8): a instrucao de quem e de fora, a MESMA (em cache), e a ficha do cadastro no extra
+        f, ponto = estado["reconhecido"]
+        if not conversa["finalidade_reconhecida"]:
+            conversa = con.execute("UPDATE atendimento.conversas SET finalidade_reconhecida = %s WHERE id = %s "
+                                   "RETURNING *", (ponto, conversa["id"])).fetchone()
+            estado["conversa"] = conversa
+        sistema = instrucao(con)
+        extra = "\n\n".join(x for x in (marca, quem_e_mod.nota(f, ponto, conversa["nome_dito"])) if x)
     else:
         sistema = instrucao(con)
         # #1589: o nome do perfil vai como nota a parte (nao muda a marca de "travou", que decide o registro da fala)
@@ -1653,6 +1678,8 @@ def _atender(con, saida, ia, e, agora: datetime, estado: dict) -> bool:
                  else ferramentas_da_carteira(con, estado) if carteira_d is not None   # #1754
                  else casa_mod.ferramentas(con, estado) if estado.get("casa") is not None   # #2052
                  else ferramentas(con, estado["conversa"]))   # #1525: o estado muda dentro da mesma mensagem
+        if estado.get("reconhecido") is not None or (estado.get("cala_faixa") and carteira_d is not None):
+            lista = lista + [ANOTAR_QUEM_FALA]   # #2543 (D5)
         estado["oferecidas"] = {f["name"] for f in lista}
         r = ia.conversar(sistema, extra, turnos, lista)
         if r is None:
@@ -1750,6 +1777,8 @@ def _registrar(con, conversa_id, para, tipo, resumo, wamid):
 def _falar(con, saida, estado, texto: str, travada: bool = False) -> None:
     p, c = estado["e"].pessoa, estado["conversa"]
     ok, motivo = frase_permitida(texto)
+    if ok and estado.get("cala_faixa") and quem_e_mod.diz_faixa(texto):
+        ok, motivo = False, "faixa"   # #2543 (D4, D8): a faixa chega a ela e nunca a pessoa
     if estado.get("casa") is not None:   # #2052 (D14)
         casa_mod.falar(con, saida, estado, texto, ok, motivo, travada)
         return
@@ -1908,6 +1937,8 @@ def _executar(con, saida, ia, estado, nome: str, entrada: dict, agora: datetime)
     print("olivia: conversa %d, %s %s" % (c["id"], FERRAMENTA, nome), flush=True)
     if "oferecidas" in estado and nome not in estado["oferecidas"]:
         return "Essa ferramenta não está disponível agora."   # #1525: o que nao foi oferecido nao se chama
+    if nome == "anotar_quem_fala":   # #2543 (D5)
+        return _anotar_quem_fala(con, estado, entrada)
     if estado.get("carteira") is not None and nome != "encerrar":
         return _executar_da_carteira(con, saida, estado, nome, entrada, agora)
     if estado.get("casa") is not None and nome != "encerrar":   # #2052 (D9)
@@ -2454,6 +2485,9 @@ def carteira(con, saida, ia, e, agora: datetime, envio=None) -> bool:
     if d is None and interesse_mod.sempre(con):
         # #2129 (D1, D3): sem boletim nos 7 dias, o cliente do cadastro (cliente, sem equipe nem representante)
         d = interesse_mod.do_cadastro(con, wa, agora)
+        if (d is not None and quem_e_mod.ligado(con)
+                and quem_e_mod.partida(quem_e_mod.ficha(con, wa, agora)) != quem_e_mod.RELACIONAMENTO):
+            return False   # #2543 (D3): o financeiro do cliente nao recebe a conversa de quem compra
     if d is None:
         return False
     aberta = motor._conversa_aberta(con, e.pessoa)
@@ -2462,6 +2496,54 @@ def carteira(con, saida, ia, e, agora: datetime, envio=None) -> bool:
     if aberta is None and motor.depois_do_atendimento(con, saida, e.pessoa, e.texto, agora):
         return True    # o "obrigado" e a resposta automatica: as regras de sempre
     return atender(con, saida, ia, e, agora, envio, carteira=d)
+
+
+# ── #2543: quem esta no cadastro e nao e comprador (o modo reconhecido) ─────
+
+ANOTAR_QUEM_FALA = {
+    "name": "anotar_quem_fala",
+    "description": "Use SÓ quando a pessoa disser que é outra pessoa, não o contato que o cadastro mostra (\"não sou "
+                   "mais o fulano, assumi o lugar dele\"). Anota o nome que ELA disse; a conversa passa a tratá-la por "
+                   "ele e quem receber a ficha confere o cadastro. Não muda o cadastro.",
+    "input_schema": {"type": "object", "properties": {"nome": {"type": "string"}}, "required": ["nome"],
+                     "additionalProperties": False},
+    "strict": True}
+
+
+def _anotar_quem_fala(con, estado, entrada: dict) -> str:
+    """D5: grava o nome dito na conversa. Nada vai ao cadastro (nem a copia, nem o ERP)."""
+    nome = lead_mod.limpo(entrada.get("nome"), 80)
+    c = estado["conversa"]
+    if not nome:
+        return "Nada foi anotado: ponha em `nome` o nome que a pessoa disse ter."
+    estado["conversa"] = con.execute("UPDATE atendimento.conversas SET nome_dito = %s WHERE id = %s RETURNING *",
+                                     (nome, c["id"])).fetchone()
+    return ("Anotado: a pessoa se chama %s. Trate-a por esse nome daqui em diante. Não diga que mudou o cadastro; "
+            "quem receber a ficha confere." % nome)
+
+
+def reconhecido(con, saida, ia, e, agora: datetime, envio=None) -> bool:
+    """#2543 (D2, D3): com `olivia.confronta_cadastro` ligada, quem esta no cadastro e parte do financeiro, da
+    saudacao ou do fornecedor vai a ela com a ficha -- ANTES da carteira e do portao do cliente (o financeiro do
+    cliente nao cai no menu do representante). Quem recebeu campanha nos 7 dias segue na carteira, como hoje (plano,
+    leitura 2). False: o chamador segue o caminho de hoje."""
+    if ia is None or not hasattr(ia, "conversar") or not quem_e_mod.ligado(con):
+        return False
+    if e.toque or e.tipo == "reaction" or not (e.texto or e.documento is not None or e.midia is not None):
+        return False
+    wa = e.pessoa.wa_id
+    if not wa or internos.e_interno(con, wa) or clientes_do_dia.consultor(con, wa):
+        return False
+    f = quem_e_mod.ficha(con, wa, agora)
+    ponto = quem_e_mod.partida(f)
+    if ponto not in quem_e_mod.DO_RECONHECIDO or f["campanha"] is not None:
+        return False
+    aberta = motor._conversa_aberta(con, e.pessoa)
+    if aberta is not None and interesse_mod.e_da_carteira(con, aberta):
+        return False   # a conversa da carteira que ja estava aberta segue nela
+    if aberta is None and e.texto and motor.depois_do_atendimento(con, saida, e.pessoa, e.texto, agora):
+        return True    # o "obrigado" e a resposta automatica: as regras de sempre
+    return atender(con, saida, ia, e, agora, envio, reconhecido=(f, ponto))
 
 
 def instrucao_da_carteira(con) -> str:

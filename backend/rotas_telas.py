@@ -178,7 +178,8 @@ def _colunas_2284(con, l, x, cadastro, cadastros, interno, agora) -> dict:
                 "terminou": {"codigo": "sem_atendimento", "rotulo": "mandou mensagem, sem atendimento"},
                 "pesquisa": "", "sinais": sinais}
     return {**base, "assunto": RL.assunto(l), "atendeu": RL.atendeu(l), "terminou": RL.terminou(l, agora),
-            "pesquisa": RL.pesquisa(l), "sinais": RL.sinais(l, agora, x["falhas"])}
+            "pesquisa": RL.pesquisa(l), "sinais": RL.sinais(l, agora, x["falhas"]),
+            "a_conferir": RL.a_conferir(l)}   # #2543 (D5)
 
 
 def _contatos(con, desde, conversas, agora=None) -> list[dict]:

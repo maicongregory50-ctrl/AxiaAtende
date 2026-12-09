@@ -6,6 +6,7 @@
 · **Os fretes liberados:** #2128, `C:\AxiaAtende\docs\specs\2026-12-04-olivia-le-os-fretes-liberados.md`
 · **A proposta de frete:** #2128 etapa 2, `C:\AxiaAtende\docs\specs\2026-12-04-olivia-colhe-a-proposta-de-frete.md`
 · **O contato de logística:** #2520, `C:\AxiaAtende\docs\specs\2026-12-08-logistica-pela-olivia-degrau-1-a-transportadora.md`
+· **Quem ela reconhece pelo cadastro:** #2543, `C:\AxiaAtende\docs\specs\2026-12-08-toda-conversa-comeca-confrontando-o-cadastro.md`
 · **Código:** `C:\AxiaAtende\backend\olivia.py`
 
 ## 1. Para que serve
@@ -13,13 +14,19 @@
 Quem escreve ao WhatsApp da Renascer (49 3664 0121) e **não é da casa nem cliente da carteira** fala com
 a OlivIA. O cliente da carteira fala com ela na conversa do boletim (#1754, item 8 do caminho comum):
 quando toca *Quero saber mais* ou responde em até 7 dias. **Com a chave `olivia.carteira_sempre` ligada
-(#2129), o cliente do cadastro fala sempre com ela**, com boletim ou sem (item 8a). Ela entende o que a pessoa quer, responde **na língua dela** (português ou espanhol), reconhece
+(#2129), o cliente do cadastro fala sempre com ela**, com boletim ou sem (item 8a); com a chave
+`olivia.confronta_cadastro` ligada (#2543), isso vale para o **comprador**: o financeiro, a entrega e o legal
+do cliente começam pelo setor deles (item 8d). Ela entende o que a pessoa quer, responde **na língua dela** (português ou espanhol), reconhece
 o que ela mandou (um currículo em PDF ou em **foto**, um comprovante) e a leva ao lugar certo: o botão do
 setor, a vaga, a Fran. Ela fala da empresa **só o que está na base da empresa**
 (`C:\AxiaAtende\docs\olivia\base-da-empresa.md`); o que não estiver lá, ela encaminha.
 
 **O contato de logística** (#2520, item 8c) é o quarto modo dela: a transportadora marcada como Logística no
 cadastro do ERP é reconhecida e atendida pelo frete que há com ela, e o que ela avisa vai a quem cuida de fretes.
+
+**Quem ela reconhece pelo cadastro** (#2543, item 8d): com a chave `olivia.confronta_cadastro` ligada, toda
+conversa começa conferindo o número na cópia do cadastro do ERP. Quem está lá é tratado pelo nome e pela empresa
+e começa pelo setor do contato; quem recebe o encaminhamento ganha a ficha de quem é.
 
 É o primeiro degrau da atendente que o dono descreveu. O cliente reconhecido pelo número e o cliente
 autenticado são os próximos degraus, em chamados próprios.
@@ -32,7 +39,10 @@ autenticado são os próximos degraus, em chamados próprios.
 - **Quem olha a Recepção** vê onde ela falou e quais conversas ficaram sem saída.
 - **O cliente da carteira** (o contato comprador ou o técnico), nos 7 dias seguintes a um boletim com o
   botão *Quero saber mais* (#1754); e, com `olivia.carteira_sempre` ligada, **o contato de qualquer cliente
-  do cadastro**, a qualquer hora em que escrever (#2129).
+  do cadastro**, a qualquer hora em que escrever (#2129). Com `olivia.confronta_cadastro` ligada (#2543),
+  só o contato de **relacionamento** (o comprador) ou sem finalidade cadastrada; os outros, item 8d.
+- **O contato do cliente ou do fornecedor que não compra** (o financeiro, quem assina e recebe, o legal), com
+  `olivia.confronta_cadastro` ligada: é reconhecido e levado ao setor dele (#2543).
 - **O representante** que cuida do cliente, que recebe no WhatsApp a ficha de interesse.
 - **O contato de logística** de uma transportadora (ou de um produtor ou fornecedor), quando quer cotar uma
   carga, saber onde coletar ou entregar, ou avisar o que aconteceu no caminho (#2520).
@@ -170,7 +180,9 @@ autenticado são os próximos degraus, em chamados próprios.
      tira a dúvida simples na hora e chega a quem cuida dele já com o assunto dito. Sem isso ele recebia o
      menu do cliente, ou era tratado como desconhecido (*"você é produtor, revenda ou corretor?"*).
    - **Quem entra.** O número que está na agenda do ERP como **cliente**, sem ser **equipe** nem
-     **representante** em nenhum cadastro, e que escreve **texto** (o áudio transcrito conta). Quem recebeu
+     **representante** em nenhum cadastro, e que escreve **texto** (o áudio transcrito conta). Com a chave
+     `olivia.confronta_cadastro` ligada (#2543), **só o contato de relacionamento** (ou sem finalidade
+     cadastrada): o do financeiro, da entrega e do legal começa pelo setor dele (item 8d). Quem recebeu
      um boletim com *Quero saber mais* nos últimos 7 dias continua na conversa do boletim (item 8). O toque,
      a foto e o arquivo seguem o caminho de sempre, e quem já está em outra conversa continua nela.
    - **O caminho comum.**
@@ -307,6 +319,47 @@ autenticado são os próximos degraus, em chamados próprios.
    **Quem é da casa** continua no modo da casa. O contato de logística de transportadora que **também é
    cliente** fica na logística. O **motorista autônomo sem cadastro** continua sendo atendido como quem é de
    fora (com os fretes liberados).
+8d. **Quem ela reconhece pelo cadastro** (#2543), com a chave `olivia.confronta_cadastro` ligada (tela
+   **Chaves**, grupo OlivIA, "Confronta o cadastro no começo da conversa"; nasce desligada, e **ligar é do
+   dono**).
+   - **Para que serve.** Ela não trata como desconhecido quem a casa já conhece, e não trata o financeiro de um
+     cliente como quem compra semente. *"É o comprador da Bortoluzzi, cliente A+; é o financeiro da
+     Renovagro."*
+   - **Como funciona.** Na primeira mensagem, o sistema procura o número na cópia do cadastro do ERP (lida de
+     hora em hora; ninguém consulta o ERP na hora da conversa) e monta a ficha: a empresa, os papéis, o nome do
+     contato, as finalidades marcadas no ERP, a faixa, quem cuida dele e a campanha que ele recebeu nos últimos
+     7 dias. **Quem decide quem a pessoa é é o sistema, não a OlivIA.**
+   - **Por onde ela começa, pela finalidade do contato no ERP:**
+
+     | Quem escreve | Como ela começa |
+     |---|---|
+     | Da casa (equipe, representante) | o modo da casa, como antes |
+     | Contato de logística | o modo logística (item 8c), como antes |
+     | **Relacionamento** (o comprador), também quando tem outras finalidades, e o cliente sem finalidade cadastrada | a conversa do cliente (itens 8 e 8a), como antes |
+     | **Fiscal e financeiro** | cumprimenta pelo nome e pela empresa e oferece o **Financeiro**; não pergunta se é produtor ou empresa, nem o nome, nem a cidade |
+     | **Assinatura e entrega** ou **legal**, sem outra | cumprimenta pelo nome e pela empresa e pergunta em que pode ajudar |
+     | Só **fornecedor**, sem ser cliente | cumprimenta e leva ao setor do assunto; as regras do fornecedor e do documento continuam |
+     | Número em cadastros de **empresas diferentes** | cumprimenta só pelo nome do contato, **não diz empresa** e pergunta por qual está falando |
+     | Fora do cadastro | como quem é de fora, como antes |
+
+     Quem recebeu um boletim com *Quero saber mais* nos últimos 7 dias continua na conversa do boletim (item 8),
+     e o botão continua; a ficha só acrescenta qual campanha foi e quando, para ela ler se a pessoa volta por ela
+     ou por outro assunto.
+   - **O ponto de partida não prende.** Em qualquer caso a pessoa pode pedir outro setor (*"o financeiro me
+     pediu para falar com o financeiro de vocês"*): ela encaminha.
+   - **O que ela diz e o que não diz.** Diz o nome e a empresa. **Não** recita o cadastro, **não** diz a faixa,
+     **não** informa valor e **não** manda documento por ter reconhecido a pessoa. A faixa chega a ela e à ficha
+     de quem recebe, nunca à pessoa: a fala que a disser é trocada e conta como *Frase recusada: faixa*.
+   - **Quem recebe o encaminhamento ganha a ficha "Quem está chegando"** no WhatsApp, antes do cartão: o
+     contato, o cadastro (com o código), o papel, a finalidade, a faixa e quem cuida dele. Fora das 24 h, numa
+     linha só (*"Resumo da OlivIA: Reconhecido pelo cadastro: …"*).
+   - **Quando a pessoa diz ser outra** (*"não sou mais o fulano, assumi o lugar dele"*), ela aceita, passa a
+     tratá-la pelo nome dito e **não mexe no cadastro**. A ficha leva a linha **"Cadastro a conferir: o contato
+     no ERP é X; a pessoa diz ser Y"**. Se a conversa terminar sem ir a um setor, a Recepção mostra o selo
+     **cadastro a conferir** (manual `recepcao.md`). Nos dois casos, **o que fazer é corrigir o contato no ERP**;
+     a mudança vale na conversa seguinte, depois da próxima leitura de hora em hora.
+   - **Desligada a chave**, tudo é como antes: o cliente do cadastro é atendido como comprador (item 8a) e quem
+     está no cadastro sem ser cliente é tratado como de fora.
 9. **Corrigir a base:** edite `C:\AxiaAtende\docs\olivia\base-da-empresa.md`. Cada afirmação traz a fonte
    e a data entre colchetes (a OlivIA não as repete à pessoa). A OlivIA relê o arquivo sozinha quando
    ele muda: **não precisa reiniciar nada**. O inventário das fontes, com o que entrou e por quê, está em
@@ -341,6 +394,9 @@ autenticado são os próximos degraus, em chamados próprios.
 | Na ficha, **"cadastro não identificado"** | o número está em cadastros de grupos diferentes (ou em mais de um cadastro, com a chave `olivia.reconhece_grupo` desligada); ela não escolheu um |
 | Na ficha, **"<grupo> (N unidades; código …)"** | o número está em N unidades do mesmo grupo (#2163); o código é o da menor unidade ativa. Até cinco unidades, vem o nome de cada uma |
 | Cliente do cadastro que recebeu **o menu do cliente** em vez da OlivIA | a chave `olivia.carteira_sempre` estava desligada, ou ela não conseguiu responder e o portão assumiu |
+| No WhatsApp de quem atende um setor, **"Quem está chegando (reconhecido pelo cadastro)"** | a ficha de quem a OlivIA reconheceu pelo cadastro e mandou ao seu setor (#2543): o contato, o cadastro, o papel, a finalidade, a faixa e quem cuida dele. A faixa é só para você; a pessoa não a ouviu |
+| Na ficha, **"Cadastro a conferir: o contato no ERP é X; a pessoa diz ser Y"** | a pessoa disse ser outra que não o contato cadastrado (#2543). Ela foi tratada pelo nome que disse; **corrija o contato no ERP** |
+| **Frase recusada: faixa** | ela ia dizer a faixa do cliente à pessoa (#2543). O sistema trocou a frase pela de reserva e contou no resumo |
 | No seu WhatsApp, **"Interesse no boletim (conversa com a OlivIA)"** | a ficha de um cliente seu. Fora das 24 h de você ter escrito ao número da empresa, ela vem numa linha só (*"Resumo da OlivIA: Interesse no boletim: …"*), com o telefone escrito |
 | No Relacionamento do ERP, **"Quis saber mais"** sem culturas | o cliente entrou na conversa e não indicou nenhuma. Enquanto a conversa corre, a linha mostra **tocou**; o texto com o interesse chega quando a ficha sai, a conversa fecha ou passam 24 h do toque |
 | Na ficha, **"Relatório de produtos: enviado em …"** | o cliente recebeu o PDF (#2147) |
@@ -598,6 +654,11 @@ abertas com ela terminam pelo caminho de sempre. **`ligar-carteira` recusa** enq
 estiver APROVADO; e mesmo com a chave ligada, sem o texto aprovado ela não atende. `mostrar` diz a chave e a
 situação do texto. Conferir em `http://127.0.0.1:8008/saude`: `"olivia_carteira"`. Só vale com
 `OLIVIA_FALA=true`.
+
+**Quem ela reconhece pelo cadastro** (#2543) tem a chave `olivia.confronta_cadastro`: ausente quer dizer
+desligada, e **só o dono liga**, pela tela **Chaves** (grupo OlivIA, "Confronta o cadastro no começo da
+conversa"). Desligar vale na conversa seguinte, sem reiniciar nada; o que ficou gravado nas conversas (o ponto
+de partida e o nome dito) fica, e ninguém o lê com a chave desligada.
 
 **O cliente do cadastro fala sempre com ela** (#2129) tem a chave `olivia.carteira_sempre`, que nasce
 desligada e **só o dono liga**. **Antes de ligar:** a linha deste fluxo na política de uso de IA

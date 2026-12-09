@@ -160,6 +160,16 @@ FICHAS_LISTA: tuple[Ficha, ...] = (
                 "pedir, só do frete daquela transportadora.",
        requisito="Precisa de Atende o contato de logística ligada.", nasce_na="092",
        origem="manual olivia.md; backend/logistica.py"),
+    _f("olivia.confronta_cadastro", "Confronta o cadastro no começo da conversa",
+       "A OlivIA confere o número no cadastro antes de responder: trata pelo nome e pela empresa e começa pelo setor "
+       "do contato (o financeiro do cliente parte do Financeiro, não da conversa de compra).", OLIVIA, LIGA, False,
+       "#2543",
+       ao_desligar="Tudo volta a ser como antes: o cliente do cadastro é atendido como comprador e quem está no "
+                   "cadastro sem ser cliente é tratado como de fora. O que já foi gravado nas conversas fica.",
+       ao_ligar="Na conversa seguinte, quem está no cadastro é tratado pelo nome e pela empresa e começa pelo setor "
+                "dele; quem recebe o encaminhamento ganha a ficha de quem é, com a faixa (que nunca é dita à "
+                "pessoa) e o \"Cadastro a conferir\" quando a pessoa diz ser outra.",
+       origem="spec 2026-12-08-toda-conversa-comeca-confrontando-o-cadastro.md; backend/quem_e.py"),
     _f("olivia.atende_casa", "Atende quem é da casa",
        "A OlivIA conversa com quem é da equipe, sem menu.", OLIVIA, LIGA, False, "#2052",
        ao_desligar="Quem é da casa volta ao menu interno de sempre.",

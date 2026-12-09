@@ -121,13 +121,14 @@ function Janela({ id, fechar }) {
   )
 }
 
-// #2284 (D8): os seis sinais. O "parou no meio" do menu e o mais fraco (cinza) e nao conta em "pedem atencao".
+// #2284 (D8): os seis sinais, e o setimo do #2543 (cadastro a conferir). O "parou no meio" do menu e o mais fraco (cinza) e nao conta em "pedem atencao".
 const SINAL = {
   sem_saida: ['OlivIA sem saída', 'r', 'A OlivIA conversou e a pessoa ficou sem contato, sem ficha e sem resposta final. Vale ler a conversa.'],
   recusada: ['fala recusada', 'r', 'A OlivIA ia dizer algo que não pode, e o sistema trocou a frase.'],
   nao_saiu: ['algo não saiu', 'r', 'Uma mensagem, uma ficha ou um relatório nosso não chegou.'],
   nao_atendido: ['não foi atendido', 'r', 'A pessoa respondeu Não à pesquisa, ou avaliou Ruim.'],
   voltou_parou: ['voltou e parou', 'a', 'Cliente da carteira que respondeu a um envio e não continuou, sem ficha e sem relatório. É a hora de ligar.'],
+  cadastro_a_conferir: ['cadastro a conferir', 'a', 'A pessoa disse ser outra que não o contato do cadastro, e a conversa terminou sem ir a um setor. Corrija o contato no ERP.'],
   parou_menu: ['parou no meio', '', 'Entrou no menu e não escolheu até o fim. A maioria é desistência.'],
 }
 const forte = (l) => l.sinais.some((s) => s !== 'parou_menu')
@@ -237,7 +238,7 @@ export default function Recepcao() {
                   <td>{l.terminou.codigo === 'andamento' ? <span className="leve">{l.terminou.rotulo}</span> : l.terminou.rotulo}
                     {l.pesquisa && <> <span className={'selo ' + (/Não|Ruim/.test(l.pesquisa) ? 'r' : 'v')}>{l.pesquisa}</span></>}
                     {l.pendente && <> <span className="selo a">{l.pendente}</span></>}</td>
-                  <td>{l.sinais.map((s) => <span key={s} className={'selo ' + SINAL[s][1]} title={SINAL[s][2]}>{SINAL[s][0]} </span>)}</td>
+                  <td>{l.sinais.map((s) => <span key={s} className={'selo ' + SINAL[s][1]} title={(s === 'cadastro_a_conferir' && l.a_conferir) || SINAL[s][2]}>{SINAL[s][0]} </span>)}</td>
                 </tr>
               ))}
             </tbody>

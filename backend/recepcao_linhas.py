@@ -22,13 +22,14 @@ ASSUNTO_DO_RAMO = {"comercial": "compra", "fretes": "frete", "fornecedores": "fo
                    "interna.campo": "campo"}
 ASSUNTOS = ("vaga", "carteira", "compra", "fornecedor", "frete", "logistica", "campo", "outro")
 
-#: D8 -- os seis sinais: (rotulo, o motivo por extenso, forte). O "parou no meio" do menu e o mais fraco (cinza).
+#: D8 -- os sinais (seis, e o setimo do #2543): (rotulo, o motivo por extenso, forte). O "parou no meio" do menu e o mais fraco (cinza).
 SINAIS = {
     "sem_saida": ("OlivIA sem saída", "a OlivIA conversou e a pessoa ficou sem contato, sem ficha e sem resposta final", True),
     "recusada": ("fala recusada", "a OlivIA ia dizer algo que não pode, e o sistema trocou a frase", True),
     "nao_saiu": ("algo não saiu", "uma mensagem, uma ficha ou um relatório nosso não chegou", True),
     "nao_atendido": ("não foi atendido", "respondeu Não à pesquisa, ou avaliou Ruim", True),
     "voltou_parou": ("voltou e parou", "cliente da carteira que respondeu a um envio e não continuou, sem ficha e sem relatório", True),
+    "cadastro_a_conferir": ("cadastro a conferir", "a pessoa disse ser outra que não o contato do cadastro, e a conversa terminou sem ir a um setor", True),   # #2543 (D5)
     "parou_menu": ("parou no meio", "entrou no menu e não escolheu até o fim", False),
 }
 RELATORIO_COM_ERRO = ("falhou", "expirou", "fora_do_cadastro")
@@ -139,9 +140,24 @@ def sinais(l, agora: datetime, falhas_do_numero: int = 0) -> list[str]:
     if (l["interesse_id"] and parada and not l["interesse_enviada_em"] and not l["relatorio_estado"]
             and not l["interesse_culturas"]):
         out.append("voltou_parou")
+    if a_conferir(l) and (parada or l["situacao"] == "encerrada"):
+        out.append("cadastro_a_conferir")
     if not l["olivia_falou"] and s_parou(l) and parada:
         out.append("parou_menu")
     return out
+
+
+def a_conferir(l) -> str:
+    """#2543 (D5): a pessoa disse ser outra e a conversa nao foi a setor nenhum (sem destino e sem ficha que saiu).
+    O texto que a tela mostra no selo, ou vazio. Quem foi a um setor ja levou a linha na ficha."""
+    dito = (l.get("nome_dito") or "").strip()
+    if not dito or l.get("destino_id") or l.get("interesse_enviada_em") or l.get("lead_enviada_em"):
+        return ""
+    erp = (l.get("erp_contato_nome") or "").strip()
+    if erp and erp.lower() == dito.lower():
+        return ""
+    return "Cadastro a conferir: o contato no ERP é %s; a pessoa diz ser %s. Corrija o contato no ERP." % (
+        erp or "(sem nome)", dito)
 
 
 def s_parou(l) -> bool:

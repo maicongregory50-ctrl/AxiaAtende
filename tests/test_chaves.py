@@ -50,7 +50,7 @@ def test_o_estado_de_um_banco_recem_migrado(banco):
     with conexao(banco) as con:
         est = chaves.estado(con)
         liga = [e for e in est if e["ficha"].tipo == chaves.LIGA and not e["ficha"].muda_em]
-        assert len(liga) == 36   # #2445: logistica.envia_banner; #1288: envio.responsavel_segue_erp; #2520: as duas da logistica
+        assert len(liga) == 37   # #2445: logistica.envia_banner; #1288: envio.responsavel_segue_erp; #2520: as duas da logistica; #2543: olivia.confronta_cadastro
         por_chave = {e["ficha"].chave: e for e in est}
         for k in ("olivia.ficha_de_empresa", "olivia.filtra_fornecedor", "olivia.sonda_distante"):
             assert por_chave[k]["padrao"] is True and por_chave[k]["ligada"] is True

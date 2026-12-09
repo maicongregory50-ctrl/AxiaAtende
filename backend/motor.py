@@ -354,6 +354,14 @@ def _nova_conversa(con, pessoa: Pessoa, agora: datetime, origem: str = "mensagem
                                   erp_nome = %(erp_nome)s, erp_papeis = %(erp_papeis)s,
                                   erp_contato_setor = %(erp_contato_setor)s, erp_contato_nome = %(erp_contato_nome)s
                             WHERE id = %(id)s RETURNING *""", dict(quem, id=c["id"])).fetchone()
+    # #2543 (D1, D2): com a chave, o ponto de partida que a ficha deu fica na conversa (a ficha ao setor e a Recepcao
+    # o leem). Desligada, a coluna fica vazia e nada muda.
+    from . import quem_e
+    if quem and quem_e.ligado(con):
+        ponto = quem_e.partida(quem_e.ficha(con, pessoa.wa_id, agora))
+        if ponto:
+            c = con.execute("UPDATE atendimento.conversas SET finalidade_reconhecida = %s WHERE id = %s RETURNING *",
+                            (ponto, c["id"])).fetchone()
     return c
 
 
@@ -414,6 +422,9 @@ def escolher(con, saida: Saida, pessoa: Pessoa, conversa, no, agora: datetime, a
     elif no["acao"] == "destino":
         if not apresentada:
             _apresentar_antes_do_cartao(con, saida, pessoa, conversa, no)
+        # #2543 (D3, D5, D8): a conversa reconhecida pelo cadastro chega ao setor com a ficha de quem e
+        from . import quem_e
+        quem_e.mandar_ao_setor(con, saida, conversa, no["destino_id"], agora)
         w = mandar_link(con, saida, pessoa, no, agora)
         con.execute("""UPDATE atendimento.conversas
                           SET situacao = 'com_link', destino_id = %s, link_em = %s, pergunta_em = %s
@@ -909,6 +920,12 @@ def tratar(con, saida: Saida, ia, e: Entrada, agora: datetime, envio=None, campo
     # cliente e da OlivIA (o fornecedor que tambem e cliente da carteira nao cai no menu dele), e DEPOIS de
     # tudo o que e da casa e da vaga. Chave desligada, interno ou nao-PDF: False, e o caminho de hoje.
     if boletos.tratar(con, saida, e, agora):
+        return
+    # #2543 (D2, D3): com `olivia.confronta_cadastro` ligada, quem esta no cadastro e parte do financeiro, da saudacao
+    # ou do fornecedor vai a OlivIA com a ficha -- antes da carteira (que tomaria o financeiro do cliente como
+    # comprador) e do portao do cliente. Desligada, ou False dela: o caminho de hoje.
+    if (olivia is not None and hasattr(olivia, "atende_reconhecido")
+            and olivia.atende_reconhecido(con, saida, ia, e, agora, envio)):
         return
     # #1189: o CLIENTE da carteira que escreve vai ao representante e ao menu dele, nunca ao fluxo
     # geral. Depois do canal de campo e dos clientes do dia (que sao da equipe) e antes de tudo o que

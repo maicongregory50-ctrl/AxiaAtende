@@ -73,8 +73,9 @@ da hora diz quantos ela teve. Duas pessoas da mesma empresa são duas linhas.
 | Atenção: **algo não saiu** | uma mensagem, uma ficha ou um relatório nosso não chegou |
 | Atenção: **não foi atendido** | a pessoa respondeu Não à pesquisa, ou avaliou Ruim (você já recebeu o aviso no WhatsApp) |
 | Atenção: **voltou e parou** (laranja) | cliente da carteira que respondeu a um envio e não continuou, sem ficha e sem relatório. É a hora de ligar |
+| Atenção: **cadastro a conferir** (laranja) | a pessoa disse ser outra que não o contato do cadastro do ERP, e a conversa terminou sem ir a um setor (#2543, com a chave `olivia.confronta_cadastro`). Passe o mouse no selo para ver quem o ERP diz e quem a pessoa disse ser. **Corrija o contato no ERP**: vale na conversa seguinte |
 | Atenção: **parou no meio** (cinza) | entrou no menu e não escolheu até o fim. A maioria é desistência |
-| **Sem selo** na Atenção | terminou bem ou ainda está em andamento: nenhum dos seis sinais apareceu |
+| **Sem selo** na Atenção | terminou bem ou ainda está em andamento: nenhum dos sete sinais apareceu |
 | **"faixa A"** em Quem | a faixa de hoje do cliente no ERP (A+, A, A−, Recuperar), lida de hora em hora. **Faixa em branco:** não é cliente, não tem faixa, ou a leitura do dia ainda não trouxe |
 | **"grupo …"** em Quem | o número é de uma unidade de um grupo com mais de um cadastro de cliente |
 | **"candidato · fora do cadastro"** | fora do cadastro e conversou de vaga |
