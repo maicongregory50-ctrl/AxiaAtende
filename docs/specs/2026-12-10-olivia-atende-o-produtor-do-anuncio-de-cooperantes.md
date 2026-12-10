@@ -113,10 +113,18 @@ Não se aplica: nenhuma regra tributária nem texto legal. O contrato de multipl
   que escreveu, e que veio do anúncio de cooperantes (ou pelo assunto). Dentro da janela de 24 h de quem
   recebe, como texto; fora, pelo modelo `olivia_resumo`, que já existe. Depois de a ficha sair, o produtor
   recebe o cartão de contato da DJ. Mensagem nova do produtor: a ficha sai de novo, marcada atualizada.
-- **D8. O número do anúncio é registrado por uma pessoa.** Uma lista de números de anúncio de cooperante,
-  editável na tela (o plano escolhe o lugar, pela skill `/telas`; a candidata é a tela Chaves, no grupo
-  OlivIA). O número só existe depois de o anúncio ser publicado na Meta; o AxiaMarketing o mostra no cartão
-  do ANU-0001. Até ele ser registrado, vale a segunda rede (D2).
+- **D8. O número do anúncio vai do Marketing ao Atende sozinho** (dono, 10/12/2026, depois do plano: "essa troca
+  de informação de número de anúncio precisa ser automatizada entre Atende e Marketing"; trocou a lista digitada
+  na tela Chaves, que a primeira versão desta decisão previa).
+  - No AxiaMarketing, o anúncio ganha "leva ao atendimento de" (nenhum ou `cooperante`), dito na proposta. O
+    ANU-0001 nasce marcado `cooperante`.
+  - O publicador, quando cria o anúncio na Meta e a cada mudança de estado (rodando, pausado, encerrado),
+    avisa o Atende pela porta do pedido (`POST /pedido/anuncio`, com a chave `X-Axiaatende-Chave`): o código, o
+    número da Meta, o atendimento e o estado. Atende fora do ar: tenta de novo na volta seguinte, até confirmar.
+    A seta da casa não inverte: o Atende nunca chama o Marketing.
+  - No Atende, a tabela `atendimento.anuncios` guarda o que chegou; é por ela que a OlivIA reconhece o anúncio
+    de cooperante. O anúncio feito à mão no Gerenciador da Meta fica fora (é o caso das vagas hoje).
+  - Até o aviso chegar, e para quem vem sem anúncio, vale a segunda rede (D2).
 - **D9. Ela não promete o que o código não fez.** "Já passei", "avisei" antes de a ficha sair entra na
   trava de fala, como na carteira e na logística.
 - **D10. A chave `olivia.atende_cooperante`**, ausente = desligada, na tela Chaves, com ficha em
@@ -126,26 +134,26 @@ Não se aplica: nenhuma regra tributária nem texto legal. O contrato de multipl
 
 ## Lançar manual
 
-O único dado que entra por fora é o número do anúncio (D8), e ele já é digitado por uma pessoa. O resto: não
-se aplica — a ficha vai a uma pessoa, que conduz a negociação.
+Não se aplica: o número do anúncio vem do Marketing sozinho (D8), e a ficha vai a uma pessoa, que conduz a
+negociação.
 
 ## Escopo desta etapa
 
-**Dentro:** D1 a D11 no AxiaAtende; o guia curto `docs/olivia/cooperante.md`; a linha 85 da base; os
-testes; os manuais.
+**Dentro:** D1 a D11 no AxiaAtende; a metade da D8 no AxiaMarketing (o campo do anúncio e o aviso do
+publicador); o guia curto `docs/olivia/cooperante.md`; a linha 85 da base; os testes; os manuais.
 
-**Fora:** o AxiaMarketing entregar o número do anúncio sozinho ao atendimento; ela explicar o processo do
+**Fora:** os anúncios feitos à mão no Gerenciador da Meta (as vagas); ela explicar o processo do
 contrato (a resposta "b" do dono fica para depois, com conversas reais lidas); os números do padrão, o
 frete e a unidade de entrega; recusar quem está fora do perfil; outros anúncios (venda, frete); a tela de
 acompanhamento dos cooperantes captados.
 
 ## Impacto em produção
 
-- Serviços: `axiaatende-recepcionista` e `axiaatende-backend`, um restart de cada. Migração só se a ficha
-  pedir coluna ou tipo novo (o plano diz), com `_VOLTA`.
+- Serviços: `axiaatende-recepcionista` e `axiaatende-backend`, um restart de cada; no AxiaMarketing,
+  `axiamarketing-publicador` e `axiamarketing-backend`, os dois juntos (#1291). Migrações com `_VOLTA` nos dois.
 - Com a chave desligada, nada muda. Ligada, muda só a conversa de quem chega pelo anúncio ou pelo assunto.
-- **Fracasso silencioso a vigiar:** o anúncio no ar com o número não registrado e a pessoa mandando só a
-  frase pronta do botão — ela cairia no caminho antigo. O vigia do dia conta mensagem com referência de
+- **Fracasso silencioso a vigiar:** o anúncio no ar sem a marca de cooperante no Marketing (ou o aviso que
+  não chegou) e a pessoa mandando só a frase pronta do botão — ela cairia no caminho antigo. O vigia do dia conta mensagem com referência de
   anúncio que não é de vaga nem de cooperante, e a Recepção a mostra.
 - **Antes de esta etapa estar no ar, o anúncio não deveria ser publicado:** quem tocar ouve que não há
   demanda (Contexto, item 1).

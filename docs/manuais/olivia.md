@@ -399,12 +399,12 @@ autenticado são os próximos degraus, em chamados próprios.
    ligada (tela **Chaves**, grupo OlivIA, "Atende o produtor do anúncio de cooperantes"; nasce desligada). O
    anúncio pago de cooperantes (ANU-0001: *"Procuramos produtor cooperante. Multiplique semente com compra
    garantida."*) tem o botão **Enviar mensagem**, que abre o WhatsApp da empresa. Quem toca nele cai aqui.
-   1. **Registrar o número do anúncio.** Depois que a Meta publica o anúncio, o número dele aparece no cartão
-      do ANU-0001, no AxiaMarketing. Na tela **Chaves**, em **Números e textos**, na linha **Números do anúncio
-      de cooperantes**, toque **Editar**, cole o número, **Acrescentar** e **Salvar**. O número de uma vaga
-      aberta é recusado (a vaga venceria).
-   2. **Conferir quem recebe a ficha:** a linha **Quem recebe a ficha de cooperante** nasce com o Djeison de
-      Oliveira (a DJ Agro Company). Para trocar, **Editar** e escolha outro destino ativo.
+   1. **O anúncio leva ao atendimento de cooperante.** No AxiaMarketing, o anúncio é proposto marcado "leva ao
+      atendimento de: cooperante" (o ANU-0001 já nasce assim). Quando o publicador cria o anúncio na Meta, ele
+      avisa o atendimento sozinho com o número do anúncio, e avisa de novo a cada pausa, retomada ou
+      encerramento. Ninguém digita número.
+   2. **Quem recebe a ficha** nasce o Djeison de Oliveira (a DJ Agro Company): o ajuste
+      `olivia.cooperante_destino`, que a tela **Chaves** mostra em **Números e textos**.
    3. **Ligar a chave** "Atende o produtor do anúncio de cooperantes". Ela só liga com o destino preenchido.
       **Ligue antes de publicar o anúncio:** com ela desligada, quem tocar ouve que não há demanda de
       fornecedor.
@@ -430,7 +430,7 @@ autenticado são os próximos degraus, em chamados próprios.
       sozinha (mesmo com a chave desligada).
    10. **A segunda rede:** quem escreve, sem ter vindo pelo anúncio, que quer multiplicar semente, ser
        cooperante ou que viu o anúncio, também entra nessa conversa (a ficha diz "pelo assunto"). Funciona com
-       a lista de números ainda vazia.
+       o anúncio ainda sem aviso do Marketing.
    11. Quem escreve **menu** sai da conversa de cooperante e recebe o menu.
 
 9. **Corrigir a base:** edite `C:\AxiaAtende\docs\olivia\base-da-empresa.md`. Cada afirmação traz a fonte
@@ -491,7 +491,7 @@ autenticado são os próximos degraus, em chamados próprios.
 | Na Recepção, tipo **transportadora** ou **logística** | o número é contato de Logística de um cadastro (de transportadora; ou de produtor ou fornecedor) (#2520) |
 | Assunto **logística** e "ficha enviada a <nome>" | o que o contato de logística trouxe chegou a quem cuida de fretes |
 | Na Recepção, assunto e tipo **cooperante** | a pessoa chegou pelo anúncio de cooperantes ou falou em multiplicar semente (#2594); "ficha enviada a <nome>" quando a ficha saiu |
-| Na Recepção, a linha vermelha **"N pessoas chegaram por um anúncio que não está registrado"** | alguém tocou num anúncio cujo número não é de vaga nem está na lista de cooperantes: registre o número na tela Chaves (#2594) |
+| Na Recepção, a linha vermelha **"N pessoas chegaram por um anúncio que o atendimento não conhece"** | alguém tocou num anúncio que não é de vaga nem foi avisado pelo Marketing como de cooperante (anúncio feito à mão no Gerenciador da Meta, anúncio sem a marca de cooperante no Marketing, ou o aviso que ainda não chegou): confira no Marketing (#2594) |
 | No resumo das 23:40, **"cooperante: N conversas, N fichas entregues, N sem envio"** | o dia do anúncio de cooperantes; com ficha sem envio ou anúncio não registrado, o resumo vai ao dono (#2594) |
 | **"Não consigo conferir agora"** na fala dela, numa conversa de logística | a cópia dos fretes em andamento está velha (o ERP não respondeu há mais de 10 minutos) |
 | **Transportadora tratada como desconhecida** | o contato não está marcado como Logística no ERP, a marca foi feita há menos de uma hora, o número é contato de Logística de duas transportadoras, ou a chave está desligada |
@@ -841,7 +841,7 @@ quantas linhas da agenda já trazem o grupo. Conferir em `http://127.0.0.1:8008/
 (`olivia.atende_cooperante`), na tela **Chaves**, grupo OlivIA, nasce desligada e só liga com o destino da ficha
 preenchido. Desligar vale na mensagem seguinte, sem restart: quem chega pelo anúncio volta ao caminho de antes,
 as fichas já entregues ficam, e a ficha da conversa que já tinha resposta ainda sai sozinha. Os dois valores
-(os números do anúncio e quem recebe a ficha) se editam na mesma tela, em **Números e textos**.
+ficam assim: o número do anúncio chega sozinho do Marketing, e quem recebe a ficha aparece em **Números e textos**.
 
 **O contato de logística** (#2520) tem duas chaves, na tela **Chaves**, grupo OlivIA, as duas nascendo
 desligadas: **"Atende o contato de logística"** (`olivia.atende_logistica`) e **"Passa o contato da outra

@@ -48,7 +48,6 @@ class Ficha:
     liga_so_no_servidor: str = ""   # a conferencia que as telas nao conseguem fazer (o script liga)
     muda_em: str = ""         # a chave tem tela propria (o "Segurar tudo" dos Envios): so leitura aqui
     origem: str = ""          # de onde vieram as frases (manual, codigo)
-    edita_na_tela: bool = False   # #2594 (D8): o numero ou a lista que a tela Chaves edita (`editar_na_tela`)
 
 
 def _f(*a, **k) -> Ficha:
@@ -172,10 +171,7 @@ FICHAS_LISTA: tuple[Ficha, ...] = (
        origem="manual olivia.md; backend/multiplicador.py"),
     _f("olivia.cooperante_destino", "Quem recebe a ficha de cooperante",
        "O destino (tela Destinos) que recebe a ficha do produtor cooperante e cujo cartão vai ao produtor.", OLIVIA,
-       NUMERO, None, "#2594", nasce_na="098", edita_na_tela=True, origem="backend/multiplicador.py"),
-    _f("olivia.cooperante_anuncios", "Números do anúncio de cooperantes",
-       "Os números dos anúncios de cooperante na Meta. Quem chega por um deles vai à conversa de cooperante.", OLIVIA,
-       LISTA, [], "#2594", nasce_na="098", edita_na_tela=True, origem="backend/multiplicador.py"),
+       NUMERO, None, "#2594", nasce_na="098", origem="backend/multiplicador.py"),
     _f("olivia.confronta_cadastro", "Confronta o cadastro no começo da conversa",
        "A OlivIA confere o número no cadastro antes de responder: trata pelo nome e pela empresa e começa pelo setor "
        "do contato (o financeiro do cliente parte do Financeiro, não da conversa de compra).", OLIVIA, LIGA, False,
@@ -510,8 +506,8 @@ def _req_passa_contato(con, cfg, http) -> str:
 def _req_atende_cooperante(con, cfg, http) -> str:
     from . import multiplicador
     if multiplicador.destino(con) is None:
-        return ("o destino da ficha de cooperante (%s) nao aponta um destino ativo com WhatsApp; escolha-o na tela "
-                "Chaves" % multiplicador.AJUSTE_DESTINO)
+        return ("o destino da ficha de cooperante (%s) nao aponta um destino ativo com WhatsApp"
+                % multiplicador.AJUSTE_DESTINO)
     return ""
 
 
@@ -688,44 +684,6 @@ def mudar(con, chave: str, ligar: bool, quem: str, por: str, cfg=None, http=None
                 (chave, "true" if ligar else "false"))
     if antes is not bool(ligar):
         _historico(con, chave, antes, bool(ligar), quem, por)
-    return ""
-
-
-def editar_na_tela(con, chave: str, valor, quem: str) -> str:
-    """#2594 (D8): o numero ou a lista que a tela Chaves edita -- so as fichas com `edita_na_tela`. Devolve "" (gravou,
-    com historico) ou o motivo da recusa, e numa recusa NADA e gravado.
-
-    - `olivia.cooperante_anuncios`: lista de numeros de anuncio da Meta (so digitos, sem repetir); o numero que ja e de
-      uma vaga aberta e recusado com o nome dela (a vaga venceria, e o anuncio nao chegaria ao cooperante).
-    - `olivia.cooperante_destino`: o id de um destino ativo com WhatsApp."""
-    f = FICHAS.get(chave)
-    if f is None or not f.edita_na_tela:
-        return "a chave %s nao se edita pela tela" % chave
-    if f.tipo == LISTA:
-        if not isinstance(valor, list):
-            return "mande a lista de números"
-        limpos = []
-        for v in valor:
-            n = "".join(str(v).split())
-            if not n.isdigit():
-                return "o número do anúncio tem só dígitos: %r não serve" % str(v)[:40]
-            if n not in limpos:
-                limpos.append(n)
-        for n in limpos:
-            vg = con.execute("""SELECT titulo FROM atendimento.vagas WHERE aberta AND %s = ANY(anuncio_ids)
-                                 LIMIT 1""", (n,)).fetchone()
-            if vg is not None:
-                return "o anúncio %s é da vaga aberta \"%s\"" % (n, vg["titulo"])
-        valor = limpos
-    elif f.tipo == NUMERO:
-        if not isinstance(valor, int) or isinstance(valor, bool):
-            return "escolha um destino"
-        if not con.execute("SELECT 1 FROM atendimento.destinos WHERE id = %s AND ativo AND whatsapp <> ''",
-                           (valor,)).fetchone():
-            return "o destino %s não existe, não está ativo ou não tem WhatsApp" % valor
-    else:
-        return "a chave %s nao se edita pela tela" % chave
-    gravar_valor(con, chave, valor, quem, por="tela")
     return ""
 
 

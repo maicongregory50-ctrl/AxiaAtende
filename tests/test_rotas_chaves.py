@@ -126,18 +126,3 @@ def test_o_canal_de_campo_da_tela_destinos_entra_no_historico(cfg, tela):
     with conexao(cfg) as con:
         r = con.execute("SELECT chave, depois, quem, por FROM atendimento.chaves_mudancas").fetchone()
     assert dict(r) == {"chave": "campo.ligado", "depois": True, "quem": "Fran", "por": "tela"}
-
-
-def test_2594_o_editor_de_valor_so_nas_fichas_editaveis(cfg, tela):
-    """#2594 (D8): o PUT grava a lista do anuncio de cooperantes com historico; recusa o que nao e editavel e o
-    numero que nao e so digito; o GET traz o valor inteiro e os destinos ativos para o editor."""
-    c = tela("maicon")
-    r = c.put("/api/chaves/olivia.cooperante_anuncios/valor", json={"valor": ["120214000000000001"]})
-    assert r.status_code == 200
-    assert c.put("/api/chaves/olivia.cooperante_anuncios/valor", json={"valor": ["x1"]}).status_code == 422
-    assert c.put("/api/chaves/olivia.qualifica_estados/valor", json={"valor": ["SC"]}).status_code == 422
-    d = c.get("/api/chaves").json()
-    item = next(n for n in d["numeros"] if n["chave"] == "olivia.cooperante_anuncios")
-    assert item["edita"] is True and item["bruto"] == ["120214000000000001"]
-    assert any(x["nome"] == "Djeison de Oliveira" for x in d["destinos"])
-    assert tela("fran").put("/api/chaves/olivia.cooperante_anuncios/valor", json={"valor": []}).status_code == 403

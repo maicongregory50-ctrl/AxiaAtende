@@ -54,20 +54,9 @@ para leitura: o valor dos números e o começo dos textos. Eles continuam mudand
 no servidor (por exemplo, a espera da rajada por `scripts\olivia.py espera-rajada`), e essas mudanças também
 entram em Últimas mudanças.
 
-**Os dois do anúncio de cooperantes se editam aqui** (#2594): **Números do anúncio de cooperantes** e **Quem
-recebe a ficha de cooperante**. Toque **Editar** na linha:
-
-- na lista de números, cole o número do anúncio (o cartão do anúncio no AxiaMarketing o mostra depois que a Meta
-  publica), **Acrescentar**, e **Salvar**; o **✕** tira um número. Só dígitos; o número de uma vaga aberta é
-  recusado, com o nome da vaga;
-- em quem recebe a ficha, escolha um destino ativo da tela **Destinos** e **Salvar**.
-
-A gravação entra em Últimas mudanças, com quem e quando. A chave "Atende o produtor do anúncio de cooperantes"
-só liga com o destino preenchido.
-
 ## O que a tela NÃO faz
 
-Não muda número nem texto, a não ser os dois do anúncio de cooperantes. Não liga nem desliga a voz da OlivIA, o porteiro nem o termo de reprovação. Não
+Não muda número nem texto. Não liga nem desliga a voz da OlivIA, o porteiro nem o termo de reprovação. Não
 reinicia serviço. Não mostra as chaves do ERP, do Marketing nem do Suporte. Não diz quem mudou antes de ela
 existir (o registro começou em 06/12/2026). Não mostra as marcas internas do sistema (cursor, aviso já mandado,
 vigia do dia), que não são chave de ninguém. Não abre no celular.

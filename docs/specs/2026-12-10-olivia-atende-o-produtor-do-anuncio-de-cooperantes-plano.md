@@ -246,18 +246,37 @@
     - Verificação: o diário do chamado diz o que está no ar e o que falta (registrar o número do anúncio).
     - Reversão: reabrir.
 
+## O que mudou na execução (10/12/2026)
+
+**Decisão do dono, com os passos 1 a 8 já feitos** (commit `020948b`): *"essa troca de informação de número de
+anúncio precisa ser automatizada entre Atende e Marketing"*. A D8 da spec foi reescrita, e com ela:
+
+- **O passo 9 sai.** Não há editor na tela Chaves, nem a lista `olivia.cooperante_anuncios`, nem a maquete. O
+  destino da ficha continua sendo um ajuste, só para leitura na tela, e nasce na DJ.
+- **A migração 098 muda antes de ser aplicada:** no lugar do ajuste da lista, a tabela `atendimento.anuncios`
+  (o número da Meta, o código ANU, o atendimento, o estado e quando chegou).
+- **Entra o passo 9b, no Atende:** a porta `POST /pedido/anuncio` (chave `X-Axiaatende-Chave`, idempotente pelo
+  número da Meta), e `multiplicador` lê a tabela.
+- **Entra o passo 9c, no AxiaMarketing:**
+  - a migração `063_anuncio_leva_ao_atendimento.sql` acrescenta `acervo.anuncios.atendimento` ('' ou
+    `cooperante`), `atende_avisado` (o último estado confirmado pelo Atende) e `atende_erro`, e marca o ANU-0001;
+  - `anuncios.propor` aceita `atendimento`, só no anúncio novo com o botão de WhatsApp;
+  - o passo do publicador (`anuncios_passo.rodar`) ganha a volta "avisar o Atende" para o anúncio com número da
+    Meta e com atendimento cujo estado ainda não foi confirmado.
+  - Testes no Marketing. Commit no repositório do Marketing, citando `#2594`.
+- **O restart do Marketing:** `axiamarketing-publicador` e `axiamarketing-backend` juntos (#1291), depois da
+  migração 063.
+
 ## O que só você pode fazer
 
-- **Fechar a maquete** do editor da tela Chaves (passo 9) antes de ele ser codificado.
 - **Ligar a chave** "A OlivIA atende o produtor do anúncio de cooperantes" na tela Chaves, depois da prova do
   passo 14.
-- **Publicar o anúncio e registrar o número dele** na tela Chaves, grupo OlivIA, na lista de anúncios de
-  cooperante. O número aparece no cartão do ANU-0001, no AxiaMarketing, depois que a Meta o publica. **Publicar
-  só depois de a chave estar ligada:** antes disso, quem tocar ouve que não há demanda.
+- **Publicar o ANU-0001 só depois de a chave estar ligada.** O número vai sozinho do Marketing ao Atende quando a
+  Meta cria o anúncio; antes de a chave estar ligada, quem tocar ouve que não há demanda.
 - **Dizer "pode devolver"** para a devolução do passo 15.
 
 ```pos-entrega
-dono=fechar a maquete do editor da tela Chaves; ligar olivia.atende_cooperante na tela Chaves depois da prova; publicar o ANU-0001 e registrar o numero do anuncio na lista de anuncios de cooperante
+dono=ligar olivia.atende_cooperante na tela Chaves depois da prova; publicar o ANU-0001 so com a chave ligada
 ```
 
 O restart não está no bloco: o catálogo do `plano` não aceita os serviços do AxiaAtende. O passo 13 o faz pela

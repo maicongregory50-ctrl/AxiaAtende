@@ -5,7 +5,8 @@ Guia dela: docs/olivia/cooperante.md (as quatro promessas do anuncio, e so elas)
 que responde a quem JA tem contrato e recebeu um aviso.
 
 QUEM ENTRA (D1, D2, D3): a mensagem cuja referencia de anuncio (`Entrada.anuncio`, o `referral.source_id`) esta na
-lista `olivia.cooperante_anuncios` (D8, registrada por uma pessoa na tela Chaves) e nao e de uma vaga aberta (a vaga
+tabela `atendimento.anuncios` como de cooperante (D8: o publicador do AxiaMarketing a avisa sozinho, pela porta
+`POST /pedido/anuncio`, ao criar o anuncio na Meta) e nao e de uma vaga aberta (a vaga
 vence); ou a conversa ja marcada `cooperante` (as mensagens seguintes nao trazem a referencia); ou quem a OlivIA, no
 modo de fora, levou para ca pela ferramenta `conversa_de_cooperante` (a segunda rede, D2). Quem e da casa continua
 no modo casa. Precedencia no motor: casa -> vaga -> cooperante -> o resto (o filtro de fornecedor, a regra da regiao
@@ -33,7 +34,6 @@ from . import internos
 
 AJUSTE = "olivia.atende_cooperante"
 AJUSTE_DESTINO = "olivia.cooperante_destino"
-AJUSTE_ANUNCIOS = "olivia.cooperante_anuncios"
 GUIA = Path(__file__).resolve().parent.parent / "docs" / "olivia" / "cooperante.md"
 MARCA = "cooperante"                     # `leads.finalidade` comeca com isto (lead.MARCAS)
 ORIGENS = {"anuncio": "veio do anúncio de cooperantes", "assunto": "pelo assunto (sem o anúncio)"}
@@ -63,8 +63,10 @@ def ligado(con) -> bool:
 
 
 def anuncios(con) -> list[str]:
-    v = _ajuste(con, AJUSTE_ANUNCIOS, [])
-    return [str(x).strip() for x in v if str(x).strip()] if isinstance(v, list) else []
+    """D8: os numeros da Meta dos anuncios de cooperante que o Marketing avisou (`atendimento.anuncios`). Todos os
+    estados contam: quem toca num anuncio que acabou de encerrar ainda e o produtor do anuncio."""
+    return [r["meta_id"] for r in con.execute(
+        "SELECT meta_id FROM atendimento.anuncios WHERE atendimento = 'cooperante' ORDER BY meta_id")]
 
 
 def destino(con):
@@ -607,7 +609,7 @@ def do_dia(con, desde: datetime) -> dict:
 
 def anuncios_desconhecidos(con, desde: datetime) -> int:
     """Quantas pessoas chegaram por um anuncio que ninguem registrou (nem vaga, nem cooperante) desde `desde`."""
-    conhecidos = anuncios(con) + [str(a) for v in con.execute("SELECT anuncio_ids FROM atendimento.vagas")
+    conhecidos = [r["meta_id"] for r in con.execute("SELECT meta_id FROM atendimento.anuncios")] + [str(a) for v in con.execute("SELECT anuncio_ids FROM atendimento.vagas")
                                   for a in (v["anuncio_ids"] or [])]
     r = con.execute(
         """SELECT count(DISTINCT corpo->'msg'->>'from') AS n FROM atendimento.eventos_meta

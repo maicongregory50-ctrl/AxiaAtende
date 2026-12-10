@@ -2513,8 +2513,8 @@ def resumo_do_dia(n: int, bem: int, sem: list, n_recusadas: int, recusadas: list
             cooperante["conversas"], "" if cooperante["conversas"] == 1 else "s", cooperante["fichas"],
             "" if cooperante["fichas"] == 1 else "s", "" if cooperante["fichas"] == 1 else "s", cooperante["com_erro"]))
         if cooperante.get("anuncio_desconhecido"):
-            partes.append("%d pessoa%s chegou por um anúncio que não está registrado (nem vaga, nem cooperante): "
-                          "registre o número na tela Chaves" % (cooperante["anuncio_desconhecido"],
+            partes.append("%d pessoa%s chegou por um anúncio que o atendimento não conhece (nem vaga, nem anúncio "
+                          "do Marketing marcado para um atendimento)" % (cooperante["anuncio_desconhecido"],
                                                                  "" if cooperante["anuncio_desconhecido"] == 1 else "s"))
     return ", ".join(partes) + "."
 

@@ -7,7 +7,7 @@ de teste. O que se prova:
 - o que vai ao modelo (D4, D5): o guia, sem o rascunho de 18/11, sem a regra da regiao distante; o que ja foi dito;
 - as marcas do codigo (D6), a ficha a DJ com o cartao depois (D7), a ficha atualizada, a trava de fala (D9);
 - a segunda rede (D2): a ferramenta so com a chave, e ela marca a conversa;
-- a ficha da conversa parada, o vigia, a Recepcao e o editor da tela Chaves (D8, D10, D11).
+- a porta do Marketing (D8), a ficha da conversa parada, o vigia, a Recepcao e a chave (D10, D11).
 """
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -51,7 +51,9 @@ def base(cfg):
         d = con.execute("UPDATE atendimento.destinos SET whatsapp = %s, ativo = true WHERE nome = 'Djeison de Oliveira' "
                         "RETURNING id", (DJ,)).fetchone()["id"]
     _ajuste(c, multiplicador.AJUSTE_DESTINO, str(d))
-    _ajuste(c, multiplicador.AJUSTE_ANUNCIOS, '["%s"]' % ANUNCIO)
+    with conexao(c) as con:   # D8: o aviso do Marketing, como a porta /pedido/anuncio grava
+        con.execute("INSERT INTO atendimento.anuncios (meta_id, codigo, atendimento, estado) VALUES (%s, 'ANU-0001', "
+                    "'cooperante', 'rodando')", (ANUNCIO,))
     return c
 
 
@@ -82,9 +84,9 @@ def ficha(cfg):
 def test_a_migracao_nasce_desligada_com_a_lista_vazia(cfg):
     v = {r["chave"]: r["valor"] for r in ler(cfg, """SELECT chave, valor FROM atendimento.ajustes
                                                        WHERE chave LIKE 'olivia.%%cooperante%%'""")}
+    assert ler(cfg, "SELECT count(*) AS n FROM atendimento.anuncios")[0]["n"] == 0
     dj = ler(cfg, "SELECT id FROM atendimento.destinos WHERE nome = 'Djeison de Oliveira'")[0]["id"]
-    assert v == {"olivia.atende_cooperante": False, "olivia.cooperante_destino": dj,
-                 "olivia.cooperante_anuncios": []}   # o destino lido pelo nome, nunca escrito a mao
+    assert v == {"olivia.atende_cooperante": False, "olivia.cooperante_destino": dj}   # lido pelo nome
     assert ler(cfg, """SELECT column_default FROM information_schema.columns WHERE table_schema = 'atendimento'
                         AND table_name = 'conversas' AND column_name = 'cooperante'""")[0]["column_default"] == "false"
 
@@ -306,7 +308,7 @@ def test_o_vigia_conta_e_acusa_o_anuncio_desconhecido(ligada):
         d = multiplicador.do_dia(con, AGORA - timedelta(hours=24))
     assert d == {"conversas": 1, "fichas": 1, "com_erro": 0, "anuncio_desconhecido": 1}
     r = olivia.resumo_do_dia(2, 1, [], 0, [], cooperante=d)
-    assert "cooperante: 1 conversa, 1 ficha entregue" in r and "anúncio que não está registrado" in r
+    assert "cooperante: 1 conversa, 1 ficha entregue" in r and "anúncio que o atendimento não conhece" in r
 
 
 def test_a_recepcao_mostra_o_assunto_e_o_tipo():
@@ -317,7 +319,7 @@ def test_a_recepcao_mostra_o_assunto_e_o_tipo():
     assert RL.tipo({"papeis": ["cliente"], "finalidades": []}, 1, False, True) == "cliente"
 
 
-# ── a tela Chaves (D8, D10) ────────────────────────────────────────────────────────────────────
+# ── a chave e a porta do Marketing (D8, D10) ────────────────────────────────────────────────────────────────────
 
 def test_ligar_exige_o_destino(base):
     _ajuste(base, multiplicador.AJUSTE_DESTINO, "null")
@@ -329,18 +331,20 @@ def test_ligar_exige_o_destino(base):
         assert chaves.mudar(con, multiplicador.AJUSTE, True, "Maicon", "tela") == ""
 
 
-def test_o_editor_da_lista_e_do_destino(base):
-    with conexao(base) as con:
-        con.execute("INSERT INTO atendimento.vagas (titulo, anuncio_ids) VALUES ('Auxiliar', '{555}')")
-        inativo = con.execute("INSERT INTO atendimento.destinos (nome, whatsapp, ativo) VALUES ('Velho', '5549988880000', false) "
-                              "RETURNING id").fetchone()["id"]
-    with conexao(base) as con:
-        assert "dígitos" in chaves.editar_na_tela(con, multiplicador.AJUSTE_ANUNCIOS, ["12a"], "Maicon")
-        assert "Auxiliar" in chaves.editar_na_tela(con, multiplicador.AJUSTE_ANUNCIOS, ["555"], "Maicon")
-        assert "não existe" in chaves.editar_na_tela(con, multiplicador.AJUSTE_DESTINO, inativo, "Maicon")
-        assert "nao se edita" in chaves.editar_na_tela(con, "olivia.qualifica_estados", ["SC"], "Maicon")
-        assert chaves.editar_na_tela(con, multiplicador.AJUSTE_ANUNCIOS, [" 777 ", "777", "888"], "Maicon") == ""
-        assert multiplicador.anuncios(con) == ["777", "888"]
-    h = ler(base, "SELECT quem, por, depois FROM atendimento.chaves_mudancas WHERE chave = %s",
-            multiplicador.AJUSTE_ANUNCIOS)
-    assert h[-1]["quem"] == "Maicon" and h[-1]["por"] == "tela" and h[-1]["depois"] == ["777", "888"]
+def test_a_porta_do_marketing_grava_e_atualiza_o_anuncio(cfg):
+    """D8: o publicador do Marketing avisa o anuncio criado na Meta e cada mudanca de estado; sem a chave, 403."""
+    from fastapi.testclient import TestClient
+    from backend.main import criar_app
+    c = replace(cfg, chave_pedido="chave-do-marketing")
+    chave = {"X-Axiaatende-Chave": "chave-do-marketing"}
+    corpo = {"codigo": "ANU-0001", "meta_id": "120214000000000099", "atendimento": "cooperante", "estado": "rodando"}
+    with TestClient(criar_app(c)) as t:
+        assert t.post("/pedido/anuncio", json=corpo).status_code == 403
+        assert t.post("/pedido/anuncio", json=dict(corpo, atendimento="venda"), headers=chave).status_code == 422
+        assert t.post("/pedido/anuncio", json=dict(corpo, meta_id="12a"), headers=chave).status_code == 422
+        assert t.post("/pedido/anuncio", json=corpo, headers=chave).status_code == 200
+        assert t.post("/pedido/anuncio", json=dict(corpo, estado="pausado"), headers=chave).status_code == 200
+    r = ler(c, "SELECT * FROM atendimento.anuncios")
+    assert len(r) == 1 and r[0]["estado"] == "pausado" and r[0]["codigo"] == "ANU-0001"
+    with conexao(c) as con:
+        assert multiplicador.anuncios(con) == ["120214000000000099"] and multiplicador.do_anuncio(con, "120214000000000099")

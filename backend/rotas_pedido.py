@@ -60,6 +60,14 @@ class LoteUsoIA(BaseModel):
     usos: list[UsoIA] = Field(min_length=1, max_length=200)
 
 
+class AnuncioPago(BaseModel):
+    """#2594 (D8): o anuncio pago que o Marketing criou na Meta e que leva a um atendimento."""
+    codigo: str = Field(pattern=r"^ANU-[0-9]{4,}$")
+    meta_id: str = Field(pattern=r"^[0-9]{5,30}$")
+    atendimento: Literal["cooperante"]
+    estado: Literal["aprovado", "rodando", "pausado", "encerrado", "recusado", "falhou", "cancelado"]
+
+
 class Pedido(BaseModel):
     pedido_ref: str = Field(min_length=1, max_length=120)
     tipo: Literal["material", "direta"] = "material"
@@ -360,5 +368,19 @@ def rotas(cfg) -> APIRouter:
                        ON CONFLICT (origem, id_origem) DO NOTHING""",
                     (u.em, u.id, u.funcao, u.modelo, u.entrada, u.saida))
         return {"aceitos": [u.id for u in lote.usos]}
+
+    @r.post("/pedido/anuncio")
+    def receber_anuncio(a: AnuncioPago, x_axiaatende_chave: str | None = Header(default=None)):
+        """#2594 (D8): o publicador do Marketing EMPURRA o anuncio pago que leva a um atendimento -- ao criar na Meta
+        e a cada mudanca de estado. Idempotente pelo numero da Meta: o aviso repetido so atualiza o estado. A seta da
+        casa nao inverte: o Atende nunca chama o Marketing."""
+        conferir(x_axiaatende_chave)
+        with conexao(cfg) as con:
+            con.execute(
+                """INSERT INTO atendimento.anuncios (meta_id, codigo, atendimento, estado) VALUES (%s, %s, %s, %s)
+                   ON CONFLICT (meta_id) DO UPDATE SET codigo = excluded.codigo, atendimento = excluded.atendimento,
+                          estado = excluded.estado, atualizado_em = now()""",
+                (a.meta_id, a.codigo, a.atendimento, a.estado))
+        return {"meta_id": a.meta_id, "estado": a.estado}
 
     return r
