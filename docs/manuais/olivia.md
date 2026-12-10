@@ -364,10 +364,13 @@ autenticado são os próximos degraus, em chamados próprios.
 8e. **O comprador que responde ao pedido de venda** (#1927), com a chave `pedido.envio_ao_comprador` ligada
    (aba **Chaves**, grupo Envios e material; nasce desligada) e a da carteira (`olivia.atende_carteira`).
    - **De onde vem.** No ERP, na lista de Pedidos de Venda, quem cuida dos pedidos aperta o botão do WhatsApp.
-     As telas trazem o pedido (com o PDF e um resumo) a cada minuto, e o recepcionista manda o modelo
-     `pedido_de_venda` (Utilidade, PDF no cabeçalho) ao comprador: *"Olá, João! Segue o pedido PED-… da
-     Sementes Renascer, de 09/12/2026. Situação: aprovado. Qualquer dúvida sobre o pedido, é só responder por
-     aqui."* O estado (saiu, entregue, lido, não saiu) volta ao ERP, que o mostra debaixo do número do pedido.
+     As telas trazem o pedido (o PDF, a página em imagem e um resumo) a cada minuto, e o recepcionista manda ao
+     comprador: *"Olá, João! Segue o pedido PED-… da Sementes Renascer, de 09/12/2026. Situação: aprovado.
+     Qualquer dúvida sobre o pedido, é só responder por aqui."* Com a chave `pedido.com_imagem` ligada (aba
+     **Chaves**, nasce desligada), vai o modelo `pedido_de_venda_imagem`: a página do pedido em imagem, aberta na
+     conversa, e o botão **Receber o PDF**, cujo toque manda o arquivo na hora (só a quem recebeu aquele pedido).
+     Desligada, ou sem a imagem, vai o `pedido_de_venda` (o PDF no cabeçalho, que chega como cartão fechado). O
+     estado (saiu, entregue, lido, não saiu) volta ao ERP, que o mostra debaixo do número do pedido.
    - **Quem entra.** Quem recebeu um pedido nos **últimos 7 dias** e escreve texto, desde que seja cliente do
      cadastro (item 8a), mesmo com `olivia.carteira_sempre` desligada. Quem recebeu um boletim com *Quero saber
      mais* nos 7 dias continua na conversa do boletim (item 8).
@@ -385,6 +388,8 @@ autenticado são os próximos degraus, em chamados próprios.
      *Pedido vai ao comprador* (painel Chaves e serviços) esconde o botão.
    - **Pré-requisito.** O modelo `pedido_de_venda` aprovado na Meta (proposto com `python -m backend.modelos_meta --propor
      --so pedido_de_venda --documento <um PDF de pedido>`). Sem a aprovação, o envio sai como **não saiu** com o motivo da Meta.
+     Para a imagem, o `pedido_de_venda_imagem` aprovado (`--propor --so pedido_de_venda_imagem --imagem <um JPG de
+     pedido>`) **antes** de ligar `pedido.com_imagem`.
 
 9. **Corrigir a base:** edite `C:\AxiaAtende\docs\olivia\base-da-empresa.md`. Cada afirmação traz a fonte
    e a data entre colchetes (a OlivIA não as repete à pessoa). A OlivIA relê o arquivo sozinha quando

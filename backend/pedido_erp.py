@@ -20,10 +20,13 @@ from pathlib import Path
 
 from . import erp
 from .banco import conexao
-from .envio import com_nove, modelo_do_uso, parametros, so_digitos
+from .envio import com_nove, modelo, modelo_do_uso, parametros, so_digitos
 
 INTERVALO_SEGUNDOS = 60
 AJUSTE = "pedido.envio_ao_comprador"
+#: #1927 B (dono, 10/12): ligada, o pedido sai com a pagina em IMAGEM e o botao "Receber o PDF" (097)
+AJUSTE_IMAGEM = "pedido.com_imagem"
+MODELO_IMAGEM = "pedido_de_venda_imagem"
 #: quanto tempo depois do envio a resposta do comprador ainda e "sobre o pedido" (D4): o mesmo dos 7 dias do
 #: boletim na carteira (`interesse.DIAS`)
 DIAS_DA_CONVERSA = 7
@@ -66,7 +69,13 @@ def resumo_do(p: dict) -> str:
     return "\n".join(linhas)
 
 
-def volta(cfg, ir=erp.pedidos_ao_comprador, pdf=erp.pedido_pdf, estado=erp.estado_do_pedido) -> dict:
+def jpg_do(arquivo: str) -> Path:
+    """A imagem do pedido mora ao lado do PDF, com o mesmo nome."""
+    return Path(arquivo).with_suffix(".jpg")
+
+
+def volta(cfg, ir=erp.pedidos_ao_comprador, pdf=erp.pedido_pdf, estado=erp.estado_do_pedido,
+          jpg=erp.pedido_jpg) -> dict:
     """Uma volta das TELAS. Devolve a contagem, ou {"erro": motivo}. Sem o segredo, nem tenta."""
     if not cfg.erp_segredo:
         return {"erro": "a ligação com o ERP não está ligada"}
@@ -84,6 +93,7 @@ def volta(cfg, ir=erp.pedidos_ao_comprador, pdf=erp.pedido_pdf, estado=erp.estad
                              (vivos,)).fetchall():
             try:
                 Path(x["arquivo"]).unlink(missing_ok=True)
+                jpg_do(x["arquivo"]).unlink(missing_ok=True)
             except OSError:
                 pass
         ja = {x["erp_envio_id"] for x in con.execute("SELECT erp_envio_id FROM atendimento.pedidos_envios").fetchall()}
@@ -99,6 +109,10 @@ def volta(cfg, ir=erp.pedidos_ao_comprador, pdf=erp.pedido_pdf, estado=erp.estad
         except (erp.ErpIndisponivel, OSError) as e:
             print("pedido: PDF do envio %s: %s" % (p["id"], e), flush=True)
             continue   # tenta na proxima volta
+        try:   # a imagem (B): sem ela, o pedido sai com o PDF no cabecalho, como antes
+            jpg_do(str(caminho)).write_bytes(jpg(cfg, token, p["id"]))
+        except (erp.ErpIndisponivel, OSError) as e:
+            print("pedido: imagem do envio %s: %s" % (p["id"], e), flush=True)
         with conexao(cfg) as con:
             con.execute(
                 """INSERT INTO atendimento.pedidos_envios (erp_envio_id, erp_pedido_id, numero_pedido, data_pedido,
@@ -133,13 +147,20 @@ def volta(cfg, ir=erp.pedidos_ao_comprador, pdf=erp.pedido_pdf, estado=erp.estad
 
 # ── o RECEPCIONISTA ──────────────────────────────────────────────────────────────────────────────
 
+def com_imagem(con) -> bool:
+    r = con.execute("SELECT valor FROM atendimento.ajustes WHERE chave = %s", (AJUSTE_IMAGEM,)).fetchone()
+    return bool(r and r["valor"] is True)
+
+
 def mandar(con, saida, agora: datetime | None = None) -> int:
-    """Manda o modelo com o PDF aos pedidos que as telas enfileiraram. Desligado, nada sai."""
+    """Manda o modelo aos pedidos que as telas enfileiraram. Desligado, nada sai. Com `pedido.com_imagem` ligada e
+    a imagem baixada, sai o modelo da imagem com o botao "Receber o PDF"; senao, o do PDF no cabecalho."""
     if not ligado(con):
         return 0
     agora = agora or datetime.now(timezone.utc)
     saiu = 0
-    m = modelo_do_uso(con, "pedido")
+    m = modelo(con, "pedido_de_venda") or modelo_do_uso(con, "pedido")
+    mi = modelo(con, MODELO_IMAGEM) if com_imagem(con) else None
     for p in con.execute("""SELECT * FROM atendimento.pedidos_envios WHERE estado = 'a_enviar' AND erro = ''
                              ORDER BY id LIMIT 10""").fetchall():
         try:
@@ -149,8 +170,13 @@ def mandar(con, saida, agora: datetime | None = None) -> int:
             nome = Path(p["arquivo"]).name.split("-", 1)[-1]
             fontes = {"primeiro_nome": primeiro_nome(p["contato_nome"]), "numero_pedido": p["numero_pedido"],
                       "data_pedido": p["data_pedido"], "situacao": p["situacao"]}
-            w = saida.modelo(p["para_whatsapp"], m["nome"], m["idioma"], parametros(m, fontes),
-                             documento=(dados, nome))
+            img = jpg_do(p["arquivo"])
+            if mi and img.is_file():
+                w = saida.modelo(p["para_whatsapp"], mi["nome"], mi["idioma"], parametros(mi, fontes),
+                                 imagem=img.read_bytes(), botoes=["pedido:%d:pdf" % p["id"]])
+            else:
+                w = saida.modelo(p["para_whatsapp"], m["nome"], m["idioma"], parametros(m, fontes),
+                                 documento=(dados, nome))
             con.execute("""UPDATE atendimento.pedidos_envios SET estado = 'enviada', enviado_em = %s, estado_em = %s,
                                   wamid = %s WHERE id = %s""", (agora, agora, w or "", p["id"]))
             if w:   # a Recepcao mostra a conversa a partir de `enviadas`, e o status da Meta acha a linha por ela
@@ -163,6 +189,37 @@ def mandar(con, saida, agora: datetime | None = None) -> int:
             con.execute("""UPDATE atendimento.pedidos_envios SET estado = 'falhou', erro = %s, estado_em = %s
                             WHERE id = %s""", (motivo, agora, p["id"]))
     return saiu
+
+
+SEM_PDF = "O PDF deste pedido não está mais aqui. Peça ao seu vendedor, ou responda por aqui que avisamos."
+
+
+def tocar(con, saida, e, agora: datetime) -> None:
+    """O toque em "Receber o PDF" (`pedido:<id>:pdf`). O toque abre a janela de 24 h: o PDF sai como documento.
+    So a quem recebeu aquele pedido; o toque repetido manda de novo. NUNCA levanta."""
+    partes = (e.toque or "").split(":")
+    try:
+        envio_id = int(partes[1])
+    except (IndexError, ValueError):
+        return
+    numero = com_nove(so_digitos(e.pessoa.wa_id or ""))
+    p = con.execute("SELECT * FROM atendimento.pedidos_envios WHERE id = %s", (envio_id,)).fetchone()
+    if not p or not numero or p["para_whatsapp"] != numero:
+        print("pedido: toque no PDF do envio %s de outro numero ou sem envio" % envio_id, flush=True)
+        return
+    try:
+        arq = Path(p["arquivo"])
+        if arq.is_file():
+            nome = arq.name.split("-", 1)[-1]
+            w, tipo, resumo = saida.documento(numero, arq.read_bytes(), nome), "documento", "PDF do pedido %s" % nome
+        else:
+            w, tipo, resumo = saida.texto(numero, SEM_PDF), "texto", SEM_PDF
+    except Exception as falha:   # noqa: BLE001 -- o toque nunca derruba o recepcionista
+        print("pedido: PDF do envio %s nao saiu: %s" % (envio_id, type(falha).__name__), flush=True)
+        return
+    if w:
+        con.execute("""INSERT INTO atendimento.enviadas (wamid, para, tipo, resumo) VALUES (%s, %s, %s, %s)
+                       ON CONFLICT (wamid) DO NOTHING""", (w, numero, tipo, resumo))
 
 
 def aplicar_status(con, wamid: str, novo: str, erro: str, agora: datetime) -> None:

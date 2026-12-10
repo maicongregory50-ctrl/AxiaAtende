@@ -43,9 +43,14 @@ class ErpFalso:
     def estado(self, cfg, token, envio_id, estado, motivo="", wamid=""):
         self.estados.append((envio_id, estado, motivo, wamid))
 
+    def jpg(self, cfg, token, envio_id):
+        if getattr(self, "sem_imagem", False):
+            raise erp.ErpIndisponivel("a imagem do pedido não veio (404)")
+        return b"JPG pedido"
+
 
 def _volta(cfg, e):
-    return pedido_erp.volta(cfg, ir=e.ir, pdf=e.pdf, estado=e.estado)
+    return pedido_erp.volta(cfg, ir=e.ir, pdf=e.pdf, estado=e.estado, jpg=e.jpg)
 
 
 def _linha(cfg):
@@ -61,7 +66,7 @@ def _mandar(cfg, saida, agora=AGORA):
 def test_a_chave_nasce_desligada_e_o_modelo_existe(cfg):
     with conexao(cfg) as con:
         assert pedido_erp.ligado(con) is False
-        m = con.execute("SELECT * FROM atendimento.modelos WHERE uso = 'pedido'").fetchone()
+        m = con.execute("SELECT * FROM atendimento.modelos WHERE nome = 'pedido_de_venda'").fetchone()
     assert (m["nome"], m["categoria"], m["botao"], m["cabecalho_documento"]) == (
         "pedido_de_venda", "UTILITY", "nenhum", True)
     assert m["variaveis"] == ["primeiro_nome", "numero_pedido", "data_pedido", "situacao"]
@@ -219,3 +224,97 @@ def test_todo_modelo_do_cadastro_monta_a_proposta_da_meta(cfg):
     for m in ms:
         partes = modelos_meta.componentes(m, "h:imagem", "h:documento")
         assert any(p["type"] == "BODY" for p in partes), m["nome"]
+
+
+# ── o caminho B (dono, 10/12): a pagina em imagem e o botao "Receber o PDF" (097) ─────────────────────
+
+def _com_imagem(cfg, ligar=True):
+    with conexao(cfg) as con:
+        con.execute("UPDATE atendimento.ajustes SET valor = %s::jsonb WHERE chave = %s",
+                    ("true" if ligar else "false", pedido_erp.AJUSTE_IMAGEM))
+
+
+def _toque(numero, envio_id):
+    from backend.motor import Entrada, Pessoa
+    return Entrada(wamid="wamid.toque.%s" % envio_id, pessoa=Pessoa(bsuid="", wa_id=numero, nome="João"),
+                   toque="pedido:%d:pdf" % envio_id, tipo="button")
+
+
+def test_o_modelo_da_imagem_nasce_com_o_mesmo_texto_e_a_chave_desligada(cfg):
+    with conexao(cfg) as con:
+        assert pedido_erp.com_imagem(con) is False
+        a = con.execute("SELECT * FROM atendimento.modelos WHERE nome = 'pedido_de_venda'").fetchone()
+        b = con.execute("SELECT * FROM atendimento.modelos WHERE nome = %s", (pedido_erp.MODELO_IMAGEM,)).fetchone()
+    assert (b["cabecalho_imagem"], b["cabecalho_documento"], b["botao"]) == (True, False, "receber_pdf")
+    assert (b["texto"], b["variaveis"]) == (a["texto"], a["variaveis"])
+
+
+def test_a_proposta_do_modelo_da_imagem_leva_o_botao_receber_o_pdf(cfg):
+    from backend import modelos_meta
+    with conexao(cfg) as con:
+        m = dict(con.execute("SELECT * FROM atendimento.modelos WHERE nome = %s", (pedido_erp.MODELO_IMAGEM,)).fetchone())
+    partes = modelos_meta.componentes(m, "h:imagem")
+    assert partes[0] == {"type": "HEADER", "format": "IMAGE", "example": {"header_handle": ["h:imagem"]}}
+    assert partes[-1] == {"type": "BUTTONS", "buttons": [{"type": "QUICK_REPLY", "text": "Receber o PDF"}]}
+
+
+def test_com_imagem_ligada_sai_a_imagem_com_o_botao(ligado):
+    _com_imagem(ligado)
+    _volta(ligado, ErpFalso([PENDENTE]))
+    linha = _linha(ligado)
+    assert pedido_erp.jpg_do(linha["arquivo"]).read_bytes() == b"JPG pedido"
+    s = SaidaFalsa()
+    assert _mandar(ligado, s) == 1
+    (m,) = s.modelos
+    assert (m["nome"], m["imagem"], m["documento"]) == (pedido_erp.MODELO_IMAGEM, b"JPG pedido", None)
+    assert m["botoes"] == ["pedido:%d:pdf" % linha["id"]]
+    assert m["corpo"] == ["João", "PED-2026-1473", "09/12/2026", "aprovado"]
+
+
+def test_sem_a_imagem_sai_o_pdf_como_antes(ligado):
+    _com_imagem(ligado)
+    e = ErpFalso([PENDENTE])
+    e.sem_imagem = True                       # ERP sem a rota da imagem, ou a imagem falhou
+    _volta(ligado, e)
+    s = SaidaFalsa()
+    _mandar(ligado, s)
+    assert s.modelos[0]["nome"] == "pedido_de_venda" and s.modelos[0]["documento"]
+
+
+def test_o_toque_manda_o_pdf_so_a_quem_recebeu(ligado):
+    _com_imagem(ligado)
+    _volta(ligado, ErpFalso([PENDENTE]))
+    _mandar(ligado, SaidaFalsa())
+    envio_id = _linha(ligado)["id"]
+    s = SaidaFalsa()
+    from itertools import count
+    s._n = count(100)                         # wamids diferentes dos do envio do modelo
+    with conexao(ligado) as con:
+        pedido_erp.tocar(con, s, _toque("5549000000000", envio_id), AGORA)   # outro numero: nada
+        assert not s.enviadas
+        pedido_erp.tocar(con, s, _toque(COMPRADOR, envio_id), AGORA)
+        assert s.documentos == [(COMPRADOR, b"%PDF-1.4 pedido", "PED-2026-1473.pdf")]
+        r = con.execute("SELECT tipo FROM atendimento.enviadas WHERE wamid = %s", ("wamid.saida.100",)).fetchone()
+    assert r and r["tipo"] == "documento"
+
+
+def test_o_toque_sem_o_arquivo_explica(ligado):
+    _volta(ligado, ErpFalso([PENDENTE]))
+    linha = _linha(ligado)
+    from pathlib import Path
+    Path(linha["arquivo"]).unlink()
+    s = SaidaFalsa()
+    with conexao(ligado) as con:
+        pedido_erp.tocar(con, s, _toque(COMPRADOR, linha["id"]), AGORA)
+    assert s.enviadas == [("texto", COMPRADOR, pedido_erp.SEM_PDF, [])]
+
+
+def test_o_motor_leva_o_toque_ao_pedido(ligado):
+    from backend import motor
+    _volta(ligado, ErpFalso([PENDENTE]))
+    envio_id = _linha(ligado)["id"]
+    s = SaidaFalsa()
+    with conexao(ligado) as con:
+        motor.tratar(con, s, None, _toque(COMPRADOR, envio_id), AGORA)
+    assert [x[0] for x in s.enviadas] == ["documento"]
+

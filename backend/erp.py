@@ -620,6 +620,16 @@ def pedido_pdf(cfg, token: str, envio_id: int) -> bytes:
         raise ErpIndisponivel("o ERP não respondeu") from None
 
 
+def pedido_jpg(cfg, token: str, envio_id: int) -> bytes:
+    """#1927 B: a pagina do pedido em imagem (o ERP a tira do mesmo PDF)."""
+    try:
+        return _baixar(cfg.erp_url.rstrip("/") + "/pedidos/agente/envios/%d/pedido.jpg" % int(envio_id), token)
+    except urllib.error.HTTPError as e:
+        raise ErpIndisponivel("a imagem do pedido não veio (%d)" % e.code) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ErpIndisponivel("o ERP não respondeu") from None
+
+
 def estado_do_pedido(cfg, token: str, envio_id: int, estado: str, motivo: str = "", wamid: str = "") -> None:
     """ENVIADO, ENTREGUE, LIDO ou FALHOU. 404 = o pedido de envio nao existe mais (nada a fazer)."""
     corpo = {"estado": estado, "motivo": (motivo or "")[:500] or None, "ref_externa": (wamid or "")[:120] or None}

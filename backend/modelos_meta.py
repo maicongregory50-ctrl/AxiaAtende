@@ -43,6 +43,8 @@ BOTAO_CIENTE = "Recebi e estou ciente"
 BOTAO_SABER = "Quero saber mais"
 #: #1620: o material personalizado -- UMA resposta rapida, com a carga do "Quero receber" (`envio:<id>:quero`).
 BOTAO_RECEBER = "Receber as demais"
+#: #1927: o pedido em imagem; o toque manda o PDF (pedido_erp.tocar)
+BOTAO_PDF = "Receber o PDF"
 #: O endereco publico do recepcionista (Funnel 443). O botao da direta termina em {{1}} = o codigo.
 ENDERECO_FALAR = "https://serverrenascer.taild57672.ts.net/falar/"
 LIMITE_BOTAO = 25
@@ -155,6 +157,8 @@ def componentes(m: dict, cabecalho: str | None = None, documento: str | None = N
     elif m["botao"] == "receber_demais":
         # #1620: o material personalizado -- a primeira arte no cabecalho, as demais num toque (envio._mensagem)
         saida.append({"type": "BUTTONS", "buttons": [{"type": "QUICK_REPLY", "text": BOTAO_RECEBER}]})
+    elif m["botao"] == "receber_pdf":
+        saida.append({"type": "BUTTONS", "buttons": [{"type": "QUICK_REPLY", "text": BOTAO_PDF}]})
     elif m["botao"] == "ver":
         saida.append({"type": "BUTTONS", "buttons": [{"type": "QUICK_REPLY", "text": BOTAO_VER}]})
     elif m["botao"] == "ciente":

@@ -762,6 +762,11 @@ def tratar(con, saida: Saida, ia, e: Entrada, agora: datetime, envio=None, campo
         from . import cooperante
         if cooperante.tratar(con, saida, e, agora):
             return
+    # #1927 B: "Receber o PDF" do pedido de venda. Nao abre menu nem OlivIA.
+    if e.toque and e.toque.startswith("pedido:"):
+        from . import pedido_erp
+        pedido_erp.tocar(con, saida, e, agora)
+        return
     if e.toque and e.toque.startswith("envio:"):
         if envio is not None:
             envio.tratar_toque(con, saida, e, agora)

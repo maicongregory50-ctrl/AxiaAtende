@@ -84,6 +84,9 @@ def test_os_dois_modelos_e_a_chave_desligada(cfg):
 
 def test_a_volta_recusa_com_envio_e_desfaz_sem(cfg, ligado, imagens):  # noqa: F811
     volta = (migracoes.PASTA / "080_material_personalizado_VOLTA.sql").read_text(encoding="utf-8")
+    # #1927: as mudancas de depois da 080 que tocam os mesmos CHECK voltam antes (a ordem de uma volta real)
+    depois = [(migracoes.PASTA / n).read_text(encoding="utf-8")
+              for n in ("097_pedido_com_imagem_VOLTA.sql", "096_pedido_ao_comprador_VOLTA.sql")]
     pedir(ligado, _pedido(imagens))
     with pytest.raises(psycopg.errors.RaiseException, match="VOLTA da 080"):
         with conexao(cfg) as con:
@@ -91,6 +94,8 @@ def test_a_volta_recusa_com_envio_e_desfaz_sem(cfg, ligado, imagens):  # noqa: F
     with conexao(cfg) as con:
         con.execute("DELETE FROM atendimento.envio_destinatarios")
         con.execute("DELETE FROM atendimento.envios")
+        for v in depois:
+            con.execute(v)
         con.execute(volta)
         assert con.execute("SELECT count(*) AS n FROM atendimento.modelos WHERE nome LIKE 'material_%'").fetchone()["n"] == 0
         assert con.execute("SELECT 1 FROM atendimento.ajustes WHERE chave = 'material.personalizado'").fetchone() is None
@@ -98,7 +103,8 @@ def test_a_volta_recusa_com_envio_e_desfaz_sem(cfg, ligado, imagens):  # noqa: F
         with conexao(cfg) as con:
             con.execute("""INSERT INTO atendimento.modelos (nome, categoria, uso, variaveis, botao, texto)
                            VALUES ('x', 'MARKETING', 'personalizado', '{}', 'receber_demais', 'Oi')""")
-    assert migracoes.aplicar(cfg) == ["080_material_personalizado.sql"]   # e a ida volta inteira
+    assert migracoes.aplicar(cfg) == ["080_material_personalizado.sql", "096_pedido_ao_comprador.sql",
+                                      "097_pedido_com_imagem.sql"]   # e a ida volta inteira
     with conexao(cfg) as con:
         assert con.execute("SELECT count(*) AS n FROM atendimento.modelos WHERE nome LIKE 'material_%'").fetchone()["n"] == 2
 
