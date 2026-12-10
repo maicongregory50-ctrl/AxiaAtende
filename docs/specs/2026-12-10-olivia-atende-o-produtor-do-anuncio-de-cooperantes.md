@@ -1,7 +1,7 @@
 # OlivIA atende o produtor que chega pelo anúncio de cooperantes
 **Data:** 2026-12-10
 **Chamado:** #2594
-**Status:** PROPOSTO
+**Status:** APROVADO (dono, 10/12/2026)
 
 ## Contexto
 
