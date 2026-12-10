@@ -851,6 +851,15 @@ def tratar(con, saida: Saida, ia, e: Entrada, agora: datetime, envio=None, campo
         return
     if vaga.tratar(con, saida, ia, e, agora):
         return
+    # #2594 (D1, D3): o PRODUTOR DO ANUNCIO DE COOPERANTES, com a chave `olivia.atende_cooperante` ligada -- a
+    # referencia de um anuncio registrado como de cooperante, ou a conversa ja marcada. Depois da casa e da vaga (a
+    # vaga vence o mesmo numero de anuncio), e ANTES de tudo o que o desviaria: o chamado esperando, a logistica, o
+    # boleto, o cadastro reconhecido, a carteira, o portao do cliente e o modo de fora (filtro de fornecedor, regiao
+    # distante, ficha de empresa). Desligada, ou False dela: o caminho de hoje.
+    if olivia is not None:
+        from . import multiplicador
+        if multiplicador.atende(con, olivia, e, agora) and multiplicador.atender(con, saida, ia, e, agora):
+            return
     # #1222 (prova de 03/11/2026): quem tinha chamado esperando resposta E um cliente aberto escrevia sem
     # citar, e o cliente aberto tomava o texto como anotacao de contato antes de a OlivIA perguntar de
     # qual chamado era. Com chamado esperando, a oferta vem ANTES do cliente aberto; "Outro assunto"

@@ -687,6 +687,24 @@ def _colhe_proposta(con) -> bool:
     return proposta_frete.ligado(con)
 
 
+# #2594 (D2): a segunda rede do anuncio de cooperantes. Vale ACIMA da linha da base que manda quem quer multiplicar
+# a Fornecedores (que so vale com a chave desligada) e acima do filtro de fornecedor.
+REGRA_DO_COOPERANTE = (
+    "7c. PRODUTOR COOPERANTE: quem diz que quer multiplicar semente para a Renascer, ser cooperante, plantar semente "
+    "para a empresa, ou que viu o anúncio de cooperantes NÃO é fornecedor e não vai a Fornecedores (isto vale acima "
+    "da linha da BASE sobre multiplicar). Use conversa_de_cooperante na hora, antes de qualquer outra ferramenta.\n")
+FERRAMENTA_COOPERANTE = {
+    "name": "conversa_de_cooperante",
+    "description": "A pessoa quer multiplicar semente para a Renascer, ser produtor cooperante, ou viu o anúncio de "
+                   "cooperantes: a conversa passa a ser de cooperante. A resposta diz o que falar agora.",
+    "input_schema": {"type": "object", "properties": {}, "additionalProperties": False}}
+
+
+def _atende_cooperante(con) -> bool:
+    from . import multiplicador
+    return multiplicador.ligado(con)
+
+
 def _ve_fretes(con) -> bool:
     from . import fretes_erp
     return fretes_erp.ligado(con)
@@ -923,6 +941,8 @@ def instrucao(con) -> str:
         "Fornecedores. "
         + (REGRA_DO_FORNECEDOR_FILTRADO if filtra_fornecedor(con)
            else "Fornecedores é para quem quer oferecer produto ou serviço.\n")
+        # #2594 (D2): com `olivia.atende_cooperante`, quem quer multiplicar nao e fornecedor
+        + (REGRA_DO_COOPERANTE if _atende_cooperante(con) else "")
         # #2128: com `olivia.ve_fretes` ligada, ela confere a lista dos fretes liberados antes do botao de Fretes
         + (REGRA_DOS_FRETES if _ve_fretes(con) else "")
         + (REGRA_DA_PROPOSTA if _colhe_proposta(con) else "")
@@ -986,6 +1006,8 @@ FERRAMENTAS_MUDAS = ("ver_vagas", "ver_fretes", "anotar_proposta_frete", "regist
                      "anotar_interesse", "passar_representante",
                      # #1660: a ficha sai ANTES da fala final, e a fala depende de ela ter saido (D5, D6)
                      "anotar_lead", "fechar_lead",
+                     # #2594: o que o cooperante disse; a fala espera o "ainda falta"
+                     "anotar_cooperante", "conversa_de_cooperante",
                      # #2052: o modo casa (casa.MUDAS) -- a fala "levei" so sai depois de levado
                      "levar_ao_assunto", "frase_da_proxima_foto",
                      # #2147: o pedido do relatorio; a fala "chega em instantes" depende de ele ter sido gravado
@@ -999,6 +1021,9 @@ def ferramentas(con, conversa=None) -> list[dict]:
     conversa (#1525): o que nao e oferecido nao pode ser chamado. A chave do menu e a vaga vem de listas
     fechadas (enum). Refeita a cada volta do laco: o estado muda dentro da mesma mensagem."""
     lista = _as_cinco(con)
+    if conversa is not None and not conversa["trabalhe"] and _atende_cooperante(con):
+        # #2594 (D2): a segunda rede -- quem escreve, sem a referencia do anuncio, que quer multiplicar semente
+        lista.append(FERRAMENTA_COOPERANTE)
     if conversa is not None and not conversa["trabalhe"] and conduz_venda(con):
         # #1589: o contato do representante certo, sem o botao de confirmacao. So com a chave da venda
         # ligada e fora da conversa de vaga; a chave vem da lista fechada das folhas de destino do Comercial.
@@ -1639,7 +1664,14 @@ def _atender(con, saida, ia, e, agora: datetime, estado: dict) -> bool:
     conversa = con.execute("UPDATE atendimento.conversas SET conduzida_por = 'olivia' WHERE id = %s RETURNING *",
                            (conversa["id"],)).fetchone()
     estado["conversa"] = conversa
-    if estado.get("logistica") is not None:
+    if estado.get("cooperante") is not None:
+        # #2594 (D1, D4, D5): a conversa e de cooperante (a Recepcao e o vigia a leem); a ficha e garantida aqui
+        from . import multiplicador
+        multiplicador.preparar(con, estado)
+        conversa = estado["conversa"]
+        sistema = multiplicador.instrucao(con)
+        extra = "\n\n".join(x for x in (marca, multiplicador.fatos(con, estado)) if x)
+    elif estado.get("logistica") is not None:
         # #2520 (D13): a conversa e do modo logistica (a Recepcao e o vigia a leem)
         conversa = con.execute("UPDATE atendimento.conversas SET logistica = true WHERE id = %s RETURNING *",
                                (conversa["id"],)).fetchone()
@@ -1674,7 +1706,8 @@ def _atender(con, saida, ia, e, agora: datetime, estado: dict) -> bool:
                                         nota_da_regiao(con, p)) if x)
     guardada = ""
     for volta in range(VOLTAS):
-        lista = (_ferramentas_da_logistica(con, estado) if estado.get("logistica") is not None   # #2520
+        lista = (_ferramentas_do_cooperante(con, estado) if estado.get("cooperante") is not None   # #2594
+                 else _ferramentas_da_logistica(con, estado) if estado.get("logistica") is not None   # #2520
                  else ferramentas_da_carteira(con, estado) if carteira_d is not None   # #1754
                  else casa_mod.ferramentas(con, estado) if estado.get("casa") is not None   # #2052
                  else ferramentas(con, estado["conversa"]))   # #1525: o estado muda dentro da mesma mensagem
@@ -1724,6 +1757,11 @@ def _atender(con, saida, ia, e, agora: datetime, estado: dict) -> bool:
     return estado["falou"]
 
 
+def _ferramentas_do_cooperante(con, estado) -> list[dict]:
+    from . import multiplicador
+    return multiplicador.ferramentas(con, estado)
+
+
 def _ferramentas_da_logistica(con, estado) -> list[dict]:
     from . import logistica as logistica_mod
     return logistica_mod.ferramentas(con, estado)
@@ -1742,6 +1780,9 @@ def _destino_das_ferramentas(con, chamadas: list) -> int | None:
 def _cartao_pendente(con, saida, estado, agora: datetime) -> None:
     """#1660: o cartao de `fechar_lead` sai DEPOIS da fala final dela (D6: ficha, fala, cartao). Se ela nao
     falou depois de fechar a ficha, a apresentacao sai antes do cartao (D7)."""
+    if estado.get("cooperante") is not None:   # #2594 (D7): a ficha atualizada e o cartao de quem a recebeu
+        from . import multiplicador
+        multiplicador.cartao_pendente(con, saida, estado)
     if estado.get("logistica") is not None:   # #2520 (D5b): o cartao da outra ponta, depois da fala dela
         from . import logistica as logistica_mod
         logistica_mod.cartao_pendente(con, saida, estado)
@@ -1781,6 +1822,10 @@ def _falar(con, saida, estado, texto: str, travada: bool = False) -> None:
         ok, motivo = False, "faixa"   # #2543 (D4, D8): a faixa chega a ela e nunca a pessoa
     if estado.get("casa") is not None:   # #2052 (D14)
         casa_mod.falar(con, saida, estado, texto, ok, motivo, travada)
+        return
+    if estado.get("cooperante") is not None:   # #2594 (D9)
+        from . import multiplicador
+        multiplicador.falar(con, saida, estado, texto, ok, motivo, travada)
         return
     if estado.get("logistica") is not None:   # #2520 (D9)
         from . import logistica as logistica_mod
@@ -1943,6 +1988,12 @@ def _executar(con, saida, ia, estado, nome: str, entrada: dict, agora: datetime)
         return _executar_da_carteira(con, saida, estado, nome, entrada, agora)
     if estado.get("casa") is not None and nome != "encerrar":   # #2052 (D9)
         return casa_mod.executar(con, saida, estado, nome, entrada, agora)
+    if estado.get("cooperante") is not None and nome != "encerrar":   # #2594
+        from . import multiplicador
+        return multiplicador.executar(con, saida, estado, nome, entrada, agora)
+    if nome == "conversa_de_cooperante":   # #2594 (D2): a segunda rede, do modo de fora
+        from . import multiplicador
+        return multiplicador.marcar_pelo_assunto(con, estado)
     if estado.get("logistica") is not None and nome != "encerrar":   # #2520
         from . import logistica as logistica_mod
         return logistica_mod.executar(con, saida, estado, nome, entrada, agora)
@@ -2380,7 +2431,8 @@ def fechar_dia(con, agora: datetime) -> dict:
     leads = con.execute("""SELECT count(*) FILTER (WHERE completa AND enviada_em IS NOT NULL) AS completas,
                                   count(*) FILTER (WHERE NOT completa AND enviada_em IS NOT NULL) AS incompletas,
                                   count(*) FILTER (WHERE enviada_em IS NULL AND erro <> '') AS com_erro
-                             FROM atendimento.leads WHERE criado_em > %s""", (desde,)).fetchone()
+                             FROM atendimento.leads WHERE criado_em > %s
+                              AND finalidade NOT LIKE 'cooperante:%%'""", (desde,)).fetchone()   # #2594: a sua conta
     leads = {k: leads[k] for k in ("completas", "incompletas", "com_erro")}
     # #1754 (D12): as conversas da carteira do dia, as que indicaram cultura e as fichas que nao sairam
     carteira = con.execute("""SELECT count(*) AS conversas, count(*) FILTER (WHERE cardinality(culturas) > 0) AS interesses,
@@ -2393,14 +2445,18 @@ def fechar_dia(con, agora: datetime) -> dict:
     propostas = proposta_frete.do_dia(con, desde)
     from . import logistica as logistica_mod   # #2520 (D13): as conversas de logistica e as fichas do dia
     logistica = logistica_mod.do_dia(con, desde)
+    from . import multiplicador   # #2594 (D11): as conversas de cooperante, as fichas e o anuncio desconhecido
+    cooperante = multiplicador.do_dia(con, desde)
     numeros = {"conversas": len(conversas), "bem": len(bem), "sem_saida": sem, "recusadas": recusadas,
                "n_recusadas": n_recusadas, "incompletas": incompletas, "leads": leads, "carteira": carteira,
-               "relatorios": relatorios, "propostas": propostas, "logistica": logistica, "avisou": False}
+               "relatorios": relatorios, "propostas": propostas, "logistica": logistica, "cooperante": cooperante,
+               "avisou": False}
     if (sem or n_recusadas or leads["com_erro"] or carteira["fichas_com_erro"] or relatorios["com_erro"]
-            or propostas["com_erro"] or logistica["com_erro"]):
+            or propostas["com_erro"] or logistica["com_erro"] or cooperante["com_erro"]
+            or cooperante["anuncio_desconhecido"]):
         from .vigia import _avisar
         texto = resumo_do_dia(len(conversas), len(bem), sem, n_recusadas, recusadas, incompletas, leads, carteira,
-                              relatorios, propostas, logistica)
+                              relatorios, propostas, logistica, cooperante)
         _avisar(con, "olivia_resumo", [texto])
         numeros["avisou"] = True
     local = agora.astimezone(motor.FUSO).date().isoformat()
@@ -2417,7 +2473,8 @@ def _ids(ids: list) -> str:
 
 def resumo_do_dia(n: int, bem: int, sem: list, n_recusadas: int, recusadas: list, incompletas: int = 0,
                   leads: dict | None = None, carteira: dict | None = None, relatorios: dict | None = None,
-                  propostas: dict | None = None, logistica: dict | None = None) -> str:
+                  propostas: dict | None = None, logistica: dict | None = None,
+                  cooperante: dict | None = None) -> str:
     partes = ["Hoje a OlivIA falou em %d conversa%s: %d terminaram bem" % (n, "" if n == 1 else "s", bem)]
     partes.append("%d sem saída%s" % (len(sem), (" (%s)" % _ids(sem)) if sem else ""))
     partes.append("%d frase%s recusada%s%s" % (n_recusadas, "" if n_recusadas == 1 else "s",
@@ -2450,6 +2507,15 @@ def resumo_do_dia(n: int, bem: int, sem: list, n_recusadas: int, recusadas: list
         partes.append("logística: %d conversa%s, %d ficha%s entregue%s, %d sem envio" % (
             logistica["conversas"], "" if logistica["conversas"] == 1 else "s", logistica["fichas"],
             "" if logistica["fichas"] == 1 else "s", "" if logistica["fichas"] == 1 else "s", logistica["com_erro"]))
+    if cooperante and any(cooperante.values()):
+        # #2594 (D11): o produtor do anuncio de cooperantes; e o fracasso silencioso, o anuncio que ninguem registrou
+        partes.append("cooperante: %d conversa%s, %d ficha%s entregue%s, %d sem envio" % (
+            cooperante["conversas"], "" if cooperante["conversas"] == 1 else "s", cooperante["fichas"],
+            "" if cooperante["fichas"] == 1 else "s", "" if cooperante["fichas"] == 1 else "s", cooperante["com_erro"]))
+        if cooperante.get("anuncio_desconhecido"):
+            partes.append("%d pessoa%s chegou por um anúncio que não está registrado (nem vaga, nem cooperante): "
+                          "registre o número na tela Chaves" % (cooperante["anuncio_desconhecido"],
+                                                                 "" if cooperante["anuncio_desconhecido"] == 1 else "s"))
     return ", ".join(partes) + "."
 
 

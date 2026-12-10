@@ -229,6 +229,12 @@ def rotina_do_minuto(cfg: config.Config, saida, envio=None, agora: datetime | No
             olivia.enviar_parciais(con, momento)
     except Exception as falha:  # noqa: BLE001
         print("olivia: toque da vaga: %s: %s" % (type(falha).__name__, falha), flush=True)
+    try:   # #2594 (D6): a ficha do cooperante cuja conversa parou (mesmo com a chave desligada)
+        from . import multiplicador
+        with conexao(cfg) as con:
+            multiplicador.enviar_paradas(con, saida, momento)
+    except Exception as falha:  # noqa: BLE001
+        print("cooperante: fichas paradas: %s: %s" % (type(falha).__name__, falha), flush=True)
     try:   # #1223: o que a Meta diz ter cobrado (uma vez por dia, depois das 06:00); nunca segura o resto
         from . import custos_meta
         with conexao(cfg) as con:

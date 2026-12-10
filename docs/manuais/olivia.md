@@ -8,6 +8,7 @@
 · **O contato de logística:** #2520, `C:\AxiaAtende\docs\specs\2026-12-08-logistica-pela-olivia-degrau-1-a-transportadora.md`
 · **Quem ela reconhece pelo cadastro:** #2543, `C:\AxiaAtende\docs\specs\2026-12-08-toda-conversa-comeca-confrontando-o-cadastro.md`
 · **O pedido de venda ao comprador:** #1927, `C:\AxiaGestao\docs\specs\2026-12-09-enviar-pedido-ao-cliente-pelo-atende.md`
+· **O produtor do anúncio de cooperantes:** #2594, `C:\AxiaAtende\docs\specs\2026-12-10-olivia-atende-o-produtor-do-anuncio-de-cooperantes.md`
 · **Código:** `C:\AxiaAtende\backend\olivia.py`
 
 ## 1. Para que serve
@@ -24,6 +25,9 @@ setor, a vaga, a Fran. Ela fala da empresa **só o que está na base da empresa*
 
 **O contato de logística** (#2520, item 8c) é o quarto modo dela: a transportadora marcada como Logística no
 cadastro do ERP é reconhecida e atendida pelo frete que há com ela, e o que ela avisa vai a quem cuida de fretes.
+
+**O produtor do anúncio de cooperantes** (#2594, item 8f): quem chega pelo anúncio de cooperantes, ou escreve que
+quer multiplicar semente, faz três perguntas curtas com ela e a ficha vai a quem cuida da cooperação (a DJ).
 
 **Quem ela reconhece pelo cadastro** (#2543, item 8d): com a chave `olivia.confronta_cadastro` ligada, toda
 conversa começa conferindo o número na cópia do cadastro do ERP. Quem está lá é tratado pelo nome e pela empresa
@@ -391,6 +395,44 @@ autenticado são os próximos degraus, em chamados próprios.
      Para a imagem, o `pedido_de_venda_imagem` aprovado (`--propor --so pedido_de_venda_imagem --imagem <um JPG de
      pedido>`) **antes** de ligar `pedido.com_imagem`.
 
+8f. **O produtor do anúncio de cooperantes** (#2594, desde 10/12/2026), com a chave `olivia.atende_cooperante`
+   ligada (tela **Chaves**, grupo OlivIA, "Atende o produtor do anúncio de cooperantes"; nasce desligada). O
+   anúncio pago de cooperantes (ANU-0001: *"Procuramos produtor cooperante. Multiplique semente com compra
+   garantida."*) tem o botão **Enviar mensagem**, que abre o WhatsApp da empresa. Quem toca nele cai aqui.
+   1. **Registrar o número do anúncio.** Depois que a Meta publica o anúncio, o número dele aparece no cartão
+      do ANU-0001, no AxiaMarketing. Na tela **Chaves**, em **Números e textos**, na linha **Números do anúncio
+      de cooperantes**, toque **Editar**, cole o número, **Acrescentar** e **Salvar**. O número de uma vaga
+      aberta é recusado (a vaga venceria).
+   2. **Conferir quem recebe a ficha:** a linha **Quem recebe a ficha de cooperante** nasce com o Djeison de
+      Oliveira (a DJ Agro Company). Para trocar, **Editar** e escolha outro destino ativo.
+   3. **Ligar a chave** "Atende o produtor do anúncio de cooperantes". Ela só liga com o destino preenchido.
+      **Ligue antes de publicar o anúncio:** com ela desligada, quem tocar ouve que não há demanda de
+      fornecedor.
+   4. Quem chega pelo anúncio (o WhatsApp traz o número do anúncio na primeira mensagem) é atendido pela
+      OlivIA no **modo cooperante**, antes de qualquer outro caminho: não passa pelo filtro de fornecedor, pela
+      regra da região distante, pela pergunta "produtor ou empresa" nem pela ficha de empresa. As mensagens
+      seguintes da pessoa ficam na mesma conversa (até 7 dias).
+   5. **A conversa é curta.** A primeira fala confirma o interesse e pergunta o **município**. Depois a **área**
+      disponível e se **já planta nabo forrageiro ou milheto**. Cada pergunta uma vez; o nome vem do perfil.
+   6. **O que ela diz, e só isso:** as quatro linhas do anúncio — nabo forrageiro e milheto; a partir de 80
+      hectares; compra garantida por contrato; semente fornecida e acompanhamento técnico do plantio à colheita
+      (o guia dela é `C:\AxiaAtende\docs\olivia\cooperante.md`). **Nunca** preço, data de plantio, padrão de
+      qualidade, frete, unidade que recebe nem promessa de contrato: a quem pergunta, "isso é combinado com
+      quem cuida da cooperação, conhecendo a sua área".
+   7. **Ninguém é recusado.** Com as respostas, a ficha vai à DJ: quem é (o nome do perfil e o cadastro, se
+      houver), município e estado, área, o que já planta, o que escreveu, e se veio do anúncio ou pelo assunto.
+      **O sistema marca** o que está fora do anúncio: "abaixo dos 80 ha do anúncio", "fora da região do
+      anúncio" (fora de MS e PR), "conferir o raio de Londrina e Maringá" (PR) e "não informou". Dentro da
+      janela de 24 h da DJ, como texto; fora dela, pelo modelo `olivia_resumo`. Depois da ficha, o produtor
+      recebe o **cartão de contato** de quem a recebeu. Área em alqueire conta como alqueire paulista (2,42 ha).
+   8. **Mensagem nova depois da ficha:** a ficha sai de novo, marcada **(atualizada)**; o cartão não se repete.
+   9. **A conversa que parou no meio:** duas horas depois da última mensagem, com algo dito, a ficha sai
+      sozinha (mesmo com a chave desligada).
+   10. **A segunda rede:** quem escreve, sem ter vindo pelo anúncio, que quer multiplicar semente, ser
+       cooperante ou que viu o anúncio, também entra nessa conversa (a ficha diz "pelo assunto"). Funciona com
+       a lista de números ainda vazia.
+   11. Quem escreve **menu** sai da conversa de cooperante e recebe o menu.
+
 9. **Corrigir a base:** edite `C:\AxiaAtende\docs\olivia\base-da-empresa.md`. Cada afirmação traz a fonte
    e a data entre colchetes (a OlivIA não as repete à pessoa). A OlivIA relê o arquivo sozinha quando
    ele muda: **não precisa reiniciar nada**. O inventário das fontes, com o que entrou e por quê, está em
@@ -448,6 +490,9 @@ autenticado são os próximos degraus, em chamados próprios.
 | Uma mensagem dela começando a conversa depois de um áudio, e na conversa **(áudio) …** | o que a pessoa falou, transcrito; é o texto a que ela respondeu |
 | Na Recepção, tipo **transportadora** ou **logística** | o número é contato de Logística de um cadastro (de transportadora; ou de produtor ou fornecedor) (#2520) |
 | Assunto **logística** e "ficha enviada a <nome>" | o que o contato de logística trouxe chegou a quem cuida de fretes |
+| Na Recepção, assunto e tipo **cooperante** | a pessoa chegou pelo anúncio de cooperantes ou falou em multiplicar semente (#2594); "ficha enviada a <nome>" quando a ficha saiu |
+| Na Recepção, a linha vermelha **"N pessoas chegaram por um anúncio que não está registrado"** | alguém tocou num anúncio cujo número não é de vaga nem está na lista de cooperantes: registre o número na tela Chaves (#2594) |
+| No resumo das 23:40, **"cooperante: N conversas, N fichas entregues, N sem envio"** | o dia do anúncio de cooperantes; com ficha sem envio ou anúncio não registrado, o resumo vai ao dono (#2594) |
 | **"Não consigo conferir agora"** na fala dela, numa conversa de logística | a cópia dos fretes em andamento está velha (o ERP não respondeu há mais de 10 minutos) |
 | **Transportadora tratada como desconhecida** | o contato não está marcado como Logística no ERP, a marca foi feita há menos de uma hora, o número é contato de Logística de duas transportadoras, ou a chave está desligada |
 | **Ela não deu o endereço** | o frete não está contratado com aquela transportadora no ERP |
@@ -508,6 +553,9 @@ autenticado são os próximos degraus, em chamados próprios.
   `scripts\olivia.py filtro-fornecedor desligar` (volta o botão de Fornecedores); `ligar` religa.
   **O menu por botão segue a mesma regra:** quem toca em *Fornecedores › Ainda não sou* recebe a linha
   "No momento não temos demanda aberta para novos fornecedores…", e a conversa encerra, sem contato.
+  **Quem quer multiplicar semente não é fornecedor** quando a chave do cooperante está ligada (#2594): vai ao
+  modo cooperante (item 8f), antes deste filtro. Com ela desligada, vale a regra antiga (Fornecedores, sem
+  promessa).
 - **Não manda o cartão do consultor sozinho:** quando a pessoa chega ao consultor tocando nos botões do
   Comercial, numa conversa que ela conduz, a frase "Na sua região quem atende é o nosso consultor Fulano"
   sai antes do cartão, se ela ainda não o tinha apresentado.
@@ -581,6 +629,10 @@ autenticado são os próximos degraus, em chamados próprios.
   (empresa, RS)"). Ela não pesquisa a empresa na internet e não diz à pessoa que avisou alguém: quem pesquisa
   é quem recebe a ficha. Na janela de 24 h de quem atende a ficha chega como texto; fora dela, pelo modelo do
   resumo.
+
+- **No modo cooperante (#2594):** não fala preço, data de plantio, padrão de qualidade, frete nem unidade que
+  recebe; não promete contrato; não recusa ninguém (a área pequena e o outro estado vão na ficha, marcados);
+  não fala de outro assunto (manda escrever *menu*); não lê o rascunho antigo de multiplicação de 18/11.
 
 - **No modo logística (#2520):** não fala valor de frete. Não passa telefone de produtor nem de cliente (com a
   chave "Passa o contato da outra ponta" ligada, entrega o cartão de quem trata da carga do frete dele, e só
@@ -784,6 +836,12 @@ $env:AXIAATENDE_AMBIENTE = 'producao'; $env:AXIAATENDE_PROCESSO = 'recepcionista
 responder. `desligar-grupo` volta na hora, sem restart: o número de várias unidades volta a *"cadastro não
 identificado"*, e o relatório volta ao grupo inteiro para quem está em um cadastro. `mostrar` diz a chave e
 quantas linhas da agenda já trazem o grupo. Conferir em `http://127.0.0.1:8008/saude`: `"olivia_grupo"`.
+
+**O produtor do anúncio de cooperantes** (#2594): a chave **"Atende o produtor do anúncio de cooperantes"**
+(`olivia.atende_cooperante`), na tela **Chaves**, grupo OlivIA, nasce desligada e só liga com o destino da ficha
+preenchido. Desligar vale na mensagem seguinte, sem restart: quem chega pelo anúncio volta ao caminho de antes,
+as fichas já entregues ficam, e a ficha da conversa que já tinha resposta ainda sai sozinha. Os dois valores
+(os números do anúncio e quem recebe a ficha) se editam na mesma tela, em **Números e textos**.
 
 **O contato de logística** (#2520) tem duas chaves, na tela **Chaves**, grupo OlivIA, as duas nascendo
 desligadas: **"Atende o contato de logística"** (`olivia.atende_logistica`) e **"Passa o contato da outra

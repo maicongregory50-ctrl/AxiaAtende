@@ -20,7 +20,7 @@ from .fila_envios import campanha_curta
 #: D5 -- o ramo do menu (a opcao de primeiro nivel) e o assunto que ele e
 ASSUNTO_DO_RAMO = {"comercial": "compra", "fretes": "frete", "fornecedores": "fornecedor", "trabalhe": "vaga",
                    "interna.campo": "campo"}
-ASSUNTOS = ("vaga", "carteira", "compra", "fornecedor", "frete", "logistica", "campo", "outro")
+ASSUNTOS = ("vaga", "carteira", "compra", "fornecedor", "frete", "logistica", "cooperante", "campo", "outro")
 
 #: D8 -- os sinais (seis, e o setimo do #2543): (rotulo, o motivo por extenso, forte). O "parou no meio" do menu e o mais fraco (cinza).
 SINAIS = {
@@ -51,6 +51,8 @@ def assunto(l) -> dict:
         cod = "campo"
     elif l.get("logistica"):
         cod = "logistica"   # #2520 (D13): a conversa do modo logistica
+    elif l.get("cooperante"):
+        cod = "cooperante"  # #2594 (D11): o produtor do anuncio de cooperantes (a ficha e a de `leads`)
     elif l["interesse_id"] or l["raiz"] == "raiz_carteira":
         cod = "carteira"
     elif l["lead_id"]:
@@ -164,8 +166,9 @@ def s_parou(l) -> bool:
     return l["situacao"] == "parou_no_meio"
 
 
-def tipo(cadastro: dict | None, cadastros, candidato: bool) -> str:
-    """D4: o tipo de pessoa. Fora do cadastro e de vaga: candidato."""
+def tipo(cadastro: dict | None, cadastros, candidato: bool, cooperante: bool = False) -> str:
+    """D4: o tipo de pessoa. Fora do cadastro e de vaga: candidato. Fora do cadastro e da conversa de cooperante
+    (#2594, D11): cooperante."""
     if cadastro:
         papeis = cadastro.get("papeis") or []
         if "logistica" in (cadastro.get("finalidades") or []) and not {"equipe", "representante"} & set(papeis):
@@ -174,4 +177,6 @@ def tipo(cadastro: dict | None, cadastros, candidato: bool) -> str:
         return next((p for p in PAPEIS if p in papeis), "cadastro sem papel")
     if cadastros and cadastros > 1:
         return "vários cadastros"
+    if cooperante:
+        return "cooperante"
     return "candidato" if candidato else "fora do cadastro"

@@ -12,7 +12,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from . import agenda, leitura, recepcao_linhas as RL
+from . import agenda, leitura, multiplicador, recepcao_linhas as RL
 from .banco import conexao
 from .olivia import RECUSADA
 
@@ -169,7 +169,7 @@ def _colunas_2284(con, l, x, cadastro, cadastros, interno, agora) -> dict:
         if a:
             extra = {"faixa": a["faixa"] or "",
                      "grupo": a["grupo_nome"] if (a["grupo_unidades"] or 0) > 1 else ""}
-    base = {"tipo": RL.tipo(cadastro, cadastros, x["vaga"]), "faixa": extra.get("faixa", ""), "grupo": extra.get("grupo", ""),
+    base = {"tipo": RL.tipo(cadastro, cadastros, x["vaga"], bool(l and l.get("cooperante"))), "faixa": extra.get("faixa", ""), "grupo": extra.get("grupo", ""),
             "atendimentos": x["atendimentos"]}
     if l is None:
         sinais = ["nao_saiu"] if x["falhas"] else []
@@ -329,6 +329,7 @@ def rotas(cfg, usuario) -> APIRouter:
                                 (dias,)).fetchone()
             # #1249: um contato por numero (a lista); os cartoes continuam contando atendimentos
             contatos = _contatos(con, desde, conversas)
+            desconhecido = multiplicador.anuncios_desconhecidos(con, desde)   # #2594 (D11)
         linhas = conversas
         if motivo:
             linhas = [l for l in linhas if l["motivo"] == motivo]
@@ -352,6 +353,8 @@ def rotas(cfg, usuario) -> APIRouter:
         cartoes = {
             "contatos": len(contatos), "equipe": sum(1 for r in contatos if r["interno"]),
             "campo": campo["n"], "campo_catalogadas": campo["c"],
+            # #2594 (D11): quem chegou por um anuncio que ninguem registrou (nem vaga, nem cooperante)
+            "anuncio_desconhecido": desconhecido,
             "chegaram": len(linhas),
             "do_cadastro": sum(1 for l in linhas if l["erp_cadastros"] == 1),
             "receberam_link": sum(1 for l in linhas if l["link_em"]),

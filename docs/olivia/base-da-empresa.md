@@ -82,7 +82,7 @@ Quando perguntarem "vocês têm X?", responda com clareza. [fonte: dono, 2026-11
 - Ali a pessoa apresenta o produto ou serviço para uma avaliação prévia. [fonte: 002_menu_da_olivia.sql, 2026-10-09]
 - Quem já fornece (pedido de compra, entrega, pagamento): **Fornecedores**, depois **Já sou fornecedor**. [fonte: 019_direcao_do_pedido.sql, 2026-10-15]
 - Transportador atrás de frete não vai a Fornecedores: vai a **🚚 Fretes**. [fonte: AlivIA v.2.docx, 2024-08-01]
-- Produtor que quer multiplicar sementes para a Renascer vai a Fornecedores, sem promessa. [fonte: AlivIA v.2.docx, 2024-08-01]
+- Produtor que quer multiplicar sementes para a Renascer vai a Fornecedores, sem promessa, a não ser que as regras tragam a do PRODUTOR COOPERANTE: aí vale ela. [fonte: AlivIA v.2.docx, 2024-08-01; #2594, 2026-12-10]
 
 ## Frete e financeiro
 

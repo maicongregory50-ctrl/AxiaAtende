@@ -4,7 +4,8 @@ Spec e plano: docs/specs/2026-12-06-painel-de-chaves*.md; manual docs/manuais/ch
 TELAS, e so para quem esta em `AXIAATENDE_CHAVES_LOGINS` (D1, no molde de Custos): para os outros, as rotas
 respondem 403 e a tela nao aparece no menu.
 
-O QUE ELA NAO FAZ, de proposito: nao muda numero nem texto (so mostra); nao muda chave de ambiente (D7: a voz
+O QUE ELA NAO FAZ, de proposito: nao muda numero nem texto (so mostra), com a excecao das fichas com `edita_na_tela`
+(#2594, D8: os numeros do anuncio de cooperantes e o destino da ficha, por `chaves.editar_na_tela`); nao muda chave de ambiente (D7: a voz
 da OlivIA, o porteiro e o termo de reprovacao so mudam no servidor, com arquivo e restart -- aqui o estado vem
 do `/saude` do recepcionista, e nunca o arquivo); nao mostra o estado interno (cursor, marca, vigia). Ligar e
 desligar passa por `chaves.mudar`, o mesmo caminho dos scripts (D6).
@@ -13,7 +14,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 
 from . import chaves
 from .banco import conexao
@@ -62,8 +63,11 @@ def montar(con, saude) -> dict:
             continue
         u = e["ultima"]
         if f.tipo != chaves.LIGA:
-            numeros.append({"chave": f.chave, "nome": f.nome, "faz": f.faz, "grupo": f.grupo, "tipo": f.tipo,
-                            "valor": _resumo(e["valor"]), "padrao": e["padrao"], "chamado": f.chamado})
+            item = {"chave": f.chave, "nome": f.nome, "faz": f.faz, "grupo": f.grupo, "tipo": f.tipo,
+                    "valor": _resumo(e["valor"]), "padrao": e["padrao"], "chamado": f.chamado}
+            if f.edita_na_tela:   # #2594 (D8): o valor inteiro, para o editor
+                item.update(edita=True, bruto=e["valor"])
+            numeros.append(item)
             continue
         quando = (u or {}).get("em") or e["atualizado_em"]
         item = {"chave": f.chave, "nome": f.nome, "faz": f.faz, "requisito": f.requisito, "chamado": f.chamado,
@@ -99,7 +103,10 @@ def montar(con, saude) -> dict:
         f = chaves.FICHAS.get(r["chave"])
         mudancas.append({"chave": r["chave"], "nome": f.nome if f else r["chave"], "antes": _resumo(r["antes"], 30),
                          "depois": _resumo(r["depois"], 30), "quem": r["quem"], "por": r["por"], "em": _iso(r["em"])})
-    return {"grupos": [{"nome": g, "chaves": grupos[g]} for g in chaves.GRUPOS if grupos[g]],
+    # #2594 (D8): os destinos ativos, para o editor do destino da ficha de cooperante
+    destinos = [{"id": d["id"], "nome": d["nome"]} for d in con.execute(
+        "SELECT id, nome FROM atendimento.destinos WHERE ativo AND whatsapp <> '' ORDER BY nome")]
+    return {"grupos": [{"nome": g, "chaves": grupos[g]} for g in chaves.GRUPOS if grupos[g]], "destinos": destinos,
             "servidor": servidor, "numeros": numeros, "mudancas": mudancas,
             "contagem": {"ligadas": ligadas, "desligadas": desligadas, "mudaram": mudaram,
                          "servidor": len(chaves.AMBIENTE)}}
@@ -141,5 +148,15 @@ def rotas(cfg, usuario, ler_saude=None) -> APIRouter:
     @r.post("/chaves/{chave}/desligar")
     def desligar(chave: str, u: dict = Depends(dono)):
         return _mudar(chave, False, u)
+
+    @r.put("/chaves/{chave}/valor")
+    def editar(chave: str, corpo: dict = Body(...), u: dict = Depends(dono)):
+        """#2594 (D8): o numero ou a lista das fichas com `edita_na_tela` (hoje, as duas do cooperante)."""
+        quem = u.get("nome") or u.get("login") or "?"
+        with conexao(cfg) as con:
+            motivo = chaves.editar_na_tela(con, chave, corpo.get("valor"), quem)
+        if motivo:
+            raise HTTPException(status_code=422, detail=motivo)
+        return {"chave": chave}
 
     return r

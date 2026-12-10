@@ -20,7 +20,7 @@ volta da pessoa.
 Quando quem chamou já está no **cadastro do ERP**, a tela mostra quem é: o nome, o código, o papel
 (cliente, fornecedor, produtor, transportadora, representante, equipe; **logística** quando o número é o
 contato de Logística de um produtor ou fornecedor, e **transportadora** quando é o de uma transportadora, #2520) e por qual contato do cadastro o número foi
-achado.
+achado. Quem não está no cadastro e conversou como produtor cooperante aparece com o tipo **cooperante** (#2594).
 
 **Desde 15/10/2026 (#1031) esse reconhecimento muda o atendimento, e não só o registro.** Quem é
 **equipe** ou **representante** recebe o **menu da casa** em vez do menu de cliente — ver a seção *O
@@ -65,7 +65,8 @@ da hora diz quantos ela teve. Duas pessoas da mesma empresa são duas linhas.
 | Cartão **Atendidas pela OlivIA** | dessas, em quantas a OlivIA conversou |
 | Cartão **Terminaram bem** | receberam o contato de alguém, ficha ou relatório, currículo, imagem, ou encerraram, e não têm nenhum sinal de atenção. **Não** quer dizer que a pessoa ficou satisfeita |
 | Cartão **Pedem atenção** | quantas têm pelo menos um sinal vermelho ou laranja (o "parou no meio" cinza não conta) |
-| **Assunto** | vaga, carteira, compra, fornecedor, frete, **logística** (a conversa do contato de logística com a OlivIA, #2520), campo (a foto ou a logo da equipe) ou outro. **"carteira · CAM-0008"**: a pessoa voltou desse envio. Passe o mouse para ver o caminho que ela tocou no menu |
+| Linha vermelha **"N pessoas chegaram por um anúncio que não está registrado"** | no período, alguém tocou num anúncio da Meta cujo número não é de nenhuma vaga nem está na lista de cooperantes. Quem tocou foi atendido pelo caminho comum, não pelo do anúncio. Registre o número na tela **Chaves** (#2594) |
+| **Assunto** | vaga, carteira, compra, fornecedor, frete, **logística** (a conversa do contato de logística com a OlivIA, #2520), **cooperante** (quem chegou pelo anúncio de cooperantes ou falou em multiplicar semente, #2594; a ficha vai a quem cuida da cooperação), campo (a foto ou a logo da equipe) ou outro. **"carteira · CAM-0008"**: a pessoa voltou desse envio. Passe o mouse para ver o caminho que ela tocou no menu |
 | **Quem atendeu** | **Menu** ou **OlivIA**; **"OlivIA → Benedito"** quando ela passou o contato ou a ficha a alguém. **"—"**: não houve atendimento (a equipe que mandou foto, ou quem escreveu e não virou conversa) |
 | **Como terminou** | recebeu o contato de <pessoa>; ficha enviada a <pessoa>; relatório enviado; currículo recebido; sem currículo; imagem ou logo recebida; encerrou; parou no meio; **em andamento** (a última mensagem tem menos de 30 minutos: ainda não há desfecho). Ao lado, a resposta da pesquisa quando houver: Sim, Não, Bom, Normal, Ruim |
 | Atenção: **OlivIA sem saída** (vermelho) | ela conversou e a pessoa ficou sem contato, sem ficha e sem resposta final. Aparece **na hora**, depois de 30 minutos parada, sem esperar o resumo das 23:40 — a conta é a mesma do resumo. Vale ler a conversa |

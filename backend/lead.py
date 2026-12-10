@@ -57,11 +57,12 @@ def telefone(numero: str) -> str:
 
 
 #: as fichas que NAO sao do produtor do piloto (olivia._ficha_de_fora): a marca vai em `finalidade`
-MARCAS = {"empresa": "empresa", "fora da região": "região distante"}
+MARCAS = {"empresa": "empresa", "fora da região": "região distante", "cooperante": "cooperante"}   # #2594
 
 
 def tipo(lead) -> str:
-    """Quem e a ficha: o produtor rural do piloto (#1660), a empresa (06/12/2026) ou a regiao distante (04/12)."""
+    """Quem e a ficha: o produtor rural do piloto (#1660), a empresa (06/12/2026), a regiao distante (04/12) ou o
+    produtor cooperante do anuncio (#2594)."""
     fin = (lead.get("finalidade") or "").strip()
     return next((dito for marca, dito in MARCAS.items() if fin.startswith(marca)), "produtor rural")
 
@@ -115,9 +116,11 @@ def linha_da_ficha(lead, numero: str) -> str:
     return limpo(corpo + "; " + fim, LINHA_ATE)
 
 
-def mandar(con, saida, lead, destino, numero: str, agora: datetime) -> bool:
+def mandar(con, saida, lead, destino, numero: str, agora: datetime, texto: str | None = None,
+           linha: str | None = None) -> bool:
     """Manda a ficha `lead` (linha de atendimento.leads) a `destino` (linha de atendimento.destinos).
-    `numero`: o WhatsApp do produtor (o link e o telefone da ficha). True: a Meta aceitou."""
+    `numero`: o WhatsApp do produtor (o link e o telefone da ficha). True: a Meta aceitou. `texto` e `linha`
+    (#2594): a ficha ja escrita por quem tem outro molde (o cooperante, `multiplicador`); ausentes, as deste modulo."""
     def falhou(motivo: str) -> bool:
         print("lead: ficha %d nao saiu: %s" % (lead["id"], motivo[:200]), flush=True)
         con.execute("UPDATE atendimento.leads SET erro = %s WHERE id = %s", (motivo[:500], lead["id"]))
@@ -130,12 +133,13 @@ def mandar(con, saida, lead, destino, numero: str, agora: datetime) -> bool:
     para = destino["whatsapp"]
     try:
         if janela_aberta(con, para, agora):
-            como, w = "texto", saida.texto(para, texto_da_ficha(lead, numero))
+            como, w = "texto", saida.texto(para, texto if texto is not None else texto_da_ficha(lead, numero))
         else:
             m = modelo_do_uso(con, USO_DO_MODELO)
             if not m:
                 return falhou("nenhum modelo ativo para %s" % USO_DO_MODELO)
-            como, w = "modelo", saida.modelo(para, m["nome"], m["idioma"], [linha_da_ficha(lead, numero)])
+            como, w = "modelo", saida.modelo(para, m["nome"], m["idioma"],
+                                              [linha if linha is not None else linha_da_ficha(lead, numero)])
     except Exception as falha:   # noqa: BLE001 -- a ficha nunca derruba a conversa
         return falhou("%s: %s" % (type(falha).__name__, falha))
     if not w:

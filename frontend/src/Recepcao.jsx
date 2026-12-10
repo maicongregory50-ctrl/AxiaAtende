@@ -224,6 +224,9 @@ export default function Recepcao() {
               <span>Pedem atenção</span><b>{c.atencao}</b></div>
           </div>
           <Leitura leitura={d.leitura} />
+          {d.cartoes?.anuncio_desconhecido > 0 && <p className="erro-leve">
+            {d.cartoes.anuncio_desconhecido === 1 ? '1 pessoa chegou' : `${d.cartoes.anuncio_desconhecido} pessoas chegaram`} por um anúncio
+            que não está registrado (nem vaga, nem cooperante). Registre o número do anúncio na tela Chaves.</p>}
           <table className="tabela">
             <thead><tr><th>Última mensagem</th><th>Quem</th><th>Assunto</th><th>Quem atendeu</th><th>Como terminou</th><th>Atenção</th></tr></thead>
             <tbody>
