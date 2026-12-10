@@ -208,3 +208,14 @@ def test_resumo_sem_condicao_nem_entrega():
     r = pedido_erp.resumo_do({**PENDENTE, "condicao": "", "entrega_prevista": "", "itens": []})
     assert "Condição" not in r and "Entrega" not in r and "Itens" not in r
     assert erp.ErpIndisponivel   # o modulo do ERP carrega (as tres chamadas novas moram la)
+
+
+def test_todo_modelo_do_cadastro_monta_a_proposta_da_meta(cfg):
+    """O --propor quebrou com KeyError em `numero_pedido`: variavel nova sem exemplo. Todo modelo ativo monta."""
+    from backend import modelos_meta
+    with conexao(cfg) as con:
+        ms = [dict(r) for r in con.execute("SELECT * FROM atendimento.modelos WHERE ativo").fetchall()]
+    assert any(m["nome"] == "pedido_de_venda" for m in ms)
+    for m in ms:
+        partes = modelos_meta.componentes(m, "h:imagem", "h:documento")
+        assert any(p["type"] == "BODY" for p in partes), m["nome"]

@@ -64,6 +64,8 @@ EXEMPLOS = {
     "produtor": "João Exemplo", "numero_termo": "0001/2026", "lotes": "A000000-01",
     "valor": "2.970,00", "vencimento": "02/12/2026",
     "quem_atende": "Djeison",   # #1620: o representante da revenda (nome_de_quem_atende)
+    # #1927: o pedido de venda ao comprador (o mesmo pedido ficticio do PDF de exemplo)
+    "numero_pedido": "PED-2026-0001", "data_pedido": "10/12/2026", "situacao": "aprovado",
 }
 EXEMPLOS_AVISO = {
     "aviso_recusa": ["Agro Exemplo", "5475 · Chapecó", "https://wa.me/5549999999999"],
