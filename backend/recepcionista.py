@@ -95,6 +95,8 @@ def aplicar_status(con, st: dict, agora: datetime, envio=None) -> None:
         envio.aplicar_status(con, st, novo, erro, agora)
     from . import termo_erp   # #1542: o termo de reprovacao acha a linha dele pelo wamid
     termo_erp.aplicar_status(con, st.get("id") or "", novo, erro, agora)
+    from . import pedido_erp   # #1927: o pedido ao comprador acha a linha dele pelo wamid
+    pedido_erp.aplicar_status(con, st.get("id") or "", novo, erro, agora)
 
 
 def processar_pendentes(cfg: config.Config, saida, ia=None, envio=None, agora: datetime | None = None,
@@ -251,6 +253,12 @@ def rotina_do_minuto(cfg: config.Config, saida, envio=None, agora: datetime | No
             termo_erp.mandar(con, saida, cfg.termo_reprovacao_ativo, momento)
     except Exception as falha:  # noqa: BLE001
         print("termo: %s: %s" % (type(falha).__name__, falha), flush=True)
+    try:   # #1927: o pedido de venda ao comprador (com modelo; so com a chave pedido.envio_ao_comprador)
+        from . import pedido_erp
+        with conexao(cfg) as con:
+            pedido_erp.mandar(con, saida, momento)
+    except Exception as falha:  # noqa: BLE001
+        print("pedido: %s: %s" % (type(falha).__name__, falha), flush=True)
     try:   # #2147: o relatorio de produtos ao cliente da carteira (so dentro das 24 h, sem modelo; so com a chave)
         from . import relatorio_erp
         with conexao(cfg) as con:

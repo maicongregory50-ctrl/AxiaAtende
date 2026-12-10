@@ -590,6 +590,49 @@ def ciencia_do_termo(cfg, token: str, envio_id: int, numero: str, quando: str, w
 
 
 
+# ── #1927: o pedido de venda ao comprador (as rotas /pedidos/agente do ERP, atividade PVEN.ENV) ─────────────
+
+def pedidos_ao_comprador(cfg) -> dict:
+    """Os pedidos de envio PENDENTES, num token so. {"pendentes": [...], "token": ...}. Com a chave do ERP
+    desligada a lista vem vazia (e as telas apagam o que trouxeram e nao mandaram)."""
+    if not cfg.erp_agente or not cfg.erp_segredo:
+        raise ErpIndisponivel("a ligação com o ERP não está ligada")
+    try:
+        token = _token(cfg)
+        return {"pendentes": _pedir(cfg.erp_url.rstrip("/") + "/pedidos/agente/envios/pendentes", token=token),
+                "token": token}
+    except urllib.error.HTTPError as e:
+        motivo = {401: "o ERP recusou o agente (segredo)", 403: "o agente está sem a permissão PVEN.ENV",
+                  404: "o ERP ainda não tem o envio do pedido (#1927)"}
+        raise ErpIndisponivel(motivo.get(e.code, "o ERP respondeu %d" % e.code)) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ErpIndisponivel("o ERP não respondeu") from None
+    except (KeyError, ValueError, TypeError):
+        raise ErpIndisponivel("o ERP respondeu algo inesperado") from None
+
+
+def pedido_pdf(cfg, token: str, envio_id: int) -> bytes:
+    try:
+        return _baixar(cfg.erp_url.rstrip("/") + "/pedidos/agente/envios/%d/pedido.pdf" % int(envio_id), token)
+    except urllib.error.HTTPError as e:
+        raise ErpIndisponivel("o PDF do pedido não veio (%d)" % e.code) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ErpIndisponivel("o ERP não respondeu") from None
+
+
+def estado_do_pedido(cfg, token: str, envio_id: int, estado: str, motivo: str = "", wamid: str = "") -> None:
+    """ENVIADO, ENTREGUE, LIDO ou FALHOU. 404 = o pedido de envio nao existe mais (nada a fazer)."""
+    corpo = {"estado": estado, "motivo": (motivo or "")[:500] or None, "ref_externa": (wamid or "")[:120] or None}
+    try:
+        _pedir(cfg.erp_url.rstrip("/") + "/pedidos/agente/envios/%d/estado" % int(envio_id), corpo, token=token)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return
+        raise ErpIndisponivel("o ERP respondeu %d" % e.code) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ErpIndisponivel("o ERP não respondeu") from None
+
+
 # ── #2147: o relatorio de produtos por cliente (as rotas /relacionamento/agente do ERP, #2148, atividade CRM.REL) ──
 
 _MOTIVOS_RELATORIO = {401: "o ERP recusou o agente (segredo)", 403: "o agente está sem a permissão CRM.REL",

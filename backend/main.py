@@ -21,7 +21,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from . import agenda, auditoria_erp, boletos, clientes_erp, fretes_erp, pendencias_erp, config, eventos_erp, logistica_erp, migracoes, relatorio_erp, retomadas_erp, seguranca, termo_erp
+from . import agenda, auditoria_erp, boletos, clientes_erp, fretes_erp, pendencias_erp, config, eventos_erp, logistica_erp, migracoes, pedido_erp, relatorio_erp, retomadas_erp, seguranca, termo_erp
 from .banco import conexao
 
 COOKIE = "axiaatende_sessao"
@@ -121,6 +121,18 @@ def criar_app(cfg: config.Config | None = None) -> FastAPI:
             if parar.wait(termo_erp.INTERVALO_SEGUNDOS):
                 return
 
+    def pedidos_ao_comprador():
+        """#1927: os pedidos de venda do ERP para ca (com o PDF e o resumo), e o estado de volta (1 min)."""
+        while True:
+            try:
+                r = pedido_erp.volta(cfg)
+                if "erro" in r:
+                    print("pedido: %s" % r["erro"], flush=True)
+            except Exception as falha:  # noqa: BLE001 -- a volta nunca derruba as telas
+                print("pedido: %s" % type(falha).__name__, flush=True)
+            if parar.wait(pedido_erp.INTERVALO_SEGUNDOS):
+                return
+
     def avisos_da_auditoria():
         """#350 e #1337: os avisos que o ERP deixa (auditoria de estoque vencida, API externa recusando), do
         ERP para a fila dos avisos, e o estado de volta (1 min). O log cita o canal."""
@@ -164,6 +176,7 @@ def criar_app(cfg: config.Config | None = None) -> FastAPI:
             threading.Thread(target=meus_clientes, name="meus-clientes", daemon=True).start()
             threading.Thread(target=pedidos_de_cte, name="logistica", daemon=True).start()
             threading.Thread(target=termos_de_reprovacao, name="termo", daemon=True).start()
+            threading.Thread(target=pedidos_ao_comprador, name="pedido", daemon=True).start()   # #1927
             # #2147: o relatorio de produtos do ERP para ca, o envio de volta e a limpeza (1 min)
             threading.Thread(target=relatorio_erp.laco, args=(cfg, parar), name="relatorio", daemon=True).start()
             # #2128: a copia dos fretes liberados no ERP (#2416), a cada minuto, so com olivia.ve_fretes ligada

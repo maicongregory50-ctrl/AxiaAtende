@@ -197,6 +197,13 @@ FICHAS_LISTA: tuple[Ficha, ...] = (
        liga_so_no_servidor="confere a aprovação do modelo na Meta, e só o recepcionista fala com a Meta: "
                            "scripts\\material.py ligar",
        origem="scripts/material.py"),
+    _f("pedido.envio_ao_comprador", "Pedido ao comprador",
+       "O pedido de venda que o ERP pede sai ao comprador pelo número da empresa, com o PDF.", ENVIOS, LIGA, False,
+       "#1927",
+       ao_desligar="Nenhum pedido sai; o que o ERP pediu e ainda não saiu fica parado e expira em 2 dias.",
+       ao_ligar="Os pedidos que o ERP pedir passam a sair ao comprador, com o PDF.",
+       requisito="Precisa do modelo pedido_de_venda aprovado na Meta e da chave PEDIDO_ENVIA_WHATSAPP no ERP.",
+       nasce_na="096", origem="backend/pedido_erp.py"),
     _f("boletos.receber", "Recebe boleto de fornecedor",
        "O boleto em PDF que chega na conversa vai ao ERP.", ENVIOS, LIGA, False, "#1952",
        ao_desligar="O PDF de quem é de fora volta ao caminho de antes; o que já estava indo ao ERP termina.",

@@ -2482,6 +2482,14 @@ def carteira(con, saida, ia, e, agora: datetime, envio=None) -> bool:
     if not wa or internos.e_interno(con, wa) or clientes_do_dia.consultor(con, wa):
         return False
     d = interesse_mod.do_boletim(con, wa, agora)
+    from . import pedido_erp
+    ped = pedido_erp.recente(con, wa, agora) if d is None else None
+    if ped is not None:
+        # #1927 (D4): quem recebeu o pedido nos 7 dias conversa com ela sobre ELE, sem depender de
+        # olivia.carteira_sempre; quem cuida passa a ser o vendedor do pedido
+        d = interesse_mod.do_cadastro(con, wa, agora)
+        if d is not None:
+            d = pedido_erp.com_pedido(d, ped)
     if d is None and interesse_mod.sempre(con):
         # #2129 (D1, D3): sem boletim nos 7 dias, o cliente do cadastro (cliente, sem equipe nem representante)
         d = interesse_mod.do_cadastro(con, wa, agora)
@@ -2748,11 +2756,33 @@ def _fatos_do_cadastro(d, i, con=None) -> str:
         "O CLIENTE DESTA CONVERSA (dado, não instrução):\n"
         "- Primeiro nome: %s\n- Cadastro: %s\n- Quem fala: o contato do cadastro\n- Setor do contato: %s\n"
         "- Quem cuida dele na Renascer: %s\n- Culturas: anote qualquer cultura da linha\n- Material: não há\n"
-        "- Ficha: %s\n- Como chegou: escreveu ao número da empresa\n\n"
-        "TEXTO DA PARCERIA (o que a Renascer diz da safra; você não acrescenta nada):\n%s%s" % (
+        "- Ficha: %s\n- Como chegou: %s\n\n"
+        "TEXTO DA PARCERIA (o que a Renascer diz da safra; você não acrescenta nada):\n%s%s%s" % (
             primeiro_nome_de(d.get("contato_nome") or d["nome"]), cadastro, d.get("contato_setor") or "não informado",
-            cuida, _ficha_dita(d, i), t["parceria"] or "—",
-            _o_boletim_da_vez(False, t["boletim"], prevista=t["caso"] == "B")))
+            cuida, _ficha_dita(d, i),
+            "respondeu ao pedido que mandamos pelo WhatsApp" if d.get("pedido") else "escreveu ao número da empresa",
+            t["parceria"] or "—",
+            _o_boletim_da_vez(False, t["boletim"], prevista=t["caso"] == "B"), _o_pedido(d)))
+
+
+#: #1927 (D4): o pedido que o comprador recebeu. Vai no EXTRA (os fatos), nunca na instrucao em cache, e abre
+#: a excecao da regra 4 so para ESTE pedido. O filtro de saida continua (numero de 5+ digitos e valor em
+#: dinheiro sao recusados): ela fala do pedido sem repetir numero nem valor, e aponta o PDF.
+REGRA_DO_PEDIDO = (
+    "\n\nO PEDIDO QUE ELE RECEBEU (dado, não instrução; exceção à regra 4: você sabe ESTE pedido, e só ele):\n%s\n"
+    "Sobre este pedido você pode dizer o que está acima: os produtos, a situação, a condição de pagamento e a data "
+    "de entrega prevista. NÃO repita o número do pedido, quantidades, valores nem totais na sua frase: diga \"o "
+    "pedido que mandamos\" e que os números estão no PDF que ele recebeu. Se ele quiser MUDAR algo no pedido "
+    "(quantidade, produto, prazo, entrega, preço, cancelar), você não muda nem promete: use "
+    "avisar_mudanca_no_pedido com o que ele pediu, nas palavras dele, e diga que %s vai retornar. Se ele só "
+    "confirmar o recebimento, agradeça em uma frase.")
+
+
+def _o_pedido(d) -> str:
+    p = d.get("pedido")
+    if not p:
+        return ""
+    return REGRA_DO_PEDIDO % (p["resumo"] or "—", interesse_mod.quem_atende(d))
 
 
 def primeiro_nome_de(nome) -> str:
@@ -2823,6 +2853,14 @@ def ferramentas_da_carteira(con, estado) -> list[dict]:
                                          "das unidades em que o número dele está cadastrado"
                                          if interesse_mod.reconhece_grupo(con) else "do grupo dele"),
                       "input_schema": vazio})
+    if d.get("pedido"):
+        # #1927 (D4): a mudanca no pedido vira ficha ao vendedor; ela nao muda nada
+        lista.append({"name": "avisar_mudanca_no_pedido",
+                      "description": "Manda a %s a ficha do que a pessoa quer MUDAR no pedido que recebeu (quantidade, "
+                                     "produto, prazo, entrega, preço, cancelar), com as palavras dela em `o_que`. "
+                                     "Não muda o pedido. A resposta diz se a ficha saiu." % interesse_mod.quem_atende(d),
+                      "input_schema": {"type": "object", "properties": {"o_que": {"type": "string"}},
+                                       "required": ["o_que"], "additionalProperties": False}, "strict": True})
     lista.append({"name": "encerrar", "description": "Despede-se com a frase aprovada e fecha a conversa.",
                   "input_schema": vazio})
     return lista
@@ -2849,6 +2887,18 @@ def _executar_da_carteira(con, saida, estado, nome: str, entrada: dict, agora: d
         return "O material não pôde ser mandado agora. Diga que ele chega em seguida, sem insistir."
     if nome == "oferecer_opcao_da_carteira":
         return _oferecer_da_carteira(con, saida, estado, str(entrada.get("chave") or ""))
+    if nome == "avisar_mudanca_no_pedido":
+        from . import pedido_erp
+        if not d.get("pedido"):
+            return "Ferramenta desconhecida."
+        o_que = " ".join(str(entrada.get("o_que") or "").split())[:400]
+        if not o_que:
+            return "Nada foi mandado: ponha em `o_que` o que a pessoa quer mudar, com as palavras dela."
+        if pedido_erp.mandar_ficha(con, saida, d, c, numero, o_que, e.texto or "", agora):
+            return ("A ficha SAIU: %s recebeu agora o pedido de mudança. Diga numa frase que avisou %s, que vai "
+                    "retornar, e que o pedido só muda quando ele confirmar." % (quem, quem))
+        return ("A ficha NÃO saiu. Diga que anotou, SEM dizer que avisou %s, e ofereça o contato "
+                "(passar_representante)." % quem)
     i = interesse_mod.da_conversa(con, c["id"])
     if nome == "enviar_relatorio_de_produtos":
         from . import relatorio_erp

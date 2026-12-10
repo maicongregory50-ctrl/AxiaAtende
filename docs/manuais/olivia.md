@@ -7,6 +7,7 @@
 · **A proposta de frete:** #2128 etapa 2, `C:\AxiaAtende\docs\specs\2026-12-04-olivia-colhe-a-proposta-de-frete.md`
 · **O contato de logística:** #2520, `C:\AxiaAtende\docs\specs\2026-12-08-logistica-pela-olivia-degrau-1-a-transportadora.md`
 · **Quem ela reconhece pelo cadastro:** #2543, `C:\AxiaAtende\docs\specs\2026-12-08-toda-conversa-comeca-confrontando-o-cadastro.md`
+· **O pedido de venda ao comprador:** #1927, `C:\AxiaGestao\docs\specs\2026-12-09-enviar-pedido-ao-cliente-pelo-atende.md`
 · **Código:** `C:\AxiaAtende\backend\olivia.py`
 
 ## 1. Para que serve
@@ -360,6 +361,31 @@ autenticado são os próximos degraus, em chamados próprios.
      a mudança vale na conversa seguinte, depois da próxima leitura de hora em hora.
    - **Desligada a chave**, tudo é como antes: o cliente do cadastro é atendido como comprador (item 8a) e quem
      está no cadastro sem ser cliente é tratado como de fora.
+8e. **O comprador que responde ao pedido de venda** (#1927), com a chave `pedido.envio_ao_comprador` ligada
+   (aba **Chaves**, grupo Envios e material; nasce desligada) e a da carteira (`olivia.atende_carteira`).
+   - **De onde vem.** No ERP, na lista de Pedidos de Venda, quem cuida dos pedidos aperta o botão do WhatsApp.
+     As telas trazem o pedido (com o PDF e um resumo) a cada minuto, e o recepcionista manda o modelo
+     `pedido_de_venda` (Utilidade, PDF no cabeçalho) ao comprador: *"Olá, João! Segue o pedido PED-… da
+     Sementes Renascer, de 09/12/2026. Situação: aprovado. Qualquer dúvida sobre o pedido, é só responder por
+     aqui."* O estado (saiu, entregue, lido, não saiu) volta ao ERP, que o mostra debaixo do número do pedido.
+   - **Quem entra.** Quem recebeu um pedido nos **últimos 7 dias** e escreve texto, desde que seja cliente do
+     cadastro (item 8a), mesmo com `olivia.carteira_sempre` desligada. Quem recebeu um boletim com *Quero saber
+     mais* nos 7 dias continua na conversa do boletim (item 8).
+   - **O que ela sabe a mais.** O resumo DESTE pedido: número, data, situação, produtos com quantidade, preço e
+     total, condição de pagamento, entrega prevista e frete. **Quem cuida dele passa a ser o vendedor do
+     pedido**, e é a ele que vão a ficha e o contato.
+   - **O que ela faz.** Responde a dúvida sobre o pedido com as palavras dela, **sem repetir número do pedido,
+     quantidade nem valor** (o filtro de saída recusa, e os números estão no PDF que ele recebeu). Se ele quiser
+     **mudar** algo (quantidade, produto, prazo, entrega, preço, cancelar), ela não muda nem promete: usa
+     `avisar_mudanca_no_pedido`, e o vendedor recebe no WhatsApp a ficha *"Pedido PED-…: o comprador quer
+     mudar"*, com o que ele pediu, o que escreveu e o link para conversar. Só diz que avisou depois de a ficha
+     sair.
+   - **Como desligar.** A chave `pedido.envio_ao_comprador` na aba **Chaves**, sem restart: nenhum pedido novo
+     sai, o que o ERP pediu e não saiu fica parado, e em 7 dias nenhuma conversa tem pedido. No ERP, a chave
+     *Pedido vai ao comprador* (painel Chaves e serviços) esconde o botão.
+   - **Pré-requisito.** O modelo `pedido_de_venda` aprovado na Meta (proposto com `python -m backend.modelos_meta --propor
+     --so pedido_de_venda --documento <um PDF de pedido>`). Sem a aprovação, o envio sai como **não saiu** com o motivo da Meta.
+
 9. **Corrigir a base:** edite `C:\AxiaAtende\docs\olivia\base-da-empresa.md`. Cada afirmação traz a fonte
    e a data entre colchetes (a OlivIA não as repete à pessoa). A OlivIA relê o arquivo sozinha quando
    ele muda: **não precisa reiniciar nada**. O inventário das fontes, com o que entrou e por quê, está em
