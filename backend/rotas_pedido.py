@@ -79,7 +79,7 @@ class Pedido(BaseModel):
     imagens: list[str] = Field(default_factory=list, max_length=20)
     aprovado_por: str
     aprovado_em: datetime
-    lote_tamanho: int = 20
+    lote_tamanho: int = 50                 # #2600: o lote do dia (envio.LOTE_DO_DIA); eram 20
     passa_do_teto: bool = False            # #1175: a peca a mais, que o dono manda alem do teto do mes
     # #1754 (D10): os rotulos das culturas do boletim ("aveia preta", "nabo forrageiro"). Opcional: sem ele a
     # OlivIA nao anota interesse e so passa o representante. E a lista FECHADA de anotar_interesse.

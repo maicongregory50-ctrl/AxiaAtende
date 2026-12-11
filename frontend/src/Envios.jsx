@@ -60,7 +60,7 @@ export default function Envios() {
     <section className="atende">
       <h1>Envios</h1>
       <p className="sub">O Marketing pede o envio e você aprova lá, em Publicações. Aqui o envio é acompanhado, cliente
-        por cliente: onde cada mensagem parou. Sai em lotes de até 20 por dia, só com a nota do número em verde.</p>
+        por cliente: onde cada mensagem parou. Sai em lotes de até 50 por dia, só com a nota do número em verde.</p>
       {erro && <p className="aviso erro">{erro}</p>}
       {lista && lista.segurado && lista.segurado.ligado && (
         <p className="aviso erro"><b>Envio à carteira SEGURADO</b>

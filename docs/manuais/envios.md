@@ -95,8 +95,8 @@ Quando.
 | **Nota do número: verde / amarela / vermelha** | a nota de qualidade que a Meta dá ao número da empresa. Só sai lote com verde |
 | **Faixa vermelha "Envio à carteira SEGURADO"** (#1169) | o **Segurar tudo** está ligado, com quem ligou e quando. Enquanto ela estiver lá, nenhum convite sai e todo pedido novo entra suspenso |
 
-**Os lotes:** saem até 20 clientes por dia, na ordem do ranking de faturamento (Top 20, depois o 21º
-ao 40º…), e só com a nota verde.
+**Os lotes:** saem até **50 clientes por dia** por envio (desde 10/12/2026, #2600; antes eram 20), na ordem
+do ranking de faturamento (Top 50, depois o 51º ao 100º…), e só com a nota verde.
 
 **A janela** (desde 29/10/2026, #1192): o envio ao cliente só sai **de segunda a sexta, das 9h30 às
 17h**, horário de Brasília. Envio aprovado fora da janela (à noite, no sábado) espera e começa no

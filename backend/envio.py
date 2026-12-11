@@ -26,7 +26,7 @@ em ordem (de uma lista fechada de fontes) e o tipo de botao. Modelo novo e linha
 
 AS REGRAS QUE VALEM PARA OS DOIS (spec, "Cuidado com a Meta"):
 - **Sem responsavel no cadastro** (canal comercial vazio), o cliente NAO recebe.
-- **Degraus:** lotes de ate 20 por dia, na ordem de faturamento (Top 20, Top 50, Top 100); o
+- **Degraus:** lotes de ate 50 por dia (#2600; eram 20), na ordem de faturamento (Top 20, Top 50, Top 100); o
   proximo lote so sai com a nota do numero em GREEN; em YELLOW ou RED o envio para sozinho.
 - **Ninguem recebe o mesmo envio duas vezes**; quem recusou nao recebe mais nada; numero que a
   Meta recusou como "nao e WhatsApp" nao e tentado de novo.
@@ -56,6 +56,9 @@ FUSO = ZoneInfo("America/Sao_Paulo")
 #: #1163 (o #1103, spec de 26/10, linha 27): "Teto de duas mensagens por mes por comprador". Conta o
 #: convite e a peca. So o comprador: o tecnico tem a regua dele, e o contato sem papel fica como esta.
 TETO_DO_COMPRADOR = 2
+#: #2600 (dono, 10/12/2026): o lote do dia de cada envio. Eram 20; subiu a 50 com a nota do numero boa e os envios
+#: so a cliente de carteira. O mesmo numero esta na regra do banco (envios_lote, migracao 099).
+LOTE_DO_DIA = 50
 #: #1192 (dono, 29/10/2026): a janela do envio ao cliente -- de segunda a sexta, das 9h30 as 17h, no
 #: relogio de Sao Paulo. O lote do dia virava a 00h01 (o cliente recebeu de madrugada); fora da janela
 #: nada sai, e o que ficou segue no proximo dia util, as 9h30.
@@ -230,7 +233,7 @@ def receber_pedido(con, pedido: dict) -> int:
            VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
         (pedido["pedido_ref"], tipo, pedido["campanha"], pedido["peca"], pedido.get("assunto", ""), m["nome"],
          pedido["capa"], json.dumps(pedido.get("imagens") or []), pedido["aprovado_por"], pedido["aprovado_em"],
-         min(int(pedido.get("lote_tamanho", 20)), 20), pedido.get("passa_do_teto") is True,
+         min(int(pedido.get("lote_tamanho", LOTE_DO_DIA)), LOTE_DO_DIA), pedido.get("passa_do_teto") is True,
          culturas_do_pedido(pedido.get("culturas")),
          # #2169: os textos congelados na aprovacao da Agenda (vazios no pedido de antes)
          (pedido.get("boletim_texto") or "").strip(), (pedido.get("parceria_texto") or "").strip())).fetchone()["id"]
@@ -802,7 +805,7 @@ class Envio:
                               AND enviado_em IS NULL AND erro = '' AND nao_visto_em IS NULL""", (RESUMO,))
         # 1. os guardados: 7 dias sem toque viram nao visto; com a janela aberta (a pessoa escreveu,
         #    mesmo sem tocar Ver), saem como texto. Uma linha por numero: os guardados nao entram no
-        #    lote de 20 de baixo, senao vinte guardados parariam a fila inteira.
+        #    lote do dia de baixo, senao vinte guardados parariam a fila inteira.
         # (a reabertura saiu no instante em que guardou o primeiro: `min(guardado_em)` e a hora dela)
         for g in con.execute("""SELECT a.para_whatsapp, min(a.guardado_em) AS reaberto_em
                                   FROM atendimento.avisos a
